@@ -190,18 +190,19 @@ export function createCosmicDirector() {
   let leviathan = null;
 
   const now0 = Date.now();
-  let nextMajorAt = now0 + randInt(5500, 9500);
-  let nextStarAt = now0 + randInt(6000, 11000);
-  let nextCometAt = now0 + randInt(14000, 26000);
-  let nextLeviathanAt = now0 + randInt(24000, 44000);
+  let nextMajorAt = now0 + randInt(12000, 20000);
+  let nextStarAt = now0 + randInt(14000, 24000);
+  let nextCometAt = now0 + randInt(38000, 72000);
+  let nextLeviathanAt = now0 + randInt(58000, 105000);
+  let nextDrifterAt = now0 + randInt(16000, 28000);
 
   // Wandering Singularity (heavy gravitational predator in pure world coordinates)
   let singularity = null;
-  let nextBhMoveAt = now0 + randInt(16000, 24000);
+  let nextBhMoveAt = now0 + randInt(24000, 36000);
   let bodiesSeeded = false;
 
   function addScar(kind, x, y, now, opts = {}) {
-    if (scars.length >= 12) scars.shift();
+    if (scars.length >= 4) scars.shift();
     scars.push({
       id: seq++,
       kind,
@@ -216,13 +217,13 @@ export function createCosmicDirector() {
   }
 
   function spawnShardBurst(x, y, count, now, opts = {}) {
-    const n = Math.max(2, Math.min(5, count || 3));
+    const n = Math.max(2, Math.min(3, count || 3));
     const corrupted = Boolean(opts.corrupted);
     for (let i = 0; i < n; i++) {
-      if (bodies.length >= 14) break;
+      if (bodies.length >= 8) break;
       const angle = (Math.PI * 2 * i) / n + randRange(-0.45, 0.45);
-      const speed = randRange(opts.minSpeed ?? 26, opts.maxSpeed ?? 64);
-      const lifeMs = randInt(4800, 8200);
+      const speed = randRange(opts.minSpeed ?? 16, opts.maxSpeed ?? 38);
+      const lifeMs = randInt(3800, 6200);
       bodies.push({
         id: seq++,
         kind: "shard",
@@ -281,32 +282,32 @@ export function createCosmicDirector() {
       x = spot.x;
       y = spot.y;
       const ang = randRange(0, Math.PI * 2);
-      const spd = kind === "derelict" ? randRange(10, 20) : randRange(14, 30);
+      const spd = kind === "derelict" ? randRange(6, 11) : randRange(8, 15);
       vx = Math.cos(ang) * spd;
       vy = Math.sin(ang) * spd;
     } else {
-      // Drift in organically from one of the 4 outer edges of the current view
+      // Drift in slowly and heavily from one of the 4 outer edges of the current view
       const edge = randInt(0, 3);
       if (edge === 0) {
         x = worldLeft - 70;
-        y = worldTop + randRange(worldH * 0.1, worldH * 0.9);
-        vx = randRange(16, 34);
-        vy = randRange(-14, 14);
+        y = worldTop + randRange(worldH * 0.12, worldH * 0.88);
+        vx = randRange(8, 16);
+        vy = randRange(-7, 7);
       } else if (edge === 1) {
         x = worldLeft + worldW + 70;
-        y = worldTop + randRange(worldH * 0.1, worldH * 0.9);
-        vx = -randRange(16, 34);
-        vy = randRange(-14, 14);
+        y = worldTop + randRange(worldH * 0.12, worldH * 0.88);
+        vx = -randRange(8, 16);
+        vy = randRange(-7, 7);
       } else if (edge === 2) {
-        x = worldLeft + randRange(worldW * 0.1, worldW * 0.9);
+        x = worldLeft + randRange(worldW * 0.12, worldW * 0.88);
         y = worldTop - 60;
-        vx = randRange(-18, 18);
-        vy = randRange(14, 28);
+        vx = randRange(-9, 9);
+        vy = randRange(7, 14);
       } else {
-        x = worldLeft + randRange(worldW * 0.1, worldW * 0.9);
+        x = worldLeft + randRange(worldW * 0.12, worldW * 0.88);
         y = worldTop + worldH + 60;
-        vx = randRange(-18, 18);
-        vy = -randRange(14, 28);
+        vx = randRange(-9, 9);
+        vy = -randRange(7, 14);
       }
     }
 
@@ -369,11 +370,11 @@ export function createCosmicDirector() {
     const startX = fromLeft ? worldLeft - 260 : worldLeft + worldW + 260;
     const baseY = worldTop + randRange(worldH * 0.16, worldH * 0.82);
     const dir = fromLeft ? 1 : -1;
-    const speed = randRange(52, 74);
+    const speed = randRange(30, 42);
     const travel = worldW + 620;
     const durationMs = Math.round((travel / speed) * 1000);
     const segCount = 5;
-    const segSpacing = 54;
+    const segSpacing = 56;
     const segments = [];
     for (let i = 0; i < segCount; i++) {
       segments.push({ x: startX - dir * i * segSpacing, y: baseY });
@@ -836,20 +837,19 @@ export function createCosmicDirector() {
       }
     }
 
-    // 2. Seed initial persistent drifting bodies (asteroids + derelict) so space immediately has weight!
+    // 2. Seed just 2 heavy, slow drifting bodies (1 asteroid + 1 derelict) so space stays vast & quiet
     if (!bodiesSeeded) {
       bodiesSeeded = true;
       const ctx = { vpW, vpH, camX, camY, z, planetCenters };
-      for (let i = 0; i < 4; i++) {
-        spawnDrifter(now, ctx, { inView: true, kind: i === 3 ? "derelict" : "asteroid" });
-      }
+      spawnDrifter(now, ctx, { inView: true, kind: "asteroid" });
+      spawnDrifter(now, ctx, { inView: true, kind: "derelict" });
       changed = true;
     }
 
-    // 3. Simulate persistent physical bodies: gravity, orbital swirl, planet deflection, corruption, consumption & collisions!
+    // 3. Simulate persistent physical bodies: slow ominous gravity, deflection, corruption & consumption
     const bhX = singularity.curX;
     const bhY = singularity.curY;
-    const bhGravity = hasBlocked ? 11500 : 8800;
+    const bhGravity = hasBlocked ? 5400 : 3800;
 
     for (let i = bodies.length - 1; i >= 0; i--) {
       const b = bodies[i];
@@ -914,8 +914,8 @@ export function createCosmicDirector() {
         }
       }
 
-      // Soft speed cap & velocity damping
-      const maxSpd = b.kind === "comet" ? 260 : b.kind === "shard" ? 135 : 95;
+      // Soft speed cap & velocity damping (heavy, stately celestial drift)
+      const maxSpd = b.kind === "comet" ? 210 : b.kind === "shard" ? 78 : 48;
       const spd = Math.hypot(b.vx, b.vy);
       if (spd > maxSpd) {
         b.vx = (b.vx / spd) * maxSpd;
@@ -990,23 +990,24 @@ export function createCosmicDirector() {
       }
     }
 
-    // Maintain 5–6 persistent drifting bodies (asteroids/derelicts)
+    // Maintain at most 2 quiet persistent drifting bodies, replenishing slowly so consumption leaves space empty!
     const solidCount = bodies.filter((b) => b.kind === "asteroid" || b.kind === "derelict").length;
-    if (solidCount < 5 && Math.random() < dt * 0.9) {
+    if (solidCount < 2 && now >= nextDrifterAt) {
       spawnDrifter(now, { vpW, vpH, camX, camY, z, planetCenters });
+      nextDrifterAt = now + randInt(18000, 32000);
       changed = true;
     }
 
-    // Periodic rogue slingshot comet curving through the Singularity's gravity well
+    // Rare rogue slingshot comet curving through the Singularity's gravity well
     if (now >= nextCometAt) {
       if (!bodies.some((b) => b.kind === "comet")) {
         spawnRogueComet(now, { vpW, vpH, camX, camY, z });
         changed = true;
       }
-      nextCometAt = now + randInt(24000, 44000);
+      nextCometAt = now + randInt(58000, 102000);
     }
 
-    // 4. Advance Abyssal Leviathan (articulated 5-segment serpentine crossing)
+    // 4. Advance Abyssal Leviathan (rare stately 5-segment serpentine crossing)
     if (leviathan) {
       if (now >= leviathan.endsAt) {
         leviathan = null;
@@ -1015,7 +1016,7 @@ export function createCosmicDirector() {
         const elapsedS = (now - leviathan.spawnedAt) / 1000;
         const headX = leviathan.startX + leviathan.dir * leviathan.speed * elapsedS;
         const headY = leviathan.baseY + Math.sin(headX * leviathan.freq + leviathan.phase0) * leviathan.amp;
-        const segSpacing = 54;
+        const segSpacing = 56;
         const nextSegs = [];
         for (let s = 0; s < 5; s++) {
           const sx = headX - leviathan.dir * s * segSpacing;
@@ -1027,7 +1028,7 @@ export function createCosmicDirector() {
       }
     } else if (now >= nextLeviathanAt) {
       spawnLeviathan(now, { vpW, vpH, camX, camY, z });
-      nextLeviathanAt = now + randInt(48000, 82000);
+      nextLeviathanAt = now + randInt(95000, 155000);
       changed = true;
     }
 
@@ -1044,7 +1045,7 @@ export function createCosmicDirector() {
       const ev = events[i];
       if (now >= ev.endsAt) {
         if (ev.kind === "tear" && !ev.scared) {
-          addScar("rift-scar", ev.curX ?? ev.x, ev.curY ?? ev.y, now, { durationMs: 22000 });
+          addScar("rift-scar", ev.curX ?? ev.x, ev.curY ?? ev.y, now, { durationMs: 14000 });
         }
         events.splice(i, 1);
         changed = true;
@@ -1058,16 +1059,18 @@ export function createCosmicDirector() {
         changed = true;
       }
 
-      // Spacetime Tear births a corrupted drifting shard/asteroid into the real world mid-life!
+      // Spacetime Tear births a corrupted drifting asteroid ONLY if space isn't already crowded
       if (ev.kind === "tear" && ev.phase === "active" && !ev.birthed && now >= (ev.birthAt || 0)) {
         ev.birthed = true;
-        spawnDrifter(now, { vpW, vpH, camX, camY, z, planetCenters }, {
-          kind: "asteroid",
-          corrupted: true,
-          x: ev.curX ?? ev.x,
-          y: ev.curY ?? ev.y,
-        });
-        changed = true;
+        if (solidCount < 3) {
+          spawnDrifter(now, { vpW, vpH, camX, camY, z, planetCenters }, {
+            kind: "asteroid",
+            corrupted: true,
+            x: ev.curX ?? ev.x,
+            y: ev.curY ?? ev.y,
+          });
+          changed = true;
+        }
       }
 
       if (ev.dx || ev.dy) {
@@ -1119,17 +1122,17 @@ export function createCosmicDirector() {
       }
     }
 
-    // 7. Spawn restrained deep-space anomalies (max 1 calm, max 2 blocked)
+    // 7. Spawn restrained deep-space anomalies (strictly max 1 calm, generous silence between events)
     const majorActive = events.filter((e) => e.kind !== "starburst");
-    const maxMajor = hasBlocked ? 2 : 1;
+    const maxMajor = 1;
     if (now >= nextMajorAt) {
-      if (majorActive.length < maxMajor) {
+      if (majorActive.length < maxMajor && !leviathan) {
         const activeKinds = new Set(majorActive.map((e) => e.kind));
         const pool = [
-          { value: "eye", weight: activeKinds.has("eye") ? 0 : lastMajorKind === "eye" ? 0.8 : 2.6 },
-          { value: "tear", weight: activeKinds.has("tear") ? 0 : lastMajorKind === "tear" ? 0.9 : 2.4 },
-          { value: "tendril", weight: activeKinds.has("tendril") ? 0 : lastMajorKind === "tendril" ? 0.8 : 1.8 },
-          { value: "eclipse", weight: activeKinds.has("eclipse") ? 0 : lastMajorKind === "eclipse" ? 0.3 : 1.2 },
+          { value: "eye", weight: activeKinds.has("eye") ? 0 : lastMajorKind === "eye" ? 0.7 : 2.6 },
+          { value: "tear", weight: activeKinds.has("tear") ? 0 : lastMajorKind === "tear" ? 0.8 : 2.2 },
+          { value: "tendril", weight: activeKinds.has("tendril") ? 0 : lastMajorKind === "tendril" ? 0.7 : 1.5 },
+          { value: "eclipse", weight: activeKinds.has("eclipse") ? 0 : lastMajorKind === "eclipse" ? 0.3 : 1.0 },
         ].filter((item) => item.weight > 0);
 
         if (pool.length > 0) {
@@ -1139,17 +1142,17 @@ export function createCosmicDirector() {
           changed = true;
         }
       }
-      nextMajorAt = now + randInt(hasBlocked ? 7500 : 11500, hasBlocked ? 13000 : 21000);
+      nextMajorAt = now + randInt(hasBlocked ? 13000 : 22000, hasBlocked ? 22000 : 38000);
     }
 
-    // 8. Spontaneous dying star collapse
+    // 8. Rare dying star collapse
     const starActive = events.filter((e) => e.kind === "starburst");
     if (now >= nextStarAt) {
       if (starActive.length < 1) {
         spawnEvent("starburst", now, { vpW, vpH, camX, camY, z, planetCenters, hasBlocked });
         changed = true;
       }
-      nextStarAt = now + randInt(hasBlocked ? 6500 : 10000, hasBlocked ? 12000 : 18500);
+      nextStarAt = now + randInt(hasBlocked ? 14000 : 20000, hasBlocked ? 24000 : 36000);
     }
 
     return changed;

@@ -682,11 +682,11 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
   return els;
 }
 
-// --- Layer 0.5: Zoom-Revealed Celestial Star Charts (Visible Below 88% Zoom!) ---
-// Transforms zoomed-out Overview into a legible brass-and-slate observatory star chart:
-//   - Large etched astrolabe boundary ring around the home sector with azimuth ticks (`00°`, `90°`, `180°`, `270°`)
-//   - Dynamic constellation sightlines linking your Space planetoids & tracking the Singularity's gravity well
-//   - Hand-crafted luminous ASCII constellation plates floating in the surrounding sectors
+// --- Layer 0.5: Zoom-Revealed Celestial Star Charts (Visible Below 82% Zoom!) ---
+// Quiet brass-and-slate observatory chart revealed when zooming out:
+//   - Crisp astrolabe boundary ring around the home sector with cardinal ticks (`000°`, `090°`, `180°`, `270°`)
+//   - Subtle constellation sightlines linking Space planetoids & framing the Singularity's gravity well
+//   - 2 restrained etched ASCII constellation marks in the outer margins
 const ZOOM_CHARTS = [
   {
     id: "chart-astrolabe",
@@ -704,20 +704,6 @@ const ZOOM_CHARTS = [
     ],
   },
   {
-    id: "chart-crown",
-    wx: 1220,
-    wy: -280,
-    colorKey: "starCool",
-    rows: [
-      "   ·       ◇       ·   ",
-      "   |\\     / \\     /|   ",
-      "   | \\   /   \\   / |   ",
-      "   ·  '-·  +  ·-'  ·   ",
-      "    \\             /    ",
-      "     ' · - - - · '     ",
-    ],
-  },
-  {
     id: "chart-eye",
     wx: 1560,
     wy: 760,
@@ -730,70 +716,55 @@ const ZOOM_CHARTS = [
       "      ' · - - - · '      ",
     ],
   },
-  {
-    id: "chart-compass",
-    wx: 220,
-    wy: 1090,
-    colorKey: "ringMid",
-    rows: [
-      "          ◇          ",
-      "          |          ",
-      "    · --- ┼ --- ·    ",
-      "          |          ",
-      "          ◇          ",
-    ],
-  },
 ];
 
 function renderZoomStarChart(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, { basePositions = [], singularity = null } = {}) {
-  if (z >= 0.88) return [];
-  const reveal = Math.min(1, (0.88 - z) / 0.34);
-  const op = Number((0.62 * reveal).toFixed(3));
-  if (op < 0.04) return [];
+  if (z >= 0.82) return [];
+  const reveal = Math.min(1, (0.82 - z) / 0.30);
+  const op = Number((0.38 * reveal).toFixed(3));
+  if (op < 0.03) return [];
 
-  const fChart = Math.max(5.5, 14 * z);
-  const lhChart = `${Math.max(7, 17 * z).toFixed(2)}px`;
-  const fTick = Math.max(6, 11 * z);
-  const lhTick = `${Math.max(7.5, 14 * z).toFixed(2)}px`;
+  const fChart = Math.max(5.5, 13 * z);
+  const lhChart = `${Math.max(7, 16 * z).toFixed(2)}px`;
+  const fTick = Math.max(6, 10.5 * z);
+  const lhTick = `${Math.max(7.5, 13.5 * z).toFixed(2)}px`;
   const brassCol = pal.ringMid || "#c98c42";
   const slateCol = pal.starCool || "#7fa4cf";
   const violetCol = "#7d68b8";
   const els = [];
 
-  // 1. Grand Observatory Astrolabe Ring around Home Sector (SKY_REF_W/2, SKY_REF_H/2)
+  // 1. Quiet Observatory Astrolabe Ring around Home Sector
   const ringCx = (SKY_REF_W * 0.5) * z + fgX;
   const ringCy = (SKY_REF_H * 0.5) * z + fgY;
   const rx = 860 * z;
   const ry = 560 * z;
-  const tickCount = 32;
+  const tickCount = 24;
   for (let i = 0; i < tickCount; i++) {
     const a = (Math.PI * 2 * i) / tickCount;
     const tx = Math.round(ringCx + Math.cos(a) * rx);
     const ty = Math.round(ringCy + Math.sin(a) * ry);
     if (tx < -40 || tx > vpW + 40 || ty < -30 || ty > vpH + 30) continue;
-    const isCardinal = i % 8 === 0;
-    const isSub = i % 4 === 0;
+    const isCardinal = i % 6 === 0;
+    const isSub = i % 3 === 0;
     const label =
       i === 0
         ? "┼ 090°"
-        : i === 8
+        : i === 6
           ? "┼ 180°"
-          : i === 16
+          : i === 12
             ? "270° ┼"
-            : i === 24
+            : i === 18
               ? "┼ 000°"
               : isSub
                 ? "◇"
-                : i % 2 === 0
-                  ? "·"
-                  : ".";
+                : "·";
     els.push(
       div()
         .id(`orrery-chart-ring-${i}`)
         .absolute()
         .left(tx)
         .top(ty)
-        .opacity(isCardinal ? Number((op * 1.15).toFixed(3)) : Number((op * 0.78).toFixed(3)))
+        .opacity(isCardinal ? Number((op * 1.15).toFixed(3)) : Number((op * 0.65).toFixed(3)))
         .font_family(MONO)
         .text_size(fTick)
         .line_height(lhTick)
@@ -2698,7 +2669,8 @@ function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440
     const isCorrupt = Boolean(b.corrupted);
     const fadeIn = Math.min(1, (now - (b.spawnedAt || 0)) / Math.max(1, b.fadeInMs || 600));
     const fadeOut = b.endsAt ? Math.min(1, Math.max(0, (b.endsAt - now) / 1400)) : 1;
-    const op = Number(Math.max(0.08, Math.min(1, fadeIn * fadeOut)).toFixed(2));
+    const maxOp = b.kind === "comet" ? 0.85 : b.kind === "shard" ? 0.68 : 0.76;
+    const op = Number(Math.max(0.08, Math.min(maxOp, fadeIn * fadeOut * maxOp)).toFixed(2));
 
     if (b.kind === "comet") {
       const head = div()
@@ -2890,9 +2862,9 @@ function renderAbyssalLeviathan(leviathan, pal, fgX = 0, fgY = 0, z = 1.0, vpW =
   if (!leviathan || !Array.isArray(leviathan.segments) || leviathan.segments.length === 0) return [];
   const bg = pal.canvas;
   const now = Date.now();
-  const fadeIn = Math.min(1, (now - leviathan.spawnedAt) / 2200);
-  const fadeOut = Math.min(1, Math.max(0, (leviathan.endsAt - now) / 2200));
-  const baseOp = Math.min(0.68, fadeIn * fadeOut * 0.68);
+  const fadeIn = Math.min(1, (now - leviathan.spawnedAt) / 2800);
+  const fadeOut = Math.min(1, Math.max(0, (leviathan.endsAt - now) / 2800));
+  const baseOp = Math.min(0.46, fadeIn * fadeOut * 0.46);
   if (baseOp < 0.04) return [];
 
   const fLev = Math.max(4, 12.5 * z);
@@ -2988,8 +2960,8 @@ function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440, vp
     const pfx = `orrery-scar-${sc.id}`;
 
     if (sc.kind === "rift-scar") {
-      // Lingering void scar etched in space where a Rift collapsed
-      const op = Number((0.52 * (1 - prog * 0.85)).toFixed(2));
+      // Subtle lingering void wound etched in space where a Rift collapsed
+      const op = Number((0.34 * (1 - prog * 0.85)).toFixed(2));
       const rows = [
         [{ text: "  · ░ ·  ", color: pal.voidDeep }],
         [
@@ -3047,7 +3019,7 @@ function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440, vp
         : sc.kind === "resonance"
           ? pal.voidTealHi
           : pal.doneHi;
-    const op = Number((0.82 * (1 - prog)).toFixed(2));
+    const op = Number((0.58 * (1 - prog)).toFixed(2));
     const stageIdx = Math.min(4, Math.floor(prog * 5));
     const ringStages = [
       ["       .·.       ", "     (  ·  )     ", "       '·'       "],
