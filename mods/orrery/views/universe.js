@@ -1016,6 +1016,12 @@ export function renderUniverse(view, cx) {
     if (!e?.position) return;
     const posX = windowToLayout(e.position.x);
     const posY = windowToLayout(e.position.y);
+    // Quietly record pointer in world coordinates for Void Eye delayed gaze tracking (zero re-render!)
+    const curZ = typeof view.zoom === "number" && view.zoom > 0.1 ? view.zoom : 1.0;
+    view._pointerWorld = {
+      x: Math.round((posX - (view.camX || 0)) / curZ),
+      y: Math.round((posY - (view.camY || 0)) / curZ),
+    };
 
     if (view.winCardDrag) {
       const wd = view.winCardDrag;
@@ -1467,6 +1473,11 @@ export function renderUniverse(view, cx) {
         vpW,
         vpH,
       });
+    },
+    onAnomalyHover: (evId, evCx) => {
+      if (view.director?.dismissEvent?.(evId, Date.now())) {
+        evCx?.notify?.();
+      }
     },
     agentTooltip: (ag) => agentTooltip(ag, allSpaces, termMap),
     spaceTooltip: (sp) => spaceTooltip(sp, gitBySpace),

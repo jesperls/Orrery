@@ -345,6 +345,8 @@ export default class Orrery extends View {
       this.canvasFocus = cx.focus_handle();
       this.activeZoomTerm = null;
       this.director = createCosmicDirector();
+      this._pointerWorld = null;
+      this._prevAgentStatuses = null;
       this._lastSnapshotAt = 0;
 
       const refreshTermSnapshots = (tickCx, forceNotify = false) => {
@@ -486,8 +488,40 @@ export default class Orrery extends View {
           const spList = spaces() || [];
           const planetCenters = computePlanetPositions(spList, stageW, stageH, readSpacePositions());
           const agList = agents() || [];
-          const hasBlocked = agList.some((a) => a && a.status === "blocked");
-          const changed = this.director.tick(Date.now(), {
+          const now = Date.now();
+          let blockedPlanet = null;
+          let hasBlocked = false;
+
+          // Map space IDs to world planetoid positions for targeted gaze & completion ripples
+          const planetBySpace = new Map();
+          for (let i = 0; i < spList.length; i++) {
+            if (spList[i]?.id && planetCenters[i]) {
+              planetBySpace.set(spList[i].id, planetCenters[i]);
+            }
+          }
+
+          let rippleTriggered = false;
+          const prevMap = this._prevAgentStatuses;
+          const nextMap = new Map();
+          for (const ag of agList) {
+            if (!ag?.address) continue;
+            const st = ag.status || "idle";
+            nextMap.set(ag.address, st);
+            if (st === "blocked") {
+              hasBlocked = true;
+              if (!blockedPlanet) {
+                blockedPlanet = planetBySpace.get(ag.space) || planetCenters[0] || null;
+              }
+            } else if (prevMap && prevMap.get(ag.address) === "working" && st === "done") {
+              const pPos = planetBySpace.get(ag.space) || planetCenters[0] || null;
+              if (pPos && this.director.triggerDoneRipple?.(pPos.x, pPos.y, now)) {
+                rippleTriggered = true;
+              }
+            }
+          }
+          this._prevAgentStatuses = nextMap;
+
+          const changed = this.director.tick(now, {
             vpW: stageW,
             vpH: stageH,
             camX: this.camX || 0,
@@ -495,8 +529,10 @@ export default class Orrery extends View {
             zoom: this.zoom || 1.0,
             planetCenters,
             hasBlocked,
+            pointerWorld: this._pointerWorld || null,
+            blockedPlanet,
           });
-          if (changed) {
+          if (changed || rippleTriggered) {
             tickCx.notify();
           }
         })

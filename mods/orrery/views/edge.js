@@ -12,7 +12,7 @@
 
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { openOverlay, props, theme } from "herdr";
+import { focused, openOverlay, props, theme } from "herdr";
 import { attachPinch, CLEAR, EDGE_PX, forwardWorldPinch, getWindowDimensions, scaleWindowByFactor, windowToLayout, withAlpha } from "../state.js";
 
 const CORNER = 14;
@@ -38,7 +38,8 @@ export function renderEdge(view, _cx) {
   const targetId = p.targetId || "";
   const overlayId = p.overlay || "";
   const titleH = typeof p.titleH === "number" && p.titleH > 0 ? p.titleH : winKind === "terminal" ? 30 : 28;
-  const isFocused = Boolean(p.isFocused);
+  const liveFocused = winKind === "terminal" && targetId ? focused()?.terminal === targetId : Boolean(p.isFocused);
+  const isFocused = Boolean(liveFocused);
 
   const accent = t.accent || "#e8aa4c";
   const hoverTint = withAlpha(accent, "38");

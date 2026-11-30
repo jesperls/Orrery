@@ -412,7 +412,40 @@ function hashTileInt(a, b, c) {
 const SKY_REF_W = 1600;
 const SKY_REF_H = 1000;
 
-function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entropy = {}) {
+// Fixed negative-space Void Pockets far outside home where NO stars exist —
+// huge looming silhouettes carved out purely by the absence of starlight.
+const OUTER_SILENCE_POCKETS = [
+  { cx: -1160, cy: 920, rx: 320, ry: 210 },
+  { cx: 2560, cy: 840, rx: 360, ry: 230 },
+  { cx: -920, cy: -740, rx: 290, ry: 200 },
+  { cx: 2080, cy: -880, rx: 340, ry: 210 },
+];
+
+function isInSilencePocket(wx, wy) {
+  for (let i = 0; i < OUTER_SILENCE_POCKETS.length; i++) {
+    const p = OUTER_SILENCE_POCKETS[i];
+    const nx = (wx - p.cx) / p.rx;
+    const ny = (wy - p.cy) / p.ry;
+    if (nx * nx + ny * ny < 1.0) return true;
+  }
+  return false;
+}
+
+// Compute subtle tidal lensing streak when a background star sits near the Wandering Singularity
+function computeTidalLens(wx, wy, singularity) {
+  if (!singularity || typeof singularity.curX !== "number") return null;
+  const dx = wx - singularity.curX;
+  const dy = wy - singularity.curY;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 44 || dist > 185) return null;
+  // Tangential streak around the event horizon (gravitational Einstein-ring lensing!)
+  const ang = Math.atan2(dy, dx) + Math.PI / 2;
+  const a = ((ang % Math.PI) + Math.PI) % Math.PI;
+  const ch = a < 0.39 || a >= 2.75 ? "—" : a < 1.18 ? "\\" : a < 1.96 ? "|" : "/";
+  return { ch, close: dist < 110 };
+}
+
+function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entropy = {}, singularity = null) {
   const els = [];
   const hasBlocked = Boolean(entropy?.hasBlocked);
   const fTiny = Math.max(3, TINY_FONT * z);
@@ -495,6 +528,16 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
       continue;
     }
 
+    const lens = computeTidalLens(wx, wy, singularity);
+    const starGlyph = lens ? lens.ch : st.ch;
+    const starColor = lens
+      ? lens.close
+        ? hasBlocked
+          ? pal.voidDread
+          : pal.voidEmber
+        : pal.voidRim
+      : tierColor(st.tier);
+
     let node = div()
       .id(`orrery-star-${i}`)
       .absolute()
@@ -503,7 +546,7 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
       .font_family(MONO)
       .text_size(starF)
       .line_height(starLH)
-      .text_color(tierColor(st.tier))
+      .text_color(starColor)
       .bg(CLEAR);
 
     if (st.period) {
@@ -515,7 +558,7 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
       });
     }
 
-    els.push(node.child(st.ch));
+    els.push(node.child(starGlyph));
   }
 
   // Multi-LOD tiled outer-space starfield covering ultrawide monitors & the entire cosmic world evenly
@@ -526,7 +569,10 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
     const wRight = (vpW - fgX) * invZ;
     const wBottom = (vpH - fgY) * invZ;
     const outerGlyphs = [".", "·", "'", "+", "*"];
+    const farOuterGlyphs = [".", "·", "°", "·", "×"];
     const outerTiers = ["dust", "mid", "mid", "cool", "warm"];
+    const homeCx = SKY_REF_W * 0.5;
+    const homeCy = SKY_REF_H * 0.5;
     const emitTileStars = (tileSize, perTile, lodTag, minGlyphIdx = 0) => {
       const tx0 = Math.floor(wLeft / tileSize);
       const tx1 = Math.floor(wRight / tileSize);
@@ -541,12 +587,32 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
             const wy = ty * tileSize + (h2 % tileSize);
             // Skip home region already populated by handcrafted STAR_CATALOG
             if (wx >= -180 && wx <= SKY_REF_W + 180 && wy >= -160 && wy <= SKY_REF_H + 160) continue;
+            // Carve eerie negative-space Void Silence Pockets in the Outer Dark
+            if (isInSilencePocket(wx, wy)) continue;
+            // Gently thin star density far out in the Outer Dark (> 1550 units from home)
+            const distFromHome = Math.hypot(wx - homeCx, wy - homeCy);
+            const inOuterDark = distFromHome > 1550;
+            if (inOuterDark && (h2 & 3) === 0) continue;
+
             const sx = wx * z + fgX;
             const sy = wy * z + fgY;
             if (sx < -16 || sx > vpW + 16 || sy < -16 || sy > vpH + 16) continue;
             const gi = minGlyphIdx + ((h1 >>> 8) % (outerGlyphs.length - minGlyphIdx));
             const tier = outerTiers[gi];
             const isDust = tier === "dust";
+            const lens = computeTidalLens(wx, wy, singularity);
+            const glyph = lens
+              ? lens.ch
+              : inOuterDark && (h1 & 7) === 0
+                ? farOuterGlyphs[gi]
+                : outerGlyphs[gi];
+            const color = lens
+              ? lens.close
+                ? pal.voidEmber
+                : pal.voidRim
+              : inOuterDark && (h1 & 7) === 0
+                ? pal.voidRim
+                : tierColor(tier);
             els.push(
               div()
                 .id(`orrery-ostar-${lodTag}-${tx}-${ty}-${k}`)
@@ -556,9 +622,9 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
                 .font_family(MONO)
                 .text_size(isDust ? fTiny : fSmall)
                 .line_height(isDust ? lhTiny : lhSmall)
-                .text_color(tierColor(tier))
+                .text_color(color)
                 .bg(CLEAR)
-                .child(outerGlyphs[gi])
+                .child(glyph)
             );
           }
         }
@@ -610,6 +676,257 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
             .child(art)
         );
       }
+    }
+  }
+
+  return els;
+}
+
+// --- Layer 0.5: Zoom-Revealed Celestial Star Charts (100% invisible at normal working zoom!) ---
+// Etched quietly into the dark glass only when zooming out below 78% — faint ASCII constellations.
+const ZOOM_CHARTS = [
+  {
+    id: "chart-astrolabe",
+    wx: -360,
+    wy: 140,
+    colorKey: "voidRim",
+    rows: [
+      "       . - · - .       ",
+      "    .'     |     '.    ",
+      "   /   · - + - ·   \\   ",
+      "  |        |        |  ",
+      "   \\       ·       /   ",
+      "    '.           .'    ",
+      "       ' - · - '       ",
+    ],
+  },
+  {
+    id: "chart-crown",
+    wx: 1240,
+    wy: -240,
+    colorKey: "wisp",
+    rows: [
+      "   ·       ◇       ·   ",
+      "   |\\     / \\     /|   ",
+      "   | \\   /   \\   / |   ",
+      "   ·  '-·     ·-'  ·   ",
+      "    \\             /    ",
+      "     ' · - - - · '     ",
+    ],
+  },
+  {
+    id: "chart-eye",
+    wx: 1480,
+    wy: 820,
+    colorKey: "voidRim",
+    rows: [
+      "      . · - - - · .      ",
+      "   .'      .·.      '.   ",
+      " ·'       ( · )       '· ",
+      "   '.      '·'      .'   ",
+      "      ' · - - - · '      ",
+    ],
+  },
+  {
+    id: "chart-compass",
+    wx: 260,
+    wy: 1080,
+    colorKey: "wisp",
+    rows: [
+      "          ·          ",
+      "          |          ",
+      "    · --- ◇ --- ·    ",
+      "          |          ",
+      "          ·          ",
+    ],
+  },
+];
+
+function renderZoomStarChart(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
+  if (z >= 0.78) return [];
+  const reveal = Math.min(1, (0.78 - z) / 0.28);
+  const op = Number((0.23 * reveal).toFixed(3));
+  if (op < 0.02) return [];
+
+  const fSize = Math.max(3.5, 11 * z);
+  const lh = `${Math.max(4.5, 14 * z).toFixed(2)}px`;
+  const els = [];
+
+  for (let i = 0; i < ZOOM_CHARTS.length; i++) {
+    const ch = ZOOM_CHARTS[i];
+    const sx = ch.wx * z + fgX;
+    const sy = ch.wy * z + fgY;
+    if (sx < -260 || sx > vpW + 260 || sy < -160 || sy > vpH + 160) continue;
+    const col = pal[ch.colorKey] || pal.wisp;
+    const art = renderSculpture(
+      `orrery-${ch.id}-art`,
+      ch.rows.map((ln) => [{ text: ln, color: col }]),
+      { fontSize: fSize, lineHeight: lh, color: col }
+    );
+    els.push(
+      div()
+        .id(`orrery-${ch.id}`)
+        .absolute()
+        .left(sx)
+        .top(sy)
+        .opacity(op)
+        .bg(CLEAR)
+        .child(art)
+    );
+  }
+  return els;
+}
+
+// --- Layer 1A: Ancient Outer-Dark Landmarks (Far Beyond Home — Discovered Only by Exploring!) ---
+function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
+  const els = [];
+  const fMain = Math.max(3.5, 12 * z);
+  const lhMain = `${Math.max(4.5, 15 * z).toFixed(2)}px`;
+  const cull = 340 * z + 140;
+
+  // 1. The Leviathan Ribcage (NW Outer Dark) — colossal bleached-bone arches breathing imperceptibly
+  {
+    const sx = -1460 * z + fgX;
+    const sy = -640 * z + fgY;
+    if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
+      const rows = [
+        [{ text: "       .-'         '-.       ", color: pal.voidDeep }],
+        [
+          { text: "    .-(   ", color: pal.voidRim },
+          { text: ".-'   '-.", color: pal.voidDeep },
+          { text: "   )-.    ", color: pal.voidRim },
+        ],
+        [
+          { text: "  .(  (  ", color: pal.voidBone },
+          { text: "(    ·    )", color: pal.voidRim },
+          { text: "  )  ).  ", color: pal.voidBone },
+        ],
+        [
+          { text: " (  (  ( ", color: pal.voidRim },
+          { text: "  .  :  .  ", color: pal.voidDeep },
+          { text: " )  )  ) ", color: pal.voidRim },
+        ],
+        [
+          { text: "  '(  (  ", color: pal.voidRim },
+          { text: "'    ·    '", color: pal.voidDeep },
+          { text: "  )  )'  ", color: pal.voidRim },
+        ],
+        [
+          { text: "    '-(   ", color: pal.voidDeep },
+          { text: "'-.   .-'", color: pal.voidDeep },
+          { text: "   )-'    ", color: pal.voidDeep },
+        ],
+        [{ text: "       '-.         .-'       ", color: pal.voidDeep }],
+      ];
+      const art = renderSculpture("orrery-landmark-leviathan-art", rows, {
+        fontSize: fMain,
+        lineHeight: lhMain,
+        color: pal.voidRim,
+      });
+      els.push(
+        div()
+          .id("orrery-landmark-leviathan")
+          .absolute()
+          .left(sx)
+          .top(sy)
+          .bg(CLEAR)
+          .loop("opacity", { from: 0.22, to: 0.42, period: 11400, easing: "ease-in-out" })
+          .child(art)
+      );
+    }
+  }
+
+  // 2. The Shattered Dyson Arc (NE Outer Dark) — broken brass/slate ring segments around a dead dot
+  {
+    const sx = 2780 * z + fgX;
+    const sy = -480 * z + fgY;
+    if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
+      const rows = [
+        [
+          { text: "      .--===--..       ", color: pal.ringDim },
+        ],
+        [
+          { text: "   .-'          '-.    ", color: pal.voidRim },
+        ],
+        [
+          { text: "  /   .  ", color: pal.ringMid },
+          {
+            id: "orrery-landmark-dyson-weld",
+            frames: ["·", "·", "·", "+", "·", "·"],
+            framesMs: 1850,
+            color: pal.voidEmberHi,
+          },
+          { text: "       \\   ", color: pal.voidDeep },
+        ],
+        [
+          { text: " (         ", color: pal.ringDim },
+          { text: "·", color: pal.voidBone },
+          { text: "          ", color: pal.voidDeep },
+        ],
+        [
+          { text: "  \\               .'   ", color: pal.voidRim },
+        ],
+        [
+          { text: "   '-.  ..---===--'    ", color: pal.ringDim },
+        ],
+      ];
+      const art = renderSculpture("orrery-landmark-dyson-art", rows, {
+        fontSize: fMain,
+        lineHeight: lhMain,
+        color: pal.voidRim,
+      });
+      els.push(
+        div()
+          .id("orrery-landmark-dyson")
+          .absolute()
+          .left(sx)
+          .top(sy)
+          .bg(CLEAR)
+          .loop("opacity", { from: 0.26, to: 0.50, period: 9600, easing: "ease-in-out" })
+          .child(art)
+      );
+    }
+  }
+
+  // 3. The Silent Array (SE Outer Dark) — lonely relay monolith blinking a single cold teal pulse
+  {
+    const sx = 2420 * z + fgX;
+    const sy = 1740 * z + fgY;
+    if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
+      const rows = [
+        [
+          { text: "     ", color: pal.voidDeep },
+          {
+            id: "orrery-landmark-array-pulse",
+            frames: ["·", "·", "·", "◇", "◈", "◇", "·", "·"],
+            framesMs: 820,
+            color: pal.voidTealHi,
+            bold: true,
+          },
+          { text: "     ", color: pal.voidDeep },
+        ],
+        [{ text: "    /|\\    ", color: pal.voidObeliskHi }],
+        [{ text: "   / | \\   ", color: pal.voidObeliskMid }],
+        [{ text: "     |     ", color: pal.voidObeliskHi }],
+        [{ text: "   --|--   ", color: pal.voidRim }],
+        [{ text: "     |     ", color: pal.voidObeliskMid }],
+        [{ text: "   __|__   ", color: pal.voidDeep }],
+      ];
+      const art = renderSculpture("orrery-landmark-array-art", rows, {
+        fontSize: fMain,
+        lineHeight: lhMain,
+        color: pal.voidObeliskMid,
+      });
+      els.push(
+        div()
+          .id("orrery-landmark-array")
+          .absolute()
+          .left(sx)
+          .top(sy)
+          .bg(CLEAR)
+          .loop("opacity", { from: 0.28, to: 0.56, period: 8800, easing: "ease-in-out" })
+          .child(art)
+      );
     }
   }
 
@@ -1048,7 +1365,7 @@ function renderBlackHole(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entropy = {},
 // Positions `(curX, curY)` are smoothly interpolated in pure world space by `director.js`
 // (zero GPUI `left`/`top` transitions!) so zooming shrinks/grows every horror rigidly with the world.
 
-function wrapDynamicMotion(ev, child, { fgX = 0, fgY = 0, z = 1.0 } = {}) {
+function wrapDynamicMotion(ev, child, { fgX = 0, fgY = 0, z = 1.0, onHover = null } = {}) {
   const isSpawn = ev.phase === "spawn";
   const isExit = ev.phase === "exit";
   const opTarget = isSpawn || isExit ? 0 : ev.peakOpacity ?? 0.9;
@@ -1057,13 +1374,19 @@ function wrapDynamicMotion(ev, child, { fgX = 0, fgY = 0, z = 1.0 } = {}) {
   const wx = typeof ev.curX === "number" ? ev.curX : ev.x || 0;
   const wy = typeof ev.curY === "number" ? ev.curY : ev.y || 0;
 
-  const opWrap = div()
+  let opWrap = div()
     .id(`orrery-ev-${ev.id}-op`)
     .relative()
     .opacity(opTarget)
     .transition("opacity", { duration: opDur, easing: opEasing })
     .bg(CLEAR)
     .child(child);
+
+  if (typeof onHover === "function") {
+    opWrap = opWrap.on_hover((hovered, cx) => {
+      if (hovered) onHover(ev.id, cx);
+    });
+  }
 
   return div()
     .id(`orrery-ev-${ev.id}-anchor`)
@@ -1074,17 +1397,42 @@ function wrapDynamicMotion(ev, child, { fgX = 0, fgY = 0, z = 1.0 } = {}) {
     .child(opWrap);
 }
 
-// Dynamic Event: Stalking Void Eye (unified world-space scale & drift)
-function renderDynamicVoidEye(ev, pal, fgX, fgY, z, entropy) {
+// Dynamic Event: Stalking Void Eye (unified world-space scale, delayed gaze & shy hover-vanish)
+function renderDynamicVoidEye(ev, pal, fgX, fgY, z, entropy, handlers = null) {
   const hasBlocked = Boolean(entropy?.hasBlocked);
   const isExit = ev.phase === "exit";
   const isSpawn = ev.phase === "spawn";
-  const frameMs = hasBlocked ? 360 : 490;
+  const isScared = Boolean(ev.scared);
+  const gaze = ev.gazeDir === "left" || ev.gazeDir === "right" ? ev.gazeDir : "center";
+  const frameMs = isScared ? 150 : hasBlocked ? 360 : 490;
   const irisColor = hasBlocked ? pal.voidDreadHi : pal.voidEmberHi;
   const rimColor = hasBlocked ? pal.voidEmber : pal.voidRim;
   const pfx = `orrery-ev-${ev.id}`;
   const eyeFont = Math.max(3.5, 12 * z);
   const eyeLH = `${Math.max(4.5, 15 * z).toFixed(2)}px`;
+  const onHover = handlers?.onAnomalyHover || null;
+
+  // When caught by hovering directly over it, snap shut & dissolve into ash!
+  if (isScared) {
+    const ashRows = [
+      [{ text: "   ·   .   '   ", color: pal.voidDeep }],
+      [
+        {
+          id: `${pfx}-scared`,
+          frames: ["  ───────────  ", "   · - · - ·   ", "    ·  .  '    "],
+          framesMs: 140,
+          color: pal.voidRim,
+        },
+      ],
+      [{ text: "     '   ·     ", color: pal.voidDeep }],
+    ];
+    const ashArt = renderSculpture(`${pfx}-scared-art`, ashRows, {
+      fontSize: eyeFont,
+      lineHeight: eyeLH,
+      color: pal.voidRim,
+    });
+    return wrapDynamicMotion(ev, ashArt, { fgX, fgY, z });
+  }
 
   // Variant 1: Lean, eerie horizontal Slit Watcher (`<--- ( ◎ ) --->`)
   if (ev.variant === 1) {
@@ -1092,7 +1440,11 @@ function renderDynamicVoidEye(ev, pal, fgX, fgY, z, entropy) {
       ? ["slit", "closed", "closed"]
       : isSpawn
         ? ["closed", "slit"]
-        : ["slit", "open", "left", "left", "open", "right", "right", "dilate", "dilate", "stare", "slit", "open"];
+        : gaze === "left"
+          ? ["open", "left", "left", "left", "stare", "left", "slit", "left"]
+          : gaze === "right"
+            ? ["open", "right", "right", "right", "stare", "right", "slit", "right"]
+            : ["slit", "open", "left", "open", "right", "dilate", "stare", "open"];
     const mapS = (tbl) => slitStates.map((s) => tbl[s] ?? tbl.open);
     const rows = [
       [
@@ -1181,31 +1533,33 @@ function renderDynamicVoidEye(ev, pal, fgX, fgY, z, entropy) {
       lineHeight: eyeLH,
       color: rimColor,
     });
-    return wrapDynamicMotion(ev, art, { fgX, fgY, z });
+    return wrapDynamicMotion(ev, art, { fgX, fgY, z, onHover });
   }
 
-  // Variant 0: Full 7-row Stalking Void Eye — opens, darts iris, dilates, snaps shut on exit
+  // Variant 0: Full 7-row Stalking Void Eye — opens, tracks cursor/blocked gaze, snaps shut on exit
   const STATES = isExit
     ? ["half", "slit", "closed", "closed"]
     : isSpawn
       ? ["closed", "slit"]
-      : [
-          "slit",
-          "half",
-          "center",
-          "left",
-          "left",
-          "center",
-          "right",
-          "right",
-          "wide",
-          "stare",
-          "stare",
-          "half",
-          "slit",
-          "wide",
-          "center",
-        ];
+      : gaze === "left"
+        ? ["half", "left", "left", "left", "stare", "left", "left", "slit", "left"]
+        : gaze === "right"
+          ? ["half", "right", "right", "right", "stare", "right", "right", "slit", "right"]
+          : [
+              "slit",
+              "half",
+              "center",
+              "left",
+              "center",
+              "right",
+              "wide",
+              "stare",
+              "stare",
+              "half",
+              "slit",
+              "wide",
+              "center",
+            ];
   const mapFrames = (table) => STATES.map((st) => table[st] ?? table.center);
   const blank19 = "                   ";
 
@@ -1497,11 +1851,11 @@ function renderDynamicVoidEye(ev, pal, fgX, fgY, z, entropy) {
     color: rimColor,
   });
 
-  return wrapDynamicMotion(ev, sculpture, { fgX, fgY, z });
+  return wrapDynamicMotion(ev, sculpture, { fgX, fgY, z, onHover });
 }
 
-// Dynamic Event: Spacetime Tear (rips open at random spot, glitches violently, seals shut & vanishes)
-function renderDynamicTear(ev, pal, fgX, fgY, z, entropy) {
+// Dynamic Event: Spacetime Tear (rips open at random spot, glitches violently, seals shut on hover or exit)
+function renderDynamicTear(ev, pal, fgX, fgY, z, entropy, handlers = null) {
   const hasBlocked = Boolean(entropy?.hasBlocked);
   const isWorking = Boolean(entropy?.isWorking);
   const bg = pal.canvas;
@@ -1754,7 +2108,12 @@ function renderDynamicTear(ev, pal, fgX, fgY, z, entropy) {
     color: pal.voidDeep,
   });
 
-  return wrapDynamicMotion(ev, art, { fgX, fgY, z });
+  return wrapDynamicMotion(ev, art, {
+    fgX,
+    fgY,
+    z,
+    onHover: handlers?.onAnomalyHover || null,
+  });
 }
 
 // Dynamic Event: Creeping Abyssal Tendril (reaches in from a random edge, writhes, then retracts off-screen)
@@ -1905,7 +2264,209 @@ function renderDynamicStarburst(ev, pal, fgX, fgY, z, entropy) {
   return wrapDynamicMotion(ev, glyph, { fgX, fgY, z });
 }
 
-function renderDynamicAnomalies(events, pal, fgX = 0, fgY = 0, z = 1.0, entropy = {}, vpW = 1440, vpH = 900) {
+// Dynamic Event: Fragile Shooting Comet (quiet nocturnal beauty balancing the cosmic dread)
+function renderDynamicComet(ev, pal, fgX, fgY, z) {
+  const pfx = `orrery-ev-${ev.id}`;
+  const goingRight = ev.variant === 0;
+  const fSize = Math.max(3.5, SMALL_FONT * z);
+  const lh = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+  const rows = goingRight
+    ? [
+        [
+          { text: "· ", color: pal.starDust },
+          { text: ". ", color: pal.starMid },
+          { text: "- ", color: pal.starCool },
+          {
+            id: `${pfx}-head`,
+            frames: ["=*", "-✦", "=*"],
+            framesMs: 260,
+            color: pal.starWarm,
+            bold: true,
+          },
+        ],
+      ]
+    : [
+        [
+          {
+            id: `${pfx}-head`,
+            frames: ["*=", "✦-", "*="],
+            framesMs: 260,
+            color: pal.starWarm,
+            bold: true,
+          },
+          { text: " -", color: pal.starCool },
+          { text: " .", color: pal.starMid },
+          { text: " ·", color: pal.starDust },
+        ],
+      ];
+  const art = renderSculpture(`${pfx}-art`, rows, {
+    fontSize: fSize,
+    lineHeight: lh,
+    color: pal.starCool,
+  });
+  return wrapDynamicMotion(ev, art, { fgX, fgY, z });
+}
+
+// Dynamic Event: Rare Silent Eclipse (dark transit disc with faint ember/violet corona)
+function renderDynamicEclipse(ev, pal, fgX, fgY, z, entropy) {
+  const pfx = `orrery-ev-${ev.id}`;
+  const hasBlocked = Boolean(entropy?.hasBlocked);
+  const corona = hasBlocked ? pal.voidDread : ev.variant === 0 ? pal.voidEmber : pal.voidRim;
+  const bg = pal.canvas;
+  const fSize = Math.max(3.5, 11 * z);
+  const lh = `${Math.max(4.5, 14 * z).toFixed(2)}px`;
+  const rows = [
+    [{ text: "    . · ░ · .    ", color: pal.voidDeep }],
+    [
+      { text: "  · ░", color: corona },
+      { text: " .---. ", color: pal.voidShadow, bg },
+      { text: "░ ·  ", color: corona },
+    ],
+    [
+      { text: " ░▒", color: corona },
+      { text: " /     \\ ", color: pal.voidShadow, bg },
+      { text: "▒░ ", color: corona },
+    ],
+    [
+      {
+        id: `${pfx}-c-l`,
+        frames: ["░▒", "▒░", "░·"],
+        framesMs: 1100,
+        color: corona,
+      },
+      { text: " |       | ", color: pal.voidShadow, bg },
+      {
+        id: `${pfx}-c-r`,
+        frames: ["▒░", "░▒", "·░"],
+        framesMs: 1100,
+        color: corona,
+      },
+    ],
+    [
+      { text: " ░▒", color: corona },
+      { text: " \\     / ", color: pal.voidShadow, bg },
+      { text: "▒░ ", color: corona },
+    ],
+    [
+      { text: "  · ░", color: corona },
+      { text: " '---' ", color: pal.voidShadow, bg },
+      { text: "░ ·  ", color: corona },
+    ],
+    [{ text: "    ' · ░ · '    ", color: pal.voidDeep }],
+  ];
+  const art = renderSculpture(`${pfx}-art`, rows, {
+    fontSize: fSize,
+    lineHeight: lh,
+    color: corona,
+  });
+  return wrapDynamicMotion(ev, art, { fgX, fgY, z });
+}
+
+// Dynamic Event: Deep-Space Spore / Marine-Snow Drift (whisper-thin 3-row veil)
+function renderDynamicSporeDrift(ev, pal, fgX, fgY, z) {
+  const pfx = `orrery-ev-${ev.id}`;
+  const fSize = Math.max(3.5, TINY_FONT * z);
+  const lh = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+  const rows = [
+    [
+      {
+        id: `${pfx}-sp0`,
+        frames: ["·    '    .   ~   ·", " .   ·    '  ·   . ", "  ·   .   ~   '  · "],
+        framesMs: 1150,
+        color: pal.wisp,
+      },
+    ],
+    [
+      {
+        id: `${pfx}-sp1`,
+        frames: ["   ~   ·    .   '  ", "  .   ~   '   ·   .", " ·   .   ·   ~   ' "],
+        framesMs: 1380,
+        color: pal.voidRim,
+      },
+    ],
+    [
+      {
+        id: `${pfx}-sp2`,
+        frames: [" .   '    ·    .   ", "   ·   .    '   ·  ", "  '   ·   .   ·    "],
+        framesMs: 1620,
+        color: pal.starDust,
+      },
+    ],
+  ];
+  const art = renderSculpture(`${pfx}-art`, rows, {
+    fontSize: fSize,
+    lineHeight: lh,
+    color: pal.wisp,
+  });
+  return wrapDynamicMotion(ev, art, { fgX, fgY, z });
+}
+
+// Dynamic Event: Quiet Expanding ASCII Completion Ripple (triggered once when an agent finishes!)
+function renderDoneRipple(ev, pal, fgX, fgY, z) {
+  const pfx = `orrery-ev-${ev.id}`;
+  const fSize = Math.max(4, 12 * z);
+  const lhNum = Math.max(5, 15 * z);
+  const lh = `${lhNum.toFixed(2)}px`;
+  const wEst = 17 * 7.2 * z;
+  const hEst = 5 * lhNum;
+  const rows = [
+    [
+      {
+        id: `${pfx}-r0`,
+        frames: ["                 ", "       .·.       ", "     . - - .     ", "   ·  . - .  ·   ", " ·             · "],
+        framesMs: 280,
+        color: pal.done,
+      },
+    ],
+    [
+      {
+        id: `${pfx}-r1`,
+        frames: ["       .·.       ", "     (     )     ", "   (         )   ", " (             ) ", "                 "],
+        framesMs: 280,
+        color: pal.doneHi,
+      },
+    ],
+    [
+      {
+        id: `${pfx}-r2`,
+        frames: ["      ( · )      ", "    (       )    ", "  (           )  ", "·               ·", "                 "],
+        framesMs: 280,
+        color: pal.done,
+      },
+    ],
+    [
+      {
+        id: `${pfx}-r3`,
+        frames: ["       '·'       ", "     (     )     ", "   (         )   ", " (             ) ", "                 "],
+        framesMs: 280,
+        color: pal.doneHi,
+      },
+    ],
+    [
+      {
+        id: `${pfx}-r4`,
+        frames: ["                 ", "       '·'       ", "     ' - - '     ", "   ·  ' - '  ·   ", " ·             · "],
+        framesMs: 280,
+        color: pal.done,
+      },
+    ],
+  ];
+  const art = renderSculpture(`${pfx}-art`, rows, {
+    fontSize: fSize,
+    lineHeight: lh,
+    color: pal.done,
+  });
+  const centered = div()
+    .id(`${pfx}-center`)
+    .absolute()
+    .left(-wEst / 2)
+    .top(-hEst / 2)
+    .bg(CLEAR)
+    .child(art);
+  return wrapDynamicMotion(ev, centered, { fgX, fgY, z });
+}
+
+function renderDynamicAnomalies(events, pal, fgX = 0, fgY = 0, z = 1.0, entropy = {}, vpW = 1440, vpH = 900, handlers = null) {
   if (!Array.isArray(events) || events.length === 0) return [];
   const els = [];
   const pad = 320 * z + 140;
@@ -1917,15 +2478,23 @@ function renderDynamicAnomalies(events, pal, fgX = 0, fgY = 0, z = 1.0, entropy 
     const sy = wy * z + fgY;
     if (sx < -pad || sx > vpW + pad || sy < -pad || sy > vpH + pad) continue;
     if (ev.kind === "eye") {
-      els.push(renderDynamicVoidEye(ev, pal, fgX, fgY, z, entropy));
+      els.push(renderDynamicVoidEye(ev, pal, fgX, fgY, z, entropy, handlers));
     } else if (ev.kind === "tear") {
-      els.push(renderDynamicTear(ev, pal, fgX, fgY, z, entropy));
+      els.push(renderDynamicTear(ev, pal, fgX, fgY, z, entropy, handlers));
     } else if (ev.kind === "tendril") {
       els.push(renderDynamicTendril(ev, pal, fgX, fgY, z, entropy));
     } else if (ev.kind === "wraith") {
       els.push(renderDynamicWraith(ev, pal, fgX, fgY, z, entropy));
     } else if (ev.kind === "starburst") {
       els.push(renderDynamicStarburst(ev, pal, fgX, fgY, z, entropy));
+    } else if (ev.kind === "comet") {
+      els.push(renderDynamicComet(ev, pal, fgX, fgY, z));
+    } else if (ev.kind === "eclipse") {
+      els.push(renderDynamicEclipse(ev, pal, fgX, fgY, z, entropy));
+    } else if (ev.kind === "spore") {
+      els.push(renderDynamicSporeDrift(ev, pal, fgX, fgY, z));
+    } else if (ev.kind === "done-ripple") {
+      els.push(renderDoneRipple(ev, pal, fgX, fgY, z));
     }
   }
   return els;
@@ -2062,7 +2631,7 @@ function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
   return els;
 }
 
-// --- Layer 2: 4 Distinct Hand-Crafted 9-Line Sculpted Planetoids ---
+// --- Layer 2: 6 Distinct Hand-Crafted 9-Line Sculpted Planetoids ---
 
 function buildPlanetoidRows(variant, spId, pal) {
   const bg = pal.canvas;
@@ -2209,7 +2778,7 @@ function buildPlanetoidRows(variant, spId, pal) {
     };
   }
 
-  // Variant 2: The Observatory Moon (cratered lunar sphere + brass dome + blinking radio dish Y)
+  // Variant 2: The Observatory Moon (cratered lunar sphere + brass dome + sweeping radio dish Y)
   if (variant === 2) {
     return {
       cols: 23,
@@ -2218,7 +2787,13 @@ function buildPlanetoidRows(variant, spId, pal) {
           { text: "         ", color: pal.brassHi },
           { text: ".---.", color: pal.brassHi, bg },
           { text: "  ", color: pal.dish },
-          { text: "Y", color: pal.dish, bold: true },
+          {
+            id: `orrery-p2-dish-${sid}`,
+            frames: ["Y", "Y", "v", "Y", "y", "Y"],
+            framesMs: 1350,
+            color: pal.dish,
+            bold: true,
+          },
           {
             id: `orrery-p2-sig-${sid}`,
             frames: ["'", "*", "'", " "],
@@ -2283,75 +2858,218 @@ function buildPlanetoidRows(variant, spId, pal) {
     };
   }
 
-  // Variant 3: The Crystal Bastion (faceted mineral asteroid + glinting sea-glass crystal & spire)
+  // Variant 3: The Crystal Bastion (faceted mineral asteroid + refracting sea-glass spire)
+  if (variant === 3) {
+    return {
+      cols: 23,
+      rows: [
+        [
+          { text: "           ", color: pal.spire },
+          {
+            id: `orrery-p3-spire-${sid}`,
+            frames: ["◇", "◈", "✦", "◈"],
+            framesMs: 1120,
+            color: pal.spire,
+            bold: true,
+          },
+        ],
+        [
+          { text: "          ", color: pal.facetHi },
+          { text: "/|", color: pal.facetHi },
+          { text: "\\", color: pal.facetMid },
+        ],
+        [
+          { text: "         ", color: pal.facetHi },
+          { text: "/ ", color: pal.facetHi },
+          { text: "|", color: pal.crystalHi },
+          { text: " \\", color: pal.facetMid },
+        ],
+        [
+          { text: "     ", color: pal.facetHi },
+          { text: ".-'  ", color: pal.facetHi, bg },
+          { text: "/|\\", color: pal.crystalHi, bg },
+          { text: "  '-.", color: pal.facetMid, bg },
+        ],
+        [
+          { text: "    ", color: pal.facetHi },
+          { text: "./  ", color: pal.facetHi, bg },
+          {
+            id: `orrery-p3-facet-${sid}`,
+            frames: ["<>", "<>", "++", "<>"],
+            framesMs: 1600,
+            color: pal.crystalHi,
+            bg,
+            bold: true,
+          },
+          { text: " | ", color: pal.facetMid, bg },
+          { text: "<>", color: pal.crystalMid, bg },
+          { text: "  \\.", color: pal.facetShade, bg },
+        ],
+        [
+          { text: "   ", color: pal.facetHi },
+          { text: "<   .  ", color: pal.facetHi, bg },
+          { text: "/ \\  ", color: pal.facetMid, bg },
+          { text: "<>", color: pal.crystalHi, bg, bold: true },
+          { text: "  >", color: pal.facetShade, bg },
+        ],
+        [
+          { text: "    ", color: pal.facetMid },
+          { text: "'\\  ", color: pal.facetMid, bg },
+          { text: "<>", color: pal.crystalMid, bg },
+          { text: "   .  ./'", color: pal.facetShade, bg },
+        ],
+        [
+          { text: "     ", color: pal.facetMid },
+          { text: "'-.  ", color: pal.facetMid, bg },
+          { text: "\\ /", color: pal.crystalMid, bg },
+          { text: "  .-'", color: pal.facetShade, bg },
+        ],
+        [
+          { text: "        ", color: pal.facetShade },
+          { text: "'--", color: pal.facetMid, bg },
+          { text: "---'", color: pal.facetShade, bg },
+        ],
+      ],
+    };
+  }
+
+  // Variant 4: The Cracked Core (fractured basalt sphere split open around a breathing eldritch core)
+  if (variant === 4) {
+    return {
+      cols: 23,
+      rows: [
+        [
+          { text: "       ", color: pal.voidObeliskHi },
+          { text: ".---", color: pal.voidObeliskHi, bg },
+          { text: "---", color: pal.voidObeliskMid, bg },
+          { text: "-.", color: pal.voidDeep, bg },
+        ],
+        [
+          { text: "    ", color: pal.voidObeliskHi },
+          { text: ".-' . ", color: pal.voidObeliskHi, bg },
+          { text: "  /  ", color: pal.voidRim, bg },
+          { text: " '-.", color: pal.voidObeliskMid, bg },
+        ],
+        [
+          { text: "   ", color: pal.voidObeliskHi },
+          { text: "/  :  ", color: pal.voidObeliskHi, bg },
+          { text: " /  . ", color: pal.voidObeliskMid, bg },
+          { text: "   \\", color: pal.voidDeep, bg },
+        ],
+        [
+          { text: "  ", color: pal.voidObeliskHi },
+          { text: "|___.-", color: pal.voidObeliskHi, bg },
+          { text: "' ", color: pal.voidEmber, bg },
+          { text: "   '-.___|", color: pal.voidObeliskMid, bg },
+        ],
+        [
+          { text: "  ", color: pal.voidDeep },
+          { text: "  ·  ", color: pal.voidRim },
+          { text: "(_( ", color: pal.voidEmber },
+          {
+            id: `orrery-p4-core-${sid}`,
+            frames: ["◇", "◈", "●", "◈"],
+            framesMs: 1280,
+            color: pal.voidEmberGlow,
+            bold: true,
+          },
+          { text: " )_)", color: pal.voidEmber },
+          { text: "  ·  ", color: pal.voidRim },
+        ],
+        [
+          { text: "  ", color: pal.voidObeliskMid },
+          { text: "|‾‾‾'-", color: pal.voidObeliskMid, bg },
+          { text: ". ", color: pal.voidTeal, bg },
+          { text: "   .-'‾‾‾|", color: pal.voidDeep, bg },
+        ],
+        [
+          { text: "   ", color: pal.voidObeliskMid },
+          { text: "\\   . ", color: pal.voidObeliskMid, bg },
+          { text: "  \\   :  /", color: pal.voidDeep, bg },
+        ],
+        [
+          { text: "    ", color: pal.voidObeliskMid },
+          { text: "'-.   ", color: pal.voidObeliskMid, bg },
+          { text: "  \\  .-'", color: pal.voidDeep, bg },
+        ],
+        [
+          { text: "       ", color: pal.voidDeep },
+          { text: "'---", color: pal.voidObeliskMid, bg },
+          { text: "----'", color: pal.voidDeep, bg },
+        ],
+      ],
+    };
+  }
+
+  // Variant 5: The Veiled Spire (dark oceanic monolith world wrapped in drifting mist bands)
   return {
     cols: 23,
     rows: [
       [
-        { text: "           ", color: pal.spire },
+        { text: "           ", color: pal.voidTealHi },
         {
-          id: `orrery-p3-spire-${sid}`,
-          frames: ["*", "+", "*"],
-          framesMs: 820,
-          color: pal.spire,
+          id: `orrery-p5-beacon-${sid}`,
+          frames: ["·", "◇", "·", " "],
+          framesMs: 1450,
+          color: pal.voidTealHi,
           bold: true,
         },
       ],
       [
-        { text: "          ", color: pal.facetHi },
-        { text: "/|", color: pal.facetHi },
-        { text: "\\", color: pal.facetMid },
+        { text: "          ", color: pal.voidObeliskHi },
+        { text: "/|\\", color: pal.voidObeliskHi },
       ],
       [
-        { text: "         ", color: pal.facetHi },
-        { text: "/ ", color: pal.facetHi },
-        { text: "|", color: pal.crystalHi },
-        { text: " \\", color: pal.facetMid },
+        { text: "      ", color: pal.bodyHi },
+        { text: ".-' ", color: pal.bodyHi, bg },
+        { text: "|", color: pal.voidObeliskHi, bg },
+        { text: "  ---", color: pal.bodyMid, bg },
+        { text: "-.", color: pal.bodyShade, bg },
       ],
       [
-        { text: "     ", color: pal.facetHi },
-        { text: ".-'  ", color: pal.facetHi, bg },
-        { text: "/|\\", color: pal.crystalHi, bg },
-        { text: "  '-.", color: pal.facetMid, bg },
-      ],
-      [
-        { text: "    ", color: pal.facetHi },
-        { text: "./  ", color: pal.facetHi, bg },
+        { text: "    ", color: pal.bodyHi },
+        { text: ".'  ", color: pal.bodyHi, bg },
         {
-          id: `orrery-p3-facet-${sid}`,
-          frames: ["<>", "<>", "++", "<>"],
-          framesMs: 1600,
-          color: pal.crystalHi,
+          id: `orrery-p5-mist0-${sid}`,
+          frames: ["~-~  . ~ ", " -~-  ~  ", "~  ~-~  ."],
+          framesMs: 1700,
+          color: pal.voidTeal,
           bg,
-          bold: true,
         },
-        { text: " | ", color: pal.facetMid, bg },
-        { text: "<>", color: pal.crystalMid, bg },
-        { text: "  \\.", color: pal.facetShade, bg },
+        { text: "  '.", color: pal.bodyShade, bg },
       ],
       [
-        { text: "   ", color: pal.facetHi },
-        { text: "<   .  ", color: pal.facetHi, bg },
-        { text: "/ \\  ", color: pal.facetMid, bg },
-        { text: "<>", color: pal.crystalHi, bg, bold: true },
-        { text: "  >", color: pal.facetShade, bg },
+        { text: "   ", color: pal.bodyHi },
+        { text: "|  .  ", color: pal.bodyHi, bg },
+        { text: " ~==~  ", color: pal.bodyMid, bg },
+        { text: "  .  |", color: pal.bodyShade, bg },
       ],
       [
-        { text: "    ", color: pal.facetMid },
-        { text: "'\\  ", color: pal.facetMid, bg },
-        { text: "<>", color: pal.crystalMid, bg },
-        { text: "   .  ./'", color: pal.facetShade, bg },
+        { text: "    ", color: pal.bodyMid },
+        { text: "'\\ ", color: pal.bodyMid, bg },
+        {
+          id: `orrery-p5-mist1-${sid}`,
+          frames: [" ~  -~- .", ".  ~  -~-", "-~-  . ~ "],
+          framesMs: 1950,
+          color: pal.voidRim,
+          bg,
+        },
+        { text: "  /'", color: pal.bodyShade, bg },
       ],
       [
-        { text: "     ", color: pal.facetMid },
-        { text: "'-.  ", color: pal.facetMid, bg },
-        { text: "\\ /", color: pal.crystalMid, bg },
-        { text: "  .-'", color: pal.facetShade, bg },
+        { text: "     ", color: pal.bodyMid },
+        { text: "\\   . ", color: pal.bodyMid, bg },
+        { text: "  o   . /", color: pal.bodyShade, bg },
       ],
       [
-        { text: "        ", color: pal.facetShade },
-        { text: "'--", color: pal.facetMid, bg },
-        { text: "---'", color: pal.facetShade, bg },
+        { text: "      ", color: pal.bodyMid },
+        { text: "'-.  ", color: pal.bodyMid, bg },
+        { text: "  .  .-'", color: pal.bodyShade, bg },
+      ],
+      [
+        { text: "         ", color: pal.bodyShade },
+        { text: "'--", color: pal.bodyMid, bg },
+        { text: "---'", color: pal.bodyShade, bg },
       ],
     ],
   };
@@ -2769,14 +3487,38 @@ function renderMachineStarSystems(spaceList, basePositions, machinesList, fgX, f
   return els;
 }
 
-function renderOrbitRing(idPrefix, cx, cy, rx, ry, color, dotCount = 24, z = 1.0) {
+function renderOrbitRing(idPrefix, cx, cy, rx, ry, color, dotCount = 24, z = 1.0, { hasBlocked = false, pal = null } = {}) {
   const dots = [];
   const fTiny = Math.max(3.5, TINY_FONT * z);
   const lhTiny = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+  // When a Space hosts a blocked agent, 2 deterministic orbit dots softly glitch with signal static
+  const glitchIdxA = hasBlocked ? Math.floor(dotCount * 0.25) : -1;
+  const glitchIdxB = hasBlocked ? Math.floor(dotCount * 0.72) : -1;
   for (let i = 0; i < dotCount; i++) {
     const angle = (Math.PI * 2 * i) / dotCount;
     const px = Math.round(cx + Math.cos(angle) * rx);
     const py = Math.round(cy + Math.sin(angle) * ry);
+    if (i === glitchIdxA || i === glitchIdxB) {
+      dots.push(
+        div()
+          .id(`${idPrefix}-od-${i}`)
+          .absolute()
+          .left(px)
+          .top(py)
+          .font_family(MONO)
+          .text_size(fTiny)
+          .line_height(lhTiny)
+          .text_color(pal?.voidDreadHi || color)
+          .bg(CLEAR)
+          .frames(
+            i === glitchIdxA
+              ? ["·", "·", "░", "×", "·", "·", "·"]
+              : ["·", "·", "·", "·", "▓", "░", "·"],
+            i === glitchIdxA ? 520 : 680
+          )
+      );
+      continue;
+    }
     const ch = i % 2 === 0 ? "·" : ".";
     dots.push(
       div()
@@ -2883,7 +3625,7 @@ function renderMoonlet(idPrefix, idx, cx, cy, rx, ry, dirtyCount, pal, z = 1.0) 
 
 function renderPlanetoid(sp, idx, pos, { isActive, hasBlocked, spAgents = [], gitInfo, pal, handlers, singleSpace, z = 1.0 }) {
   const sid = sanitizeId(sp.id || `sp${idx}`);
-  const variant = hashString(sp.id || sp.name || String(idx)) % 4;
+  const variant = hashString(sp.id || sp.name || String(idx)) % 6;
   const built = buildPlanetoidRows(variant, sid, pal);
 
   const fMain = Math.max(3.5, FONT_SIZE * z);
@@ -2911,7 +3653,8 @@ function renderPlanetoid(sp, idx, pos, { isActive, hasBlocked, spAgents = [], gi
     scaledRy,
     ringColor,
     singleSpace ? 28 : 22,
-    z
+    z,
+    { hasBlocked, pal }
   );
   for (const r of ringNodes) els.push(r);
 
@@ -3189,6 +3932,8 @@ function renderPlanetoid(sp, idx, pos, { isActive, hasBlocked, spAgents = [], gi
   );
 
   const collarHairline = hasBlocked ? pal.blocked : isActive ? pal.titleActive : pal.collarBorder;
+  const showReticles = (isActive || hasBlocked) && z >= 0.55;
+  const reticleCol = hasBlocked ? pal.blocked : withAlpha(pal.titleActive, "99");
 
   const collar = v_flex()
     .id(`orrery-collar-${sid}`)
@@ -3212,6 +3957,33 @@ function renderPlanetoid(sp, idx, pos, { isActive, hasBlocked, spAgents = [], gi
       cx.stop_propagation();
       handlers?.onSpaceRightClick?.(sp, e, cx);
     })
+    .when(showReticles, (rEl) =>
+      rEl
+        .child(
+          div()
+            .id(`orrery-collar-rtl-${sid}`)
+            .absolute()
+            .left(2)
+            .top(0)
+            .font_family(MONO)
+            .text_size(fTiny)
+            .line_height(lhTiny)
+            .text_color(reticleCol)
+            .child("┌")
+        )
+        .child(
+          div()
+            .id(`orrery-collar-rtr-${sid}`)
+            .absolute()
+            .right(2)
+            .top(0)
+            .font_family(MONO)
+            .text_size(fTiny)
+            .line_height(lhTiny)
+            .text_color(reticleCol)
+            .child("┐")
+        )
+    )
     .child(titleBtn)
     .when(z >= 0.42, (el) =>
       el.child(
@@ -3274,12 +4046,26 @@ function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers, z = 1.
     craftRows = [
       [
         {
+          id: `orrery-ag-wake-l-${aid}`,
+          frames: ["· ", ". ", "  ", ". "],
+          framesMs: 320,
+          color: pal.working,
+          bg: spanBg,
+        },
+        {
           id: `orrery-ag-hull-${aid}`,
           frames: ["<*>", "(*)", "<+>", "(*)"],
           framesMs: 320,
           color: pal.workingHi,
           bg: spanBg,
           bold: true,
+        },
+        {
+          id: `orrery-ag-wake-r-${aid}`,
+          frames: [" ·", " .", "  ", " ."],
+          framesMs: 320,
+          color: pal.working,
+          bg: spanBg,
         },
       ],
     ];
@@ -3631,19 +4417,26 @@ function renderNoteObject(note, idx, fgX, fgY, pal, handlers, draggingNoteId = n
         )
     )
     .when(bodyLines.length > 0 && z >= 0.45, (el) =>
-      el.children(
-        bodyLines.map((ln, bIdx) =>
+      el
+        .child(
           div()
-            .id(`orrery-note-ln-${nid}-${bIdx}`)
             .w_full()
-            .font_family(MONO)
-            .text_size(fBody)
-            .line_height(lhBody)
-            .text_color(pal.muted)
-            .truncate()
-            .child(ln)
+            .h(1)
+            .bg(withAlpha(accentBar, "38"))
         )
-      )
+        .children(
+          bodyLines.map((ln, bIdx) =>
+            div()
+              .id(`orrery-note-ln-${nid}-${bIdx}`)
+              .w_full()
+              .font_family(MONO)
+              .text_size(fBody)
+              .line_height(lhBody)
+              .text_color(pal.muted)
+              .truncate()
+              .child(ln)
+          )
+        )
     );
 
   card = card
@@ -4109,21 +4902,41 @@ export function renderCosmos({
 
   const children = [];
 
-  // LAYER 0: Unified World-Space Starfield, Unstable "Wrong" Stars & Infinite Outer Tiles
-  for (const el of renderDeepSpaceBackdrop(width, height, pal, fgX, fgY, z, entropy)) {
+  const singularityState = anomalies?.singularity || null;
+
+  // LAYER 0: Unified World-Space Starfield, Tidal Lensing, Unstable "Wrong" Stars & Outer Dark Void Pockets
+  for (const el of renderDeepSpaceBackdrop(width, height, pal, fgX, fgY, z, entropy, singularityState)) {
     children.push(el);
   }
 
-  // LAYER 1: Unified World-Space Deep-Space Phenomena, Wandering Singularity & Cosmic Horrors
+  // LAYER 0.5: Zoom-Revealed Celestial Star Charts (invisible at 100%, etched softly below 78% zoom)
+  for (const el of renderZoomStarChart(width, height, pal, fgX, fgY, z)) {
+    children.push(el);
+  }
+
+  // LAYER 1: Unified World-Space Deep-Space Phenomena, Outer-Dark Ruins, Wandering Singularity & Cosmic Horrors
+  for (const el of renderOuterDarkLandmarks(width, height, pal, fgX, fgY, z)) {
+    children.push(el);
+  }
   for (const el of renderBinaryStarPair(width, height, pal, fgX, fgY, z)) {
     children.push(el);
   }
   const pulsarEl = renderPulsarBeacon(width, height, pal, fgX, fgY, z);
   if (pulsarEl) children.push(pulsarEl);
-  for (const el of renderBlackHole(width, height, pal, fgX, fgY, z, entropy, anomalies?.singularity || null)) {
+  for (const el of renderBlackHole(width, height, pal, fgX, fgY, z, entropy, singularityState)) {
     children.push(el);
   }
-  for (const el of renderDynamicAnomalies(anomalies?.events || [], pal, fgX, fgY, z, entropy, width, height)) {
+  for (const el of renderDynamicAnomalies(
+    anomalies?.events || [],
+    pal,
+    fgX,
+    fgY,
+    z,
+    entropy,
+    width,
+    height,
+    handlers
+  )) {
     children.push(el);
   }
   for (const el of renderObeliskHalo(width, height, pal, fgX, fgY, z)) {

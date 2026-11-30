@@ -185,11 +185,13 @@ function pickSingularityWaypoint({ vpW, vpH, camX, camY, z = 1.0, planetCenters,
 export function createCosmicDirector() {
   let seq = 1;
   let lastMajorKind = "";
+  let lastWeatherKind = "";
   const events = [];
 
   const now0 = Date.now();
-  let nextMajorAt = now0 + randInt(5500, 9500);
-  let nextStarAt = now0 + randInt(5000, 9500);
+  let nextMajorAt = now0 + randInt(6500, 11000);
+  let nextStarAt = now0 + randInt(7000, 12500);
+  let nextWeatherAt = now0 + randInt(16000, 28000);
 
   // Wandering Singularity state in pure world coordinates
   let singularity = null;
@@ -242,6 +244,10 @@ export function createCosmicDirector() {
         curY: spot.y,
         dx,
         dy,
+        gazeDir: "center",
+        pendingGazeDir: "center",
+        gazeReadyAt: now + 900,
+        scared: false,
         phase: "spawn",
         spawnedAt: now,
         activeAt: now + 160,
@@ -432,10 +438,179 @@ export function createCosmicDirector() {
         fadeOutMs,
         peakOpacity: 0.92,
       });
+      return;
+    }
+
+    if (kind === "comet") {
+      // Delicate diagonal shooting star gliding quietly across deep background space
+      const fromLeft = Math.random() < 0.55;
+      const startX = fromLeft
+        ? Math.round(worldLeft + randRange(worldW * 0.06, worldW * 0.42))
+        : Math.round(worldLeft + randRange(worldW * 0.58, worldW * 0.94));
+      const startY = Math.round(worldTop + randRange(worldH * 0.06, worldH * 0.42));
+      const dx = Math.round((fromLeft ? 1 : -1) * randRange(280, 460));
+      const dy = Math.round(randRange(110, 210));
+      const holdMs = randInt(2000, 3100);
+      const fadeOutMs = 540;
+      events.push({
+        id,
+        kind: "comet",
+        variant: fromLeft ? 0 : 1,
+        x: startX,
+        y: startY,
+        curX: startX,
+        curY: startY,
+        dx,
+        dy,
+        phase: "spawn",
+        spawnedAt: now,
+        activeAt: now + 120,
+        exitAt: now + 120 + holdMs,
+        endsAt: now + 120 + holdMs + fadeOutMs,
+        fadeInMs: 280,
+        moveMs: holdMs + fadeOutMs,
+        fadeOutMs,
+        peakOpacity: 0.78,
+      });
+      return;
+    }
+
+    if (kind === "eclipse") {
+      // Ultra-rare slow dark transit with a faint ember/violet corona in open sky
+      const spot = pickOpenSpot({
+        vpW,
+        vpH,
+        camX,
+        camY,
+        z,
+        planetCenters,
+        activeEvents: events,
+        marginX: 140,
+        marginTop: 90,
+        marginBottom: 120,
+        clearance: 210,
+      });
+      const dx = Math.round((Math.random() < 0.5 ? 1 : -1) * randRange(48, 86));
+      const dy = Math.round(randRange(-18, 18));
+      const fadeInMs = 3200;
+      const holdMs = randInt(11000, 15500);
+      const fadeOutMs = 3400;
+      events.push({
+        id,
+        kind: "eclipse",
+        variant: Math.random() < 0.5 ? 0 : 1,
+        x: spot.x,
+        y: spot.y,
+        curX: spot.x,
+        curY: spot.y,
+        dx,
+        dy,
+        phase: "spawn",
+        spawnedAt: now,
+        activeAt: now + 180,
+        exitAt: now + 180 + holdMs,
+        endsAt: now + 180 + holdMs + fadeOutMs,
+        fadeInMs,
+        moveMs: holdMs + fadeOutMs,
+        fadeOutMs,
+        peakOpacity: 0.44,
+      });
+      return;
+    }
+
+    if (kind === "spore") {
+      // Whisper-thin 3-row deep-space dust/spore veil drifting silently past a corner
+      const fromLeft = Math.random() < 0.5;
+      const startX = Math.round(
+        fromLeft ? worldLeft + randRange(worldW * 0.04, worldW * 0.28) : worldLeft + randRange(worldW * 0.68, worldW * 0.92)
+      );
+      const startY = Math.round(worldTop + randRange(worldH * 0.14, worldH * 0.78));
+      const dx = Math.round((fromLeft ? 1 : -1) * randRange(120, 210));
+      const dy = Math.round(randRange(-36, 36));
+      const fadeInMs = 2800;
+      const holdMs = randInt(9500, 14000);
+      const fadeOutMs = 2800;
+      events.push({
+        id,
+        kind: "spore",
+        variant: randInt(0, 1),
+        x: startX,
+        y: startY,
+        curX: startX,
+        curY: startY,
+        dx,
+        dy,
+        phase: "spawn",
+        spawnedAt: now,
+        activeAt: now + 180,
+        exitAt: now + 180 + holdMs,
+        endsAt: now + 180 + holdMs + fadeOutMs,
+        fadeInMs,
+        moveMs: holdMs + fadeOutMs,
+        fadeOutMs,
+        peakOpacity: 0.36,
+      });
     }
   }
 
-  function tick(now, { vpW = 1440, vpH = 900, camX = 0, camY = 0, zoom = 1.0, planetCenters = [], hasBlocked = false } = {}) {
+  function dismissEvent(evId, now = Date.now()) {
+    const ev = events.find((e) => e.id === evId);
+    if (!ev || ev.phase === "exit" || ev.scared) return false;
+    if (ev.kind !== "eye" && ev.kind !== "tear") return false;
+    ev.scared = true;
+    ev.phase = "exit";
+    ev.exitAt = now;
+    ev.fadeOutMs = 460;
+    ev.endsAt = now + 520;
+    return true;
+  }
+
+  function triggerDoneRipple(wx, wy, now = Date.now()) {
+    if (typeof wx !== "number" || typeof wy !== "number" || !Number.isFinite(wx) || !Number.isFinite(wy)) {
+      return false;
+    }
+    const existingRipples = events.filter((e) => e.kind === "done-ripple");
+    if (existingRipples.length >= 2) return false;
+    const id = seq++;
+    const holdMs = 1350;
+    const fadeOutMs = 450;
+    events.push({
+      id,
+      kind: "done-ripple",
+      variant: 0,
+      x: Math.round(wx),
+      y: Math.round(wy),
+      curX: Math.round(wx),
+      curY: Math.round(wy),
+      dx: 0,
+      dy: 0,
+      phase: "spawn",
+      spawnedAt: now,
+      activeAt: now + 90,
+      exitAt: now + 90 + holdMs,
+      endsAt: now + 90 + holdMs + fadeOutMs,
+      fadeInMs: 180,
+      moveMs: holdMs,
+      fadeOutMs,
+      peakOpacity: 0.72,
+    });
+    return true;
+  }
+
+  function tick(
+    now,
+    {
+      vpW = 1440,
+      vpH = 900,
+      camX = 0,
+      camY = 0,
+      zoom = 1.0,
+      planetCenters = [],
+      hasBlocked = false,
+      pointerWorld = null,
+      blockedPlanet = null,
+    } = {}
+  ) {
     let changed = false;
     const z = typeof zoom === "number" && zoom > 0 ? zoom : 1.0;
 
@@ -528,18 +703,37 @@ export function createCosmicDirector() {
           changed = true;
         }
       }
+
+      // Delayed, uneasy gaze tracking for stalking Void Eyes (looks toward blocked planet or cursor!)
+      if (ev.kind === "eye" && ev.phase === "active" && !ev.scared) {
+        const focusTarget = blockedPlanet || pointerWorld;
+        if (focusTarget && typeof focusTarget.x === "number") {
+          const deltaX = focusTarget.x - (ev.curX ?? ev.x);
+          const desired = deltaX < -85 ? "left" : deltaX > 85 ? "right" : "center";
+          if (desired !== ev.pendingGazeDir) {
+            ev.pendingGazeDir = desired;
+            ev.gazeReadyAt = now + randInt(520, 980);
+          } else if (ev.gazeDir !== desired && now >= (ev.gazeReadyAt || 0)) {
+            ev.gazeDir = desired;
+            changed = true;
+          }
+        }
+      }
     }
 
     // 3. Spawn subtle atmospheric deep-space anomalies (restrained cadence so workspace stays serene)
-    const majorActive = events.filter((e) => e.kind !== "starburst");
+    const WEATHER_KINDS = new Set(["comet", "eclipse", "spore"]);
+    const majorActive = events.filter(
+      (e) => e.kind !== "starburst" && e.kind !== "done-ripple" && !WEATHER_KINDS.has(e.kind)
+    );
     const maxMajor = hasBlocked ? 2 : 1;
     if (now >= nextMajorAt) {
       if (majorActive.length < maxMajor) {
         const activeKinds = new Set(majorActive.map((e) => e.kind));
         const pool = [
           { value: "tear", weight: activeKinds.has("tear") ? 0 : lastMajorKind === "tear" ? 1.0 : 2.6 },
-          { value: "eye", weight: activeKinds.has("eye") ? 0 : lastMajorKind === "eye" ? 0.8 : 2.0 },
-          { value: "tendril", weight: activeKinds.has("tendril") ? 0 : lastMajorKind === "tendril" ? 0.9 : 2.0 },
+          { value: "eye", weight: activeKinds.has("eye") ? 0 : lastMajorKind === "eye" ? 0.8 : 2.2 },
+          { value: "tendril", weight: activeKinds.has("tendril") ? 0 : lastMajorKind === "tendril" ? 0.9 : 1.9 },
           { value: "wraith", weight: activeKinds.has("wraith") ? 0 : lastMajorKind === "wraith" ? 0.8 : 2.6 },
         ].filter((item) => item.weight > 0);
 
@@ -550,7 +744,7 @@ export function createCosmicDirector() {
           changed = true;
         }
       }
-      nextMajorAt = now + randInt(hasBlocked ? 7500 : 12000, hasBlocked ? 13000 : 22000);
+      nextMajorAt = now + randInt(hasBlocked ? 8000 : 13000, hasBlocked ? 14000 : 24000);
     }
 
     // 4. Spawn subtle spontaneous corrupted star bursts in random spots
@@ -560,7 +754,24 @@ export function createCosmicDirector() {
         spawnEvent("starburst", now, { vpW, vpH, camX, camY, z, planetCenters, hasBlocked });
         changed = true;
       }
-      nextStarAt = now + randInt(hasBlocked ? 6000 : 9500, hasBlocked ? 11500 : 18000);
+      nextStarAt = now + randInt(hasBlocked ? 6500 : 10500, hasBlocked ? 12000 : 19500);
+    }
+
+    // 5. Rare serene celestial weather (strictly max 1 active: comet, distant eclipse, or spore drift)
+    const weatherActive = events.filter((e) => WEATHER_KINDS.has(e.kind));
+    if (now >= nextWeatherAt) {
+      if (weatherActive.length === 0) {
+        const wPool = [
+          { value: "comet", weight: lastWeatherKind === "comet" ? 1.2 : 3.2 },
+          { value: "spore", weight: lastWeatherKind === "spore" ? 0.8 : 2.0 },
+          { value: "eclipse", weight: lastWeatherKind === "eclipse" ? 0.3 : 1.1 },
+        ];
+        const chosenW = pickWeighted(wPool);
+        lastWeatherKind = chosenW;
+        spawnEvent(chosenW, now, { vpW, vpH, camX, camY, z, planetCenters, hasBlocked });
+        changed = true;
+      }
+      nextWeatherAt = now + randInt(28000, 52000);
     }
 
     return changed;
@@ -575,6 +786,8 @@ export function createCosmicDirector() {
 
   return {
     tick,
+    dismissEvent,
+    triggerDoneRipple,
     getState,
   };
 }
