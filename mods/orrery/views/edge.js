@@ -13,7 +13,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { openOverlay, props, theme } from "herdr";
-import { CLEAR, EDGE_PX, getWindowDimensions, scaleWindowByFactor, windowToLayout, withAlpha } from "../state.js";
+import { attachPinch, CLEAR, EDGE_PX, forwardWorldPinch, getWindowDimensions, scaleWindowByFactor, windowToLayout, withAlpha } from "../state.js";
 
 const CORNER = 14;
 const SIDE_CORNER = 10;
@@ -177,23 +177,48 @@ export function renderEdge(view, _cx) {
   };
 
   if (side === "top") {
-    return h_flex()
-      .id(`orrery-edge-top-${winKind}-${targetId || "w"}`)
-      .size_full()
-      .bg(titleBg)
-      .on_mouse_down("left", stopProp)
-      .on_mouse_down("right", stopProp)
-      .on_mouse_down("middle", stopProp)
-      .on_size_change(onSizeChange)
-      .on_scroll_wheel(onWheel)
-      .child(makeZone("nw", "nw", "start", true))
-      .child(makeZone("n", "n", "mid", true))
-      .child(makeZone("ne", "ne", "end", true));
+    return attachPinch(
+      h_flex()
+        .id(`orrery-edge-top-${winKind}-${targetId || "w"}`)
+        .size_full()
+        .bg(titleBg)
+        .on_mouse_down("left", stopProp)
+        .on_mouse_down("right", stopProp)
+        .on_mouse_down("middle", stopProp)
+        .on_size_change(onSizeChange)
+        .on_scroll_wheel(onWheel)
+        .child(makeZone("nw", "nw", "start", true))
+        .child(makeZone("n", "n", "mid", true))
+        .child(makeZone("ne", "ne", "end", true)),
+      forwardWorldPinch
+    );
   }
 
   if (side === "bottom") {
-    return h_flex()
-      .id(`orrery-edge-bot-${winKind}-${targetId || "w"}`)
+    return attachPinch(
+      h_flex()
+        .id(`orrery-edge-bot-${winKind}-${targetId || "w"}`)
+        .size_full()
+        .bg(bodyBg)
+        .on_mouse_down("left", stopProp)
+        .on_mouse_down("right", stopProp)
+        .on_mouse_down("middle", stopProp)
+        .on_size_change(onSizeChange)
+        .on_scroll_wheel(onWheel)
+        .child(makeZone("sw", "sw", "start", true))
+        .child(makeZone("s", "s", "mid", true))
+        .child(makeZone("se", "se", "end", true)),
+      forwardWorldPinch
+    );
+  }
+
+  // Left & Right strips paint the top `titleH` px with `titleBg` + `1px` hairline separator
+  // underneath the interactive resize zones so the titlebar spans 100% flush edge-to-edge!
+  const isLeft = side === "left";
+  return attachPinch(
+    div()
+      .id(`orrery-edge-${side}-${winKind}-${targetId || "w"}`)
+      .relative()
       .size_full()
       .bg(bodyBg)
       .on_mouse_down("left", stopProp)
@@ -201,45 +226,29 @@ export function renderEdge(view, _cx) {
       .on_mouse_down("middle", stopProp)
       .on_size_change(onSizeChange)
       .on_scroll_wheel(onWheel)
-      .child(makeZone("sw", "sw", "start", true))
-      .child(makeZone("s", "s", "mid", true))
-      .child(makeZone("se", "se", "end", true));
-  }
-
-  // Left & Right strips paint the top `titleH` px with `titleBg` + `1px` hairline separator
-  // underneath the interactive resize zones so the titlebar spans 100% flush edge-to-edge!
-  const isLeft = side === "left";
-  return div()
-    .id(`orrery-edge-${side}-${winKind}-${targetId || "w"}`)
-    .relative()
-    .size_full()
-    .bg(bodyBg)
-    .on_mouse_down("left", stopProp)
-    .on_mouse_down("right", stopProp)
-    .on_mouse_down("middle", stopProp)
-    .on_size_change(onSizeChange)
-    .on_scroll_wheel(onWheel)
-    .child(
-      div()
-        .absolute()
-        .top(0)
-        .left(0)
-        .right(0)
-        .h(titleH)
-        .bg(titleBg)
-        .border_b_1()
-        .border_color(sepColor)
-    )
-    .child(
-      v_flex()
-        .absolute()
-        .top(0)
-        .left(0)
-        .right(0)
-        .bottom(0)
-        .bg(CLEAR)
-        .child(makeZone(isLeft ? "nw" : "ne", isLeft ? "nw" : "ne", "start", false))
-        .child(makeZone(isLeft ? "w" : "e", isLeft ? "w" : "e", "mid", false))
-        .child(makeZone(isLeft ? "sw" : "se", isLeft ? "sw" : "se", "end", false))
-    );
+      .child(
+        div()
+          .absolute()
+          .top(0)
+          .left(0)
+          .right(0)
+          .h(titleH)
+          .bg(titleBg)
+          .border_b_1()
+          .border_color(sepColor)
+      )
+      .child(
+        v_flex()
+          .absolute()
+          .top(0)
+          .left(0)
+          .right(0)
+          .bottom(0)
+          .bg(CLEAR)
+          .child(makeZone(isLeft ? "nw" : "ne", isLeft ? "nw" : "ne", "start", false))
+          .child(makeZone(isLeft ? "w" : "e", isLeft ? "w" : "e", "mid", false))
+          .child(makeZone(isLeft ? "sw" : "se", isLeft ? "sw" : "se", "end", false))
+      ),
+    forwardWorldPinch
+  );
 }

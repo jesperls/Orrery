@@ -10,7 +10,7 @@ Spaces sit in a pannable, zoomable ASCII cosmos with orbiting agent spacecraft, 
 
 - **Spatial canvas & touchpad UX**:
   - **Trackpad two-finger scroll**: smooth 360° 2D panning across the cosmos.
-  - **Zoom (`30%`–`100%`)**: touchpad pinch (where forwarded as `Ctrl+Scroll`), `Ctrl`/`Cmd`/`Alt + Scroll`, discrete mouse wheel, or the unified bottom-right spatial instrument bar.
+  - **Zoom (`30%`–`100%`)**: native trackpad pinch-to-zoom (`on_pinch`), `Ctrl`/`Cmd`/`Alt + Scroll`, discrete mouse wheel, or the unified bottom-right spatial instrument bar.
   - **Cosmos Overview (`Alt+Z` / `Cmd+Shift+Z`)**: smooth animated Fit-All overview framing every Space, note, and open window; press again or double-click empty space to glide back to `100%`.
 - **Floating windows & snapping**: Flush architectural 8-way border/corner resizable terminals, Files, Git Changes, Fleet Monitor, and Markdown notes. Drag any titlebar to screen edges to magnetically snap **Left 50%**, **Right 50%**, or **Full Stage** (hold `Shift` to bypass). `Alt+T` / `Cmd+Shift+T` tiles all visible open windows cleanly across any resolution or aspect ratio.
 - **Spaces & SSH machines**: Spaces render as sculpted ASCII planetoids with inline tabs and status indicators. Remote SSH hosts appear as grouped star systems, with an integrated machine picker when creating a new Space and full management in Fleet Monitor (`Alt+F`).

@@ -68,6 +68,7 @@ import {
 import {
   animateCameraTo,
   animateCameraToWindow,
+  applyCameraPinchAt,
   applyCameraZoomAt,
   cancelCameraAnim,
   renderUniverse,
@@ -613,6 +614,8 @@ export default class Orrery extends View {
         });
       } else if (action.type === "world-zoom" && this.role === "universe" && !focusMode) {
         applyCameraZoomAt(this, action.deltaY || 0, action.x, action.y, asyncCx, action.deltaX || 0);
+      } else if (action.type === "world-pinch" && this.role === "universe" && !focusMode) {
+        applyCameraPinchAt(this, action.delta || 0, action.x, action.y, asyncCx, action.phase || "");
       } else if (action.type === "reset-view" && this.role === "universe" && !focusMode) {
         animateCameraTo(this, { camX: 0, camY: 0, zoom: 1.0 }, asyncCx);
       } else if (action.type === "toggle-overview" && this.role === "universe" && !focusMode) {

@@ -4272,7 +4272,7 @@ export function renderCosmos({
     .overflow_hidden()
     .bg(pal.canvas);
 
-  return (isPanning ? canvas.cursor_grabbing() : canvas.cursor_grab())
+  let root = (isPanning ? canvas.cursor_grabbing() : canvas.cursor_grab())
     .on_mouse_down("left", (e, cx) => {
       if (handlers?.onPanStart) handlers.onPanStart(e, cx);
     })
@@ -4292,4 +4292,11 @@ export function renderCosmos({
       if (handlers?.onDesktopClick) handlers.onDesktopClick(e, cx);
     })
     .children(children);
+
+  if (typeof root.on_pinch === "function") {
+    root = root.on_pinch((e, cx) => {
+      if (handlers?.onPinch) handlers.onPinch(e, cx);
+    });
+  }
+  return root;
 }

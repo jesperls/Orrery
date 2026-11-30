@@ -513,6 +513,59 @@ export function applyCameraZoomAt(view, deltaY, anchorX, anchorY, c, deltaX = 0,
   c?.notify?.();
 }
 
+export function applyCameraPinchAt(view, delta, anchorX, anchorY, c, phase = "") {
+  const rawDelta = typeof delta === "number" && Number.isFinite(delta) ? delta : 0;
+  const p = typeof phase === "string" ? phase.toLowerCase() : "";
+
+  if (p === "ended" || p === "cancelled") {
+    if (Math.abs(rawDelta) < 0.0005) {
+      scheduleCameraSync(view, c, 90);
+      return;
+    }
+  }
+
+  if (Math.abs(rawDelta) < 0.0005) return;
+
+  const oldZoom = typeof view.zoom === "number" && Number.isFinite(view.zoom) ? view.zoom : 1.0;
+  const oldCamX = view.camX || 0;
+  const oldCamY = view.camY || 0;
+  const vpW = Math.max(480, view.vpW || 1600);
+  const vpH = Math.max(320, view.vpH || 1000);
+
+  // GPUI PinchEvent.delta carries native trackpad magnification delta (positive = expand/zoom in,
+  // negative = pinch/zoom out). `exp(delta * 1.15)` is symmetric and strictly positive.
+  const clampedDelta = Math.max(-0.5, Math.min(0.5, rawDelta));
+  const factor = Math.exp(clampedDelta * 1.15);
+  const zoomingIn = clampedDelta > 0;
+  const newZoom = clampZoom(oldZoom * factor, zoomingIn);
+  if (Math.abs(newZoom - oldZoom) < 0.0001) return;
+
+  const mx = typeof anchorX === "number" && Number.isFinite(anchorX) ? anchorX : Math.round(vpW / 2);
+  const my = typeof anchorY === "number" && Number.isFinite(anchorY) ? anchorY : Math.round(vpH / 2);
+
+  const worldX = (mx - oldCamX) / oldZoom;
+  const worldY = (my - oldCamY) / oldZoom;
+  const clamped = clampCameraToBounds(mx - worldX * newZoom, my - worldY * newZoom, newZoom, vpW, vpH, {
+    snapToOne: zoomingIn,
+  });
+
+  dismissPopups();
+  cancelSettleTimer(view);
+  cancelCameraAnim(view);
+  suspendAllLiveOverlays();
+
+  view.zoom = clamped.zoom;
+  view.camX = clamped.camX;
+  view.camY = clamped.camY;
+  if (clamped.zoom >= LIVE_ZOOM_MIN) {
+    view.activeZoomTerm = null;
+  }
+
+  const settleDelay = p === "ended" || p === "cancelled" ? 90 : clamped.zoom >= LIVE_ZOOM_MIN ? 150 : 140;
+  scheduleCameraSync(view, c, settleDelay);
+  c?.notify?.();
+}
+
 const ORRERY_ALT_KEYS = new Set(["space", "a", "r", "o", "t", "m", "z", "f", "e", "g", "n", "-", "=", "0", "up", "down"]);
 const ORRERY_CTRL_SHIFT_KEYS = new Set(["f", "g", "c"]);
 
@@ -1114,6 +1167,26 @@ export function renderUniverse(view, cx) {
   };
 
   const cosmosHandlers = {
+    onPinch: (e, evCx) => {
+      evCx?.stop_propagation?.();
+      const delta =
+        typeof e?.delta === "number"
+          ? e.delta
+          : typeof e?.magnification === "number"
+            ? e.magnification
+            : typeof e?.scale === "number"
+              ? e.scale - 1
+              : 0;
+      const phase =
+        typeof e?.phase === "string"
+          ? e.phase
+          : typeof e?.touch_phase === "string"
+            ? e.touch_phase
+            : "";
+      const anchorX = typeof e?.position?.x === "number" ? windowToLayout(e.position.x) : Math.round(vpW / 2);
+      const anchorY = typeof e?.position?.y === "number" ? windowToLayout(e.position.y) : Math.round(vpH / 2);
+      applyCameraPinchAt(view, delta, anchorX, anchorY, evCx, phase);
+    },
     onWheel: (e, evCx) => {
       const isTrackpad = !e?.delta_lines;
       const uz = getUiZoom();

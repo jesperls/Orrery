@@ -456,7 +456,7 @@ export function dispatchCosmosAction(action) {
       ? [prev]
       : [];
 
-  // Coalesce consecutive world-zoom wheel ticks so rapid scrolling never drops deltas
+  // Coalesce consecutive world-zoom / world-pinch ticks so rapid gestures never drop deltas
   const last = queue[queue.length - 1];
   if (action.type === "world-zoom" && last && last.type === "world-zoom") {
     queue[queue.length - 1] = {
@@ -466,11 +466,51 @@ export function dispatchCosmosAction(action) {
       id: nextWinGen(),
       ts: now,
     };
+  } else if (action.type === "world-pinch" && last && last.type === "world-pinch") {
+    queue[queue.length - 1] = {
+      ...action,
+      delta: (last.delta || 0) + (action.delta || 0),
+      id: nextWinGen(),
+      ts: now,
+    };
   } else {
     queue.push({ ...action, id: nextWinGen(), ts: now });
   }
   setShared(PENDING_ACTION_KEY, queue.slice(-16));
   run("orrery.run-action");
+}
+
+export function attachPinch(el, handler) {
+  if (el && typeof el.on_pinch === "function") {
+    return el.on_pinch(handler);
+  }
+  return el;
+}
+
+export function forwardWorldPinch(e, c) {
+  const delta =
+    typeof e?.delta === "number"
+      ? e.delta
+      : typeof e?.magnification === "number"
+        ? e.magnification
+        : typeof e?.scale === "number"
+          ? e.scale - 1
+          : 0;
+  const phase =
+    typeof e?.phase === "string"
+      ? e.phase
+      : typeof e?.touch_phase === "string"
+        ? e.touch_phase
+        : "";
+  if (Math.abs(delta) < 0.0005 && phase !== "ended" && phase !== "cancelled") return;
+  c?.stop_propagation?.();
+  dispatchCosmosAction({
+    type: "world-pinch",
+    delta,
+    phase,
+    x: typeof e?.position?.x === "number" ? windowToLayout(e.position.x) : undefined,
+    y: typeof e?.position?.y === "number" ? windowToLayout(e.position.y) : undefined,
+  });
 }
 
 export function drainPendingCosmosActions() {

@@ -6,9 +6,11 @@ import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, openOverlay, props, spaces, theme, window as win } from "herdr";
 import {
+  attachPinch,
   closeNoteWindow,
   closeToolWindow,
   EDGE_PX,
+  forwardWorldPinch,
   getNoteById,
   getViewportDims,
   getWindowDimensions,
@@ -100,8 +102,9 @@ export function renderToolwin(view, _cx) {
     }
   };
 
-  return h_flex()
-    .id(`orrery-toolwin-${keySuffix}`)
+  return attachPinch(
+    h_flex()
+      .id(`orrery-toolwin-${keySuffix}`)
     .size_full()
     .gap(6)
     .items_center()
@@ -346,5 +349,7 @@ export function renderToolwin(view, _cx) {
             })
             .child("×")
         )
-    );
+    ),
+    forwardWorldPinch
+  );
 }

@@ -12,9 +12,11 @@ import { h_flex, Input, InputState } from "gpui-base";
 import { agents, focused, openOverlay, panes, props, run, spaces, terminals, theme, window as win } from "herdr";
 import {
   agentProgramName,
+  attachPinch,
   closeAndEndTerminal,
   EDGE_PX,
   enterFocusMode,
+  forwardWorldPinch,
   getCustomAgentName,
   getViewportDims,
   getWindowDimensions,
@@ -308,8 +310,9 @@ export function renderWinbar(view, _cx) {
         ? withAlpha(accent, "55")
         : withAlpha(t.border || "#21304a", "CC");
 
-  return h_flex()
-    .id(`orrery-winbar-${addr || "term"}`)
+  return attachPinch(
+    h_flex()
+      .id(`orrery-winbar-${addr || "term"}`)
     .size_full()
     .gap(6)
     .items_center()
@@ -659,5 +662,7 @@ export function renderWinbar(view, _cx) {
             }
           )
         )
-    );
+    ),
+    forwardWorldPinch
+  );
 }
