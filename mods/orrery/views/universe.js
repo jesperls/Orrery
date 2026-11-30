@@ -1585,6 +1585,11 @@ export function renderUniverse(view, cx) {
         evCx?.notify?.();
       }
     },
+    onLeviathanClick: (evCx) => {
+      if (view.director?.interactLeviathan?.(Date.now())) {
+        evCx?.notify?.();
+      }
+    },
     onLandmarkClick: (wx, wy, evCx) => {
       if (view.director?.resonateLandmark?.(wx, wy, Date.now())) {
         evCx?.notify?.();

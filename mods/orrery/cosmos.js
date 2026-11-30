@@ -343,7 +343,7 @@ const STAR_CATALOG = [
   { fx: 1, ox: 290, fy: 1, oy: 310, ch: "*", tier: "cool", period: 4300, lo: 0.28, hi: 0.86 },
 ];
 
-// 4 wordless, pure-punctuation distant star-clusters / miniature spiral wisps.
+// 6 wordless, pure-punctuation distant star-clusters / miniature spiral wisps.
 const DISTANT_WISPS = [
   {
     id: "wisp-nw",
@@ -380,6 +380,24 @@ const DISTANT_WISPS = [
     oy: 0,
     period: 9400,
     rows: ["  ·  . '", " .  *  ·", "' .  ·  "],
+  },
+  {
+    id: "wisp-far-ne",
+    fx: 1,
+    fy: 0,
+    ox: 460,
+    oy: -160,
+    period: 10200,
+    rows: ["   ·  ~  .", " .  *  ·  '", "  '  ~  . "],
+  },
+  {
+    id: "wisp-far-sw",
+    fx: 0,
+    fy: 1,
+    ox: -420,
+    oy: 210,
+    period: 9100,
+    rows: ["  '  ·  . ", " · ~ + ~ ·", " .  ·  '  "],
   },
 ];
 
@@ -644,6 +662,9 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
       ["  . · '", " ·  *  .", "  ' · ."],
       ["   .  '", "· . * . ·", "   '  ."],
       [" '  .  ·", ".  ·  '", "  ·  ."],
+      ["  . ~  ·", "·  (o)  '", " ·  ~ . "],
+      ["   · .  ", " '  +  .", "  .  ' ·", "    ·   "],
+      [" ·  .  '", "~ · * · ~", "'  .  · "],
     ];
     const wtx0 = Math.floor(wLeft / WISP_TILE);
     const wtx1 = Math.floor(wRight / WISP_TILE);
@@ -682,65 +703,123 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
   return els;
 }
 
-// --- Layer 0.5: Zoom-Revealed Celestial Star Charts (Wide-Span Pure-ASCII Constellations) ---
-// Zero crosshairs, zero degree labels, zero fake icon plates near the center.
-// Below 78% zoom, sparse directional ASCII constellation threads (`-` `/` `\` `|`) gently
-// connect REAL distant stars across the entire expanse of the sky (west, north, east, south, rim).
-const CONSTELLATION_CHAINS = [
-  // Far-West Constellation (connects real far-west STAR_CATALOG stars)
+// --- Layer 0.5: Zoom-Revealed Celestial Star Signs (12 Wide-Span Pure-ASCII Constellations) ---
+// Zero crosshairs, zero degree labels, zero center clutter.
+// 6 mid-outer mythological Star Signs emerge gently below 82% zoom; 6 deep-outer signs
+// emerge below 66% zoom across the wider Outer Dark. Supports branched & closed graph edges,
+// subtle outer anchor stars (`*` `+` `✦`), and Singularity proximity warping.
+const CONSTELLATION_SIGNS = [
+  // === Mid-Outer Ring (reveal < 0.82) — completely surrounds home without crowding center ===
   {
-    id: "west",
+    // 1. The Great Serpent (Far-West winding coil + forked fangs)
+    id: "serpent",
     colorKey: "starCool",
+    maxZoom: 0.82,
     pts: [
-      [-540, 180],
-      [-360, 120],
-      [-120, 240],
-      [-180, 640],
-      [-440, 560],
-      [-290, 820],
+      [-580, 120], // 0 fang L
+      [-540, 180], // 1 head (real STAR_CATALOG)
+      [-610, 220], // 2 fang R
+      [-360, 120], // 3 neck (real STAR_CATALOG)
+      [-120, 240], // 4 upper coil (real STAR_CATALOG)
+      [-230, 440], // 5 mid coil
+      [-180, 640], // 6 lower bend (real STAR_CATALOG)
+      [-440, 560], // 7 outer coil (real STAR_CATALOG)
+      [-290, 820], // 8 tail (real STAR_CATALOG)
     ],
+    edges: [
+      [0, 1],
+      [2, 1],
+      [1, 3],
+      [3, 4],
+      [4, 5],
+      [5, 6],
+      [6, 7],
+      [7, 8],
+    ],
+    heroVerts: [1, 4, 7],
   },
-  // Far-North Reach (connects real far-north STAR_CATALOG stars)
   {
-    id: "north",
-    colorKey: "starMid",
+    // 2. The Sunken Crown (Far-North 5-spired jagged diadem)
+    id: "crown",
+    colorKey: "starWarm",
+    maxZoom: 0.82,
     pts: [
-      [240, -380],
-      [544, -250],
-      [992, -320],
-      [1344, -180],
-      [1840, -240],
+      [240, -380], // 0 left peak (real STAR_CATALOG)
+      [390, -210], // 1 left valley
+      [544, -250], // 2 inner peak L (real STAR_CATALOG)
+      [760, -430], // 3 apex spire
+      [992, -320], // 4 inner peak R (real STAR_CATALOG)
+      [1170, -200], // 5 right valley
+      [1344, -180], // 6 right horn (real STAR_CATALOG)
+      [1520, -340], // 7 outer right peak
     ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 5],
+      [5, 6],
+      [6, 7],
+      [1, 5],
+    ],
+    heroVerts: [0, 3, 7],
   },
-  // Far-East Drift (connects real far-east STAR_CATALOG stars)
   {
-    id: "east",
+    // 3. The Broken Hourglass (Far-East crossed double-triangle)
+    id: "hourglass",
     colorKey: "starCool",
+    maxZoom: 0.82,
     pts: [
-      [1720, 140],
-      [1930, 190],
-      [2120, 310],
-      [1810, 420],
-      [2020, 680],
-      [1870, 860],
+      [1720, 140], // 0 top-left (real STAR_CATALOG)
+      [2120, 160], // 1 top-right
+      [1910, 410], // 2 pinched waist
+      [1760, 740], // 3 bottom-left
+      [2080, 760], // 4 bottom-right
+      [1870, 860], // 5 fallen grain (real STAR_CATALOG)
     ],
+    edges: [
+      [0, 1],
+      [0, 2],
+      [1, 2],
+      [2, 3],
+      [2, 4],
+      [3, 4],
+      [3, 5],
+      [4, 5],
+    ],
+    heroVerts: [0, 2, 4],
   },
-  // Far-South Basin (connects real far-south STAR_CATALOG stars)
   {
-    id: "south",
+    // 4. The Deep Vessel (Far-South curved hull & tall broken mast)
+    id: "vessel",
     colorKey: "starMid",
+    maxZoom: 0.82,
     pts: [
-      [-260, 1260],
-      [224, 1190],
-      [704, 1290],
-      [1216, 1220],
-      [1890, 1310],
+      [-260, 1260], // 0 prow (real STAR_CATALOG)
+      [224, 1190], // 1 foredeck (real STAR_CATALOG)
+      [704, 1290], // 2 keel mid (real STAR_CATALOG)
+      [1216, 1220], // 3 stern deck (real STAR_CATALOG)
+      [1640, 1340], // 4 stern wake
+      [680, 1040], // 5 masthead
+      [960, 1110], // 6 yardarm
     ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [2, 5],
+      [5, 6],
+      [6, 3],
+    ],
+    heroVerts: [0, 2, 5],
   },
-  // High Rim Arc (connects sparse upper-edge stars — keeps center completely open!)
   {
-    id: "rim",
+    // 5. The Pale Rib (High upper-rim graceful arc — keeps center completely clear)
+    id: "rib",
     colorKey: "ringDim",
+    maxZoom: 0.82,
     pts: [
       [144, 190],
       [400, 90],
@@ -748,6 +827,197 @@ const CONSTELLATION_CHAINS = [
       [1088, 80],
       [1456, 230],
     ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+    ],
+    heroVerts: [1, 3],
+  },
+  {
+    // 6. The Watchful Loom (SW diamond-eye constellation with outstretched wings)
+    id: "loom",
+    colorKey: "voidRim",
+    maxZoom: 0.82,
+    pts: [
+      [-940, 960], // 0 left wingtip
+      [-690, 920], // 1 left lid
+      [-510, 820], // 2 upper lid
+      [-330, 920], // 3 right lid
+      [-510, 1030], // 4 lower lid
+      [-510, 925], // 5 pupil star
+      [-120, 980], // 6 right wingtip
+    ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 4],
+      [4, 1],
+      [3, 6],
+    ],
+    heroVerts: [2, 5],
+  },
+
+  // === Deep Outer Dark Ring (reveal < 0.66) — rewards zooming wide into the Outer Dark ===
+  {
+    // 7. The Abyssal Leviathan (Deep NW colossal coiled spine & open jaw)
+    id: "leviathan-sign",
+    colorKey: "voidRim",
+    maxZoom: 0.66,
+    pts: [
+      [-1940, -180], // 0 upper jaw
+      [-1720, -40], // 1 brow
+      [-1920, 110], // 2 lower jaw
+      [-1460, -160], // 3 crest
+      [-1180, -340], // 4 arch 1
+      [-860, -210], // 5 dip
+      [-580, -420], // 6 arch 2
+      [-260, -320], // 7 tail tip
+    ],
+    edges: [
+      [0, 1],
+      [2, 1],
+      [1, 3],
+      [3, 4],
+      [4, 5],
+      [5, 6],
+      [6, 7],
+    ],
+    heroVerts: [1, 4, 6],
+  },
+  {
+    // 8. The Fallen Spire (Deep NE inverted obelisk + twin orbiting anchor stars)
+    id: "spire",
+    colorKey: "starCool",
+    maxZoom: 0.66,
+    pts: [
+      [1980, -960], // 0 crown left
+      [2340, -960], // 1 crown right
+      [2160, -800], // 2 inner core
+      [2160, -390], // 3 needle tip
+      [1820, -640], // 4 left ward star
+      [2500, -640], // 5 right ward star
+    ],
+    edges: [
+      [0, 1],
+      [0, 2],
+      [1, 2],
+      [0, 3],
+      [1, 3],
+      [2, 3],
+      [4, 2],
+      [5, 2],
+    ],
+    heroVerts: [2, 3, 4, 5],
+  },
+  {
+    // 9. The Hollow Lantern (Deep East suspended hexagonal cage & hanging flame star)
+    id: "lantern-sign",
+    colorKey: "starWarm",
+    maxZoom: 0.66,
+    pts: [
+      [2680, 180], // 0 bail top
+      [2510, 320], // 1 upper L
+      [2850, 320], // 2 upper R
+      [2510, 580], // 3 lower L
+      [2850, 580], // 4 lower R
+      [2680, 720], // 5 base finial
+      [2680, 450], // 6 suspended flame
+    ],
+    edges: [
+      [0, 1],
+      [0, 2],
+      [1, 3],
+      [2, 4],
+      [3, 5],
+      [4, 5],
+      [0, 6],
+    ],
+    heroVerts: [0, 6, 5],
+  },
+  {
+    // 10. The Twin Chalice (Deep SE mirrored chalice bowl & stem)
+    id: "chalice",
+    colorKey: "starMid",
+    maxZoom: 0.66,
+    pts: [
+      [1940, 1340], // 0 rim L
+      [2380, 1340], // 1 rim R
+      [2040, 1560], // 2 bowl L
+      [2280, 1560], // 3 bowl R
+      [2160, 1690], // 4 stem knot
+      [2160, 1920], // 5 stem base
+      [1970, 1980], // 6 foot L
+      [2350, 1980], // 7 foot R
+    ],
+    edges: [
+      [0, 2],
+      [1, 3],
+      [2, 3],
+      [2, 4],
+      [3, 4],
+      [4, 5],
+      [5, 6],
+      [5, 7],
+      [6, 7],
+    ],
+    heroVerts: [0, 1, 4],
+  },
+  {
+    // 11. The Pale Moth (Deep South wide outstretched diamond wings)
+    id: "moth",
+    colorKey: "starCool",
+    maxZoom: 0.66,
+    pts: [
+      [780, 1560], // 0 thorax top
+      [780, 1920], // 1 thorax bottom
+      [340, 1520], // 2 left forewing
+      [460, 1860], // 3 left hindwing
+      [1220, 1520], // 4 right forewing
+      [1100, 1860], // 5 right hindwing
+      [690, 1440], // 6 antenna L
+      [870, 1440], // 7 antenna R
+    ],
+    edges: [
+      [0, 1],
+      [0, 6],
+      [0, 7],
+      [0, 2],
+      [2, 3],
+      [3, 1],
+      [0, 4],
+      [4, 5],
+      [5, 1],
+    ],
+    heroVerts: [0, 2, 4],
+  },
+  {
+    // 12. The Unbound Key (Deep West ring-bow & notched shaft)
+    id: "key",
+    colorKey: "starWarm",
+    maxZoom: 0.66,
+    pts: [
+      [-1560, 420], // 0 bow top
+      [-1720, 560], // 1 bow L
+      [-1560, 700], // 2 bow bottom
+      [-1400, 560], // 3 bow R (shaft join)
+      [-940, 560], // 4 shaft end
+      [-1120, 560], // 5 tooth 1 base
+      [-1120, 680], // 6 tooth 1 tip
+      [-940, 710], // 7 tooth 2 tip
+    ],
+    edges: [
+      [0, 1],
+      [1, 2],
+      [2, 3],
+      [3, 0],
+      [3, 4],
+      [5, 6],
+      [4, 7],
+    ],
+    heroVerts: [0, 3, 4],
   },
 ];
 
@@ -759,36 +1029,57 @@ function strokeGlyphForAngle(dx, dy) {
   return "/";
 }
 
-function renderZoomStarChart(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
-  if (z >= 0.78) return [];
-  const reveal = Math.min(1, (0.78 - z) / 0.28);
-  const op = Number((0.34 * reveal).toFixed(3));
-  if (op < 0.03) return [];
+function renderZoomStarChart(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, singularity = null) {
+  if (z >= 0.82) return [];
 
   const fStroke = Math.max(5.5, 10.5 * z);
   const lhStroke = `${Math.max(7, 13 * z).toFixed(2)}px`;
+  const fVert = Math.max(6, 11.5 * z);
+  const lhVert = `${Math.max(7.5, 14 * z).toFixed(2)}px`;
+  const bhX = singularity && typeof singularity.curX === "number" ? singularity.curX : null;
+  const bhY = singularity && typeof singularity.curY === "number" ? singularity.curY : null;
   const els = [];
 
-  for (let cIdx = 0; cIdx < CONSTELLATION_CHAINS.length; cIdx++) {
-    const chain = CONSTELLATION_CHAINS[cIdx];
-    const col = pal[chain.colorKey] || pal.starMid;
-    const pts = chain.pts;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [axW, ayW] = pts[i];
-      const [bxW, byW] = pts[i + 1];
+  for (let cIdx = 0; cIdx < CONSTELLATION_SIGNS.length; cIdx++) {
+    const sign = CONSTELLATION_SIGNS[cIdx];
+    const maxZ = sign.maxZoom || 0.82;
+    if (z >= maxZ) continue;
+    const span = maxZ > 0.72 ? 0.28 : 0.24;
+    const reveal = Math.min(1, (maxZ - z) / span);
+    const baseOp = maxZ > 0.72 ? 0.36 : 0.34;
+    const op = Number((baseOp * reveal).toFixed(3));
+    if (op < 0.03) continue;
+
+    const baseCol = pal[sign.colorKey] || pal.starMid;
+    const pts = sign.pts;
+    const heroSet = new Set(sign.heroVerts || []);
+
+    // Render constellation thread edges
+    for (let eIdx = 0; eIdx < sign.edges.length; eIdx++) {
+      const [ai, bi] = sign.edges[eIdx];
+      const [axW, ayW] = pts[ai];
+      const [bxW, byW] = pts[bi];
       const ax = axW * z + fgX;
       const ay = ayW * z + fgY;
       const bx = bxW * z + fgX;
       const by = byW * z + fgY;
 
-      // Fast segment bbox cull
       if (
-        Math.max(ax, bx) < -20 ||
-        Math.min(ax, bx) > vpW + 20 ||
-        Math.max(ay, by) < -20 ||
-        Math.min(ay, by) > vpH + 20
+        Math.max(ax, bx) < -24 ||
+        Math.min(ax, bx) > vpW + 24 ||
+        Math.max(ay, by) < -24 ||
+        Math.min(ay, by) > vpH + 24
       ) {
         continue;
+      }
+
+      // Subtle living touch: if the Wandering Singularity nears this constellation edge, tint it void-ember!
+      let edgeCol = baseCol;
+      if (bhX !== null && bhY !== null) {
+        const midDist = Math.hypot((axW + bxW) * 0.5 - bhX, (ayW + byW) * 0.5 - bhY);
+        if (midDist < 260) {
+          edgeCol = midDist < 155 ? pal.voidEmber : pal.voidRim;
+        }
       }
 
       const worldDist = Math.hypot(bxW - axW, byW - ayW);
@@ -802,7 +1093,7 @@ function renderZoomStarChart(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
         if (px < -12 || px > vpW + 12 || py < -12 || py > vpH + 12) continue;
         els.push(
           div()
-            .id(`orrery-const-${chain.id}-${i}-${s}`)
+            .id(`orrery-const-${sign.id}-${eIdx}-${s}`)
             .absolute()
             .left(px)
             .top(py)
@@ -810,11 +1101,36 @@ function renderZoomStarChart(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
             .font_family(MONO)
             .text_size(fStroke)
             .line_height(lhStroke)
-            .text_color(col)
+            .text_color(edgeCol)
             .bg(CLEAR)
             .child(s % 2 === 0 ? "·" : strokeCh)
         );
       }
+    }
+
+    // Subtle anchor vertex stars so outer constellations clearly read as true Star Signs
+    const vertOp = Number(Math.min(0.72, op * 1.85).toFixed(3));
+    for (let vIdx = 0; vIdx < pts.length; vIdx++) {
+      const [vxW, vyW] = pts[vIdx];
+      const vx = Math.round(vxW * z + fgX);
+      const vy = Math.round(vyW * z + fgY);
+      if (vx < -14 || vx > vpW + 14 || vy < -14 || vy > vpH + 14) continue;
+      const isHero = heroSet.has(vIdx);
+      const vCh = isHero ? (cIdx % 2 === 0 ? "✦" : "*") : "+";
+      els.push(
+        div()
+          .id(`orrery-const-v-${sign.id}-${vIdx}`)
+          .absolute()
+          .left(vx - Math.round(3 * z))
+          .top(vy - Math.round(4 * z))
+          .opacity(vertOp)
+          .font_family(MONO)
+          .text_size(isHero ? fVert : fStroke)
+          .line_height(isHero ? lhVert : lhStroke)
+          .text_color(isHero ? pal.starWarm : baseCol)
+          .bg(CLEAR)
+          .child(vCh)
+      );
     }
   }
 
@@ -960,6 +1276,168 @@ function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
         color: pal.voidObeliskMid,
       });
       els.push(wrapLandmark("orrery-landmark-array", wx + 40, wy + 50, sx, sy, 0.44, 0.74, 8800, art));
+    }
+  }
+
+  // 4. The Drowned Astrolabe (SW Outer Dark) — tilted concentric ancient brass/slate rings around a dead core
+  {
+    const wx = -1380;
+    const wy = 1540;
+    const sx = wx * z + fgX;
+    const sy = wy * z + fgY;
+    if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
+      const rows = [
+        [{ text: "       .---===---.       ", color: pal.ringDim, bg }],
+        [
+          { text: "    .-'   ", color: pal.ringMid, bg },
+          { text: ".---.", color: pal.voidRim, bg },
+          { text: "   '-.    ", color: pal.ringMid, bg },
+        ],
+        [
+          { text: "  .'   .-' ", color: pal.ringHi, bg },
+          {
+            id: "orrery-landmark-astro-top",
+            frames: ["·", "+", "·", "◇"],
+            framesMs: 1650,
+            color: pal.voidTealHi,
+            bg,
+          },
+          { text: " '-.   '.  ", color: pal.ringHi, bg },
+        ],
+        [
+          { text: " (   (   (  ", color: pal.ringMid, bg },
+          { text: "◉", color: pal.beacon, bg, bold: true },
+          { text: "  )   )   ) ", color: pal.ringMid, bg },
+        ],
+        [
+          { text: "  '.   '-. ", color: pal.ringDim, bg },
+          { text: "·", color: pal.voidRim, bg },
+          { text: " .-'   .'  ", color: pal.ringDim, bg },
+        ],
+        [
+          { text: "    '-.   ", color: pal.ringDim, bg },
+          { text: "'---'", color: pal.voidDeep, bg },
+          { text: "   .-'    ", color: pal.ringDim, bg },
+        ],
+        [{ text: "       '---===---'       ", color: pal.voidDeep, bg }],
+      ];
+      const art = renderSculpture("orrery-landmark-astrolabe-art", rows, {
+        fontSize: fMain,
+        lineHeight: lhMain,
+        color: pal.ringMid,
+      });
+      els.push(wrapLandmark("orrery-landmark-astrolabe", wx + 90, wy + 52, sx, sy, 0.40, 0.70, 10600, art));
+    }
+  }
+
+  // 5. The Weeping Gate (Far North Outer Dark) — twin obsidian monolith pylons framing a flickering void veil
+  {
+    const wx = 860;
+    const wy = -1080;
+    const sx = wx * z + fgX;
+    const sy = wy * z + fgY;
+    if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
+      const rows = [
+        [
+          { text: "  /|\\ ", color: pal.voidObeliskHi, bg },
+          { text: " .---. ", color: pal.voidDeep },
+          { text: " /|\\  ", color: pal.voidObeliskHi, bg },
+        ],
+        [
+          { text: "  | | ", color: pal.voidObeliskHi, bg },
+          {
+            id: "orrery-landmark-gate-v0",
+            frames: [" ░ · ░ ", " · ░ · ", " ░ ▒ ░ ", " · ░ · "],
+            framesMs: 920,
+            color: pal.voidRim,
+            bg,
+          },
+          { text: " | |  ", color: pal.voidObeliskMid, bg },
+        ],
+        [
+          { text: "  |:| ", color: pal.voidObeliskMid, bg },
+          {
+            id: "orrery-landmark-gate-v1",
+            frames: [" · ▒ · ", " ░ ◈ ░ ", " · ▒ · ", " ░ · ░ "],
+            framesMs: 1180,
+            color: pal.voidTealHi,
+            bg,
+          },
+          { text: " |:|  ", color: pal.voidObeliskMid, bg },
+        ],
+        [
+          { text: "  | | ", color: pal.voidObeliskHi, bg },
+          {
+            id: "orrery-landmark-gate-v2",
+            frames: [" ░ · ░ ", " ▒ ░ ▒ ", " · ░ · ", " ░ · ░ "],
+            framesMs: 1040,
+            color: pal.voidRim,
+            bg,
+          },
+          { text: " | |  ", color: pal.voidObeliskMid, bg },
+        ],
+        [
+          { text: "  |_| ", color: pal.voidObeliskMid, bg },
+          { text: " '---' ", color: pal.voidDeep },
+          { text: " |_|  ", color: pal.voidDeep, bg },
+        ],
+        [
+          { text: " /___\\", color: pal.voidDeep, bg },
+          { text: "       ", color: pal.voidDeep },
+          { text: "/___\\ ", color: pal.voidDeep, bg },
+        ],
+      ];
+      const art = renderSculpture("orrery-landmark-gate-art", rows, {
+        fontSize: fMain,
+        lineHeight: lhMain,
+        color: pal.voidObeliskMid,
+      });
+      els.push(wrapLandmark("orrery-landmark-gate", wx + 65, wy + 46, sx, sy, 0.42, 0.72, 9200, art));
+    }
+  }
+
+  // 6. The Derelict Ark (Far East Outer Dark) — colossal broken cathedral-ship drifting with one dying bridge lamp
+  {
+    const wx = 2960;
+    const wy = 920;
+    const sx = wx * z + fgX;
+    const sy = wy * z + fgY;
+    if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
+      const rows = [
+        [{ text: "        .-===--..            ", color: pal.lunarMid, bg }],
+        [
+          { text: "    .-'/  ", color: pal.lunarHi, bg },
+          { text: "||  ||", color: pal.voidRim, bg },
+          { text: "  \\--._      ", color: pal.lunarMid, bg },
+        ],
+        [
+          { text: "  <===[ ", color: pal.lunarHi, bg },
+          { text: "==", color: pal.lunarMid, bg },
+          {
+            id: "orrery-landmark-ark-lamp",
+            frames: ["*", "*", "·", " ", "·", "*"],
+            framesMs: 1240,
+            color: pal.beacon,
+            bg,
+            bold: true,
+          },
+          { text: "===", color: pal.lunarMid, bg },
+          { text: " / / ", color: pal.voidDeep, bg },
+          { text: "===--.. ", color: pal.lunarShade, bg },
+        ],
+        [
+          { text: "    '-.\\  ", color: pal.lunarMid, bg },
+          { text: "||  ||", color: pal.voidDeep, bg },
+          { text: "  /--'   '·  ", color: pal.lunarShade, bg },
+        ],
+        [{ text: "        '-===--''            ", color: pal.lunarShade, bg }],
+      ];
+      const art = renderSculpture("orrery-landmark-ark-art", rows, {
+        fontSize: fMain,
+        lineHeight: lhMain,
+        color: pal.lunarMid,
+      });
+      els.push(wrapLandmark("orrery-landmark-ark", wx + 100, wy + 38, sx, sy, 0.40, 0.68, 10900, art));
     }
   }
 
@@ -1597,6 +2075,116 @@ function renderDynamicVoidEye(ev, pal, fgX, fgY, z, entropy, handlers = null) {
     return wrapDynamicMotion(ev, art, { fgX, fgY, z, onHover });
   }
 
+  // Variant 2: Tri-Pupil Seraphic Cluster (3 unsynchronized tiny eyes inside an obsidian veil)
+  if (ev.variant === 2) {
+    const pLeft = gaze === "left" ? "* " : gaze === "right" ? " *" : "●";
+    const rows = [
+      [{ text: "     .---.     ", color: pal.voidDeep }],
+      [
+        { text: "   .( ", color: rimColor, bg: pal.canvas },
+        {
+          id: `${pfx}-tri-top`,
+          frames: [" * ", " ◎ ", " - ", " ● ", " * "],
+          framesMs: Math.round(frameMs * 1.15),
+          color: irisColor,
+          bg: pal.canvas,
+          bold: true,
+        },
+        { text: " ).   ", color: rimColor, bg: pal.canvas },
+      ],
+      [
+        { text: " (", color: rimColor, bg: pal.canvas },
+        {
+          id: `${pfx}-tri-l`,
+          frames: [pLeft.length === 1 ? ` ${pLeft} ` : ` ${pLeft}`, " - ", " ◎ ", " * ", " ● "],
+          framesMs: Math.round(frameMs * 0.92),
+          color: irisColor,
+          bg: pal.canvas,
+          bold: true,
+        },
+        { text: ") . (", color: pal.voidBone, bg: pal.canvas },
+        {
+          id: `${pfx}-tri-r`,
+          frames: [" ◎ ", " * ", " ● ", " - ", " * "],
+          framesMs: Math.round(frameMs * 1.31),
+          color: irisColor,
+          bg: pal.canvas,
+          bold: true,
+        },
+        { text: ") ", color: rimColor, bg: pal.canvas },
+      ],
+      [{ text: "   '-.---.-'   ", color: pal.voidDeep }],
+    ];
+    const art = renderSculpture(`${pfx}-art`, rows, {
+      fontSize: eyeFont,
+      lineHeight: eyeLH,
+      color: rimColor,
+    });
+    return wrapDynamicMotion(ev, art, { fgX, fgY, z, onHover });
+  }
+
+  // Variant 3: Vertical Abyssal Lid (narrow vertical slit eye peering through dark lashes)
+  if (ev.variant === 3) {
+    const vStates = isExit
+      ? ["slit", "closed", "closed"]
+      : isSpawn
+        ? ["closed", "slit"]
+        : ["slit", "open", "wide", "stare", "open", "slit", "stare", "open"];
+    const mapV = (tbl) => vStates.map((s) => tbl[s] ?? tbl.open);
+    const rows = [
+      [{ text: "    ^    ", color: pal.voidDeep }],
+      [
+        {
+          id: `${pfx}-v1`,
+          frames: mapV({ closed: "    |    ", slit: "   /|\\   ", open: "  / | \\  ", wide: " /  |  \\ ", stare: "  / | \\  " }),
+          framesMs: frameMs,
+          color: rimColor,
+          bg: pal.canvas,
+        },
+      ],
+      [
+        {
+          id: `${pfx}-v2-l`,
+          frames: mapV({ closed: "   |", slit: "  ( ", open: " (  ", wide: "(   ", stare: " (  " }),
+          framesMs: frameMs,
+          color: pal.voidBone,
+          bg: pal.canvas,
+        },
+        {
+          id: `${pfx}-v2-c`,
+          frames: mapV({ closed: "|", slit: "|", open: "◈", wide: "◉", stare: "●" }),
+          framesMs: frameMs,
+          color: irisColor,
+          bg: pal.canvas,
+          bold: true,
+        },
+        {
+          id: `${pfx}-v2-r`,
+          frames: mapV({ closed: "|   ", slit: " )  ", open: "  ) ", wide: "   )", stare: "  ) " }),
+          framesMs: frameMs,
+          color: pal.voidBone,
+          bg: pal.canvas,
+        },
+      ],
+      [
+        {
+          id: `${pfx}-v3`,
+          frames: mapV({ closed: "    |    ", slit: "   \\|/   ", open: "  \\ | /  ", wide: " \\  |  / ", stare: "  \\ | /  " }),
+          framesMs: frameMs,
+          color: rimColor,
+          bg: pal.canvas,
+        },
+      ],
+      [{ text: "    v    ", color: pal.voidDeep }],
+    ];
+    const art = renderSculpture(`${pfx}-art`, rows, {
+      fontSize: eyeFont,
+      lineHeight: eyeLH,
+      color: rimColor,
+    });
+    return wrapDynamicMotion(ev, art, { fgX, fgY, z, onHover });
+  }
+
   // Variant 0: Full 7-row Stalking Void Eye — opens, tracks cursor/blocked gaze, snaps shut on exit
   const STATES = isExit
     ? ["half", "slit", "closed", "closed"]
@@ -1947,6 +2535,74 @@ function renderDynamicTear(ev, pal, fgX, fgY, z, entropy, handlers = null) {
             [{ text: "   :   ", color: edgeColor, bg }],
             [{ text: "   '   ", color: pal.voidDeep }],
           ];
+  } else if (ev.variant === 3) {
+    // Variant 3: Circular Hairline Reality Pinprick / Void Crater (9-char rows)
+    rows = [
+      [
+        {
+          id: `${pfx}-c0`,
+          frames: ["  .─░─.  ", "  .─▒─.  ", "  .─×─.  ", "  .─░─.  "],
+          framesMs: ms,
+          color: edgeColor,
+        },
+      ],
+      [
+        {
+          id: `${pfx}-c1-l`,
+          frames: [" /░", " (▒", " /×", " (░"],
+          framesMs: ms,
+          color: pal.voidRim,
+          bg,
+        },
+        {
+          id: `${pfx}-c1-c`,
+          frames: ["×!×", "░#░", "▒%▒", "!×!"],
+          framesMs: ms,
+          color: coreColor,
+          bg,
+          bold: true,
+        },
+        {
+          id: `${pfx}-c1-r`,
+          frames: ["░\\ ", "▒) ", "×\\ ", "░) "],
+          framesMs: ms,
+          color: pal.voidRim,
+          bg,
+        },
+      ],
+      [
+        {
+          id: `${pfx}-c2-l`,
+          frames: ["(▒ ", "/░ ", "(× ", "/▒ "],
+          framesMs: ms,
+          color: edgeColor,
+          bg,
+        },
+        {
+          id: `${pfx}-c2-c`,
+          frames: [" ◉ ", " × ", " ◎ ", " # "],
+          framesMs: ms,
+          color: accentColor,
+          bg,
+          bold: true,
+        },
+        {
+          id: `${pfx}-c2-r`,
+          frames: [" ▒)", " ░\\", " ×)", " ▒\\"],
+          framesMs: ms,
+          color: edgeColor,
+          bg,
+        },
+      ],
+      [
+        {
+          id: `${pfx}-c3`,
+          frames: ["  '─░─'  ", "  '─▒─'  ", "  '─×─'  ", "  '─░─'  "],
+          framesMs: ms,
+          color: pal.voidDeep,
+        },
+      ],
+    ];
   } else if (ev.variant === 2) {
     // Variant 2: Fractured void-diamond rupture (uniform 7-char rows)
     rows = [
@@ -2177,16 +2833,42 @@ function renderDynamicTear(ev, pal, fgX, fgY, z, entropy, handlers = null) {
   });
 }
 
-// Dynamic Event: Creeping Abyssal Tendril (reaches in from a random edge, writhes, then retracts off-screen)
-function renderDynamicTendril(ev, pal, fgX, fgY, z, entropy) {
+// Dynamic Event: Creeping Abyssal Tendril (reaches in from a random edge, writhes, recoils if hovered!)
+function renderDynamicTendril(ev, pal, fgX, fgY, z, entropy, handlers = null) {
   const hasBlocked = Boolean(entropy?.hasBlocked);
   const speedScale = hasBlocked ? 0.80 : 1.0;
   const edge = ev.variant || "left";
+  const thorny = ev.style === 1;
   const pfx = `orrery-ev-${ev.id}`;
 
   const horizontal = edge === "left" || edge === "right";
-  const segSpecs =
-    edge === "left"
+  const segSpecs = thorny
+    ? edge === "left"
+      ? [
+          { ox: 0, oy: 0, dir: 1, period: 2400, ms: 440, color: pal.voidTendril, rows: [["═╬═> ", "═╪═> ", "═╫═> ", "═╪═> "], ["  \\~ ", "  /~ ", "  (~ ", "  \\~ "]] },
+          { ox: 26, oy: 10, dir: -1, period: 2900, ms: 500, color: pal.voidRim, rows: [[" <~═>", " /~═>", " \\~═>", " <~═>"], ["  ~< ", "  ~/ ", "  ~\\ ", "  ~< "]] },
+          { ox: 54, oy: 20, dir: 1, period: 3400, ms: 560, color: pal.voidTendrilHi, rows: [["  ─> ", "  ~> ", "  => ", "  ~> "], ["   ·>", "   '>", "   .>", "   ·>"]] },
+          { ox: 80, oy: 28, dir: -1, period: 3900, ms: 620, color: pal.voidDeep, rows: [["   ·>", "   '>", "   :>", "   .>"], ["    .", "    '", "    ·", "    ."]] },
+        ]
+      : edge === "right"
+        ? [
+            { ox: 0, oy: 26, dir: -1, period: 3900, ms: 620, color: pal.voidDeep, rows: [[".    ", "'    ", "·    ", ".    "], ["<·   ", "<'   ", "<:   ", "<.   "]] },
+            { ox: 24, oy: 18, dir: 1, period: 3400, ms: 560, color: pal.voidTendrilHi, rows: [[" <─  ", " <~  ", " <=  ", " <~  "], [" <·  ", " <'  ", " <.  ", " <·  "]] },
+            { ox: 50, oy: 10, dir: -1, period: 2900, ms: 500, color: pal.voidRim, rows: [["<═~> ", "<═~\\ ", "<═~/ ", "<═~> "], ["  >~ ", "  \\~ ", "  /~ ", "  >~ "]] },
+            { ox: 78, oy: 0, dir: 1, period: 2400, ms: 440, color: pal.voidTendril, rows: [[" <═╬═", " <═╪═", " <═╫═", " <═╪═"], ["  ~/ ", "  ~\\ ", "  ~) ", "  ~/ "]] },
+          ]
+        : edge === "bottom"
+          ? [
+              { ox: 12, oy: 0, dir: 1, period: 3700, ms: 600, color: pal.voidDeep, rows: [["  ^  ", "  ·  ", "  ^  ", "  .  "], ["  |  ", "  :  ", "  |  ", "  !  "]] },
+              { ox: 6, oy: 28, dir: -1, period: 3000, ms: 500, color: pal.voidRim, rows: [[" /|\\ ", " \\|/ ", " /|\\ ", " :|: "], ["  ╫  ", "  ╪  ", "  ╫  ", "  |  "]] },
+              { ox: 0, oy: 56, dir: 1, period: 2500, ms: 440, color: pal.voidTendrilHi, rows: [[" <║> ", " /║\\ ", " \\║/ ", " <║> "], ["  ╬  ", "  ╫  ", "  ╬  ", "  ╪  "]] },
+            ]
+          : [
+              { ox: 0, oy: 0, dir: 1, period: 2500, ms: 440, color: pal.voidTendrilHi, rows: [["  ╬  ", "  ╫  ", "  ╬  ", "  ╪  "], [" <║> ", " \\║/ ", " /║\\ ", " <║> "]] },
+              { ox: 6, oy: 28, dir: -1, period: 3000, ms: 500, color: pal.voidRim, rows: [["  ╫  ", "  ╪  ", "  ╫  ", "  |  "], [" \\|/ ", " /|\\ ", " \\|/ ", " :|: "]] },
+              { ox: 12, oy: 56, dir: 1, period: 3700, ms: 600, color: pal.voidDeep, rows: [["  |  ", "  :  ", "  |  ", "  !  "], ["  v  ", "  ·  ", "  v  ", "  .  "]] },
+            ]
+    : edge === "left"
       ? [
           { ox: 0, oy: 0, dir: 1, period: 2600, ms: 460, color: pal.voidTendril, rows: [["~~(  ", " ~(  ", "~~\\  ", " ~(  "], ["  )~ ", "  )\\ ", "  (~ ", "  )/ "]] },
           { ox: 26, oy: 10, dir: -1, period: 3100, ms: 520, color: pal.voidTendrilHi, rows: [[" (~~ ", " /~~ ", " (~  ", " \\~  "], ["  \\~ ", "  )~ ", "  /~ ", "  (~ "]] },
@@ -2245,50 +2927,118 @@ function renderDynamicTendril(ev, pal, fgX, fgY, z, entropy) {
   }
 
   const cluster = div().id(`${pfx}-cluster`).relative().bg(CLEAR).children(segNodes);
-  return wrapDynamicMotion(ev, cluster, { fgX, fgY, z });
+  return wrapDynamicMotion(ev, cluster, { fgX, fgY, z, onHover: handlers?.onAnomalyHover || null });
 }
 
-// Dynamic Event: Passing Deep-Space Wraith (strictly one-way glide across empty space, then vanishes)
+// Dynamic Event: Passing Deep-Space Wraith (4 eerie silhouettes gliding one-way across the void)
 function renderDynamicWraith(ev, pal, fgX, fgY, z, entropy) {
   const hasBlocked = Boolean(entropy?.hasBlocked);
   const pfx = `orrery-ev-${ev.id}`;
   const mainColor = hasBlocked ? pal.voidEmber : pal.voidRim;
   const coreColor = hasBlocked ? pal.voidDreadHi : pal.voidTealHi;
 
-  const rows =
-    ev.variant === 0
-      ? [
-          [{ text: "    . - .    ", color: pal.voidDeep }],
-          [
-            { text: "  (  ", color: mainColor },
-            {
-              id: `${pfx}-core`,
-              frames: [" ◇ ", " ◈ ", " ◇ ", " · "],
-              framesMs: 740,
-              color: coreColor,
-            },
-            { text: "  )  ", color: mainColor },
-          ],
-          [{ text: "    ' - '    ", color: pal.voidDeep }],
-        ]
-      : [
-          [
-            {
-              id: `${pfx}-rib0`,
-              frames: ["  . ~ · ~ .  ", "  · - ~ - ·  ", "  . ~ - ~ .  "],
-              framesMs: 620,
-              color: mainColor,
-            },
-          ],
-          [
-            {
-              id: `${pfx}-rib1`,
-              frames: ["~ ·   *   · ~", "· ~   ·   ~ ·", "~ -   +   - ~"],
-              framesMs: 530,
-              color: pal.voidDeep,
-            },
-          ],
-        ];
+  let rows;
+  if (ev.variant === 0) {
+    // Variant 0: Veiled Diamond-Core Phantom
+    rows = [
+      [{ text: "    . - .    ", color: pal.voidDeep }],
+      [
+        { text: "  (  ", color: mainColor },
+        {
+          id: `${pfx}-core`,
+          frames: [" ◇ ", " ◈ ", " ◇ ", " · "],
+          framesMs: 740,
+          color: coreColor,
+        },
+        { text: "  )  ", color: mainColor },
+      ],
+      [{ text: "    ' - '    ", color: pal.voidDeep }],
+    ];
+  } else if (ev.variant === 1) {
+    // Variant 1: Undulating Shadow Manta / Ribbon
+    rows = [
+      [
+        {
+          id: `${pfx}-rib0`,
+          frames: ["  . ~ · ~ .  ", "  · - ~ - ·  ", "  . ~ - ~ .  "],
+          framesMs: 620,
+          color: mainColor,
+        },
+      ],
+      [
+        {
+          id: `${pfx}-rib1`,
+          frames: ["~ ·   *   · ~", "· ~   ·   ~ ·", "~ -   +   - ~"],
+          framesMs: 530,
+          color: pal.voidDeep,
+        },
+      ],
+    ];
+  } else if (ev.variant === 2) {
+    // Variant 2: Hollow Astral Bell / Deep-Void Jellyfish
+    rows = [
+      [{ text: "   .───.   ", color: mainColor }],
+      [
+        { text: " .' ", color: mainColor },
+        {
+          id: `${pfx}-bell-core`,
+          frames: ["· ◈ ·", "· ◇ ·", "· + ·", "· ◇ ·"],
+          framesMs: 860,
+          color: coreColor,
+        },
+        { text: " '. ", color: mainColor },
+      ],
+      [{ text: " '─┬─┬─┬─' ", color: pal.voidDeep }],
+      [
+        {
+          id: `${pfx}-bell-t0`,
+          frames: ["   ~ : ~   ", "   : ~ :   ", "   ~ . ~   "],
+          framesMs: 680,
+          color: pal.voidRim,
+        },
+      ],
+      [
+        {
+          id: `${pfx}-bell-t1`,
+          frames: ["   ' · .   ", "   . ' ·   ", "   · . '   "],
+          framesMs: 790,
+          color: pal.voidDeep,
+        },
+      ],
+    ];
+  } else {
+    // Variant 3: Distant Choir Halo (tilted broken concentric ring with orbiting cardinal glints)
+    rows = [
+      [
+        { text: "    ", color: pal.voidDeep },
+        {
+          id: `${pfx}-ch0`,
+          frames: [".─✦─.", ".───.", ".─+─.", ".───."],
+          framesMs: 720,
+          color: mainColor,
+        },
+        { text: "    ", color: pal.voidDeep },
+      ],
+      [
+        {
+          id: `${pfx}-ch1`,
+          frames: [" (  · ·  ) ", " ( ✦   · ) ", " (  · ·  ) ", " ( ·   ✦ ) "],
+          framesMs: 720,
+          color: coreColor,
+        },
+      ],
+      [
+        { text: "    ", color: pal.voidDeep },
+        {
+          id: `${pfx}-ch2`,
+          frames: ["'───'", "'─+─'", "'───'", "'─✦─'"],
+          framesMs: 720,
+          color: mainColor,
+        },
+        { text: "    ", color: pal.voidDeep },
+      ],
+    ];
+  }
 
   const art = renderSculpture(`${pfx}-art`, rows, {
     fontSize: Math.max(3.5, SMALL_FONT * z),
@@ -2299,10 +3049,13 @@ function renderDynamicWraith(ev, pal, fgX, fgY, z, entropy) {
   return wrapDynamicMotion(ev, art, { fgX, fgY, z });
 }
 
-// Dynamic Event: Spontaneous Corrupted Star Collapse (pops up in random sky pocket & vanishes)
+// Dynamic Event: Spontaneous Corrupted Star Collapse (4 varied compact forms)
 function renderDynamicStarburst(ev, pal, fgX, fgY, z, entropy) {
   const hasBlocked = Boolean(entropy?.hasBlocked);
   const pfx = `orrery-ev-${ev.id}`;
+  const fSize = Math.max(3.5, SMALL_FONT * z);
+  const lh = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+  const ms = hasBlocked ? 220 : 300;
   const color =
     ev.variant === 0
       ? hasBlocked
@@ -2310,17 +3063,37 @@ function renderDynamicStarburst(ev, pal, fgX, fgY, z, entropy) {
         : pal.voidEmberHi
       : ev.variant === 1
         ? pal.voidTealHi
-        : pal.voidRim;
+        : ev.variant === 2
+          ? pal.voidRim
+          : pal.beacon;
+
+  if (ev.variant === 2) {
+    // Variant 2: Tiny 3-row nova collapse ring
+    const rows = [
+      [{ id: `${pfx}-n0`, frames: ["  ·  ", " .-. ", "·   ·", "     "], framesMs: ms, color }],
+      [{ id: `${pfx}-n1`, frames: [" ·*· ", "( × )", "· · ·", "  ·  "], framesMs: ms, color, bold: true }],
+      [{ id: `${pfx}-n2`, frames: ["  ·  ", " '-' ", "·   ·", "     "], framesMs: ms, color }],
+    ];
+    const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fSize, lineHeight: lh, color });
+    return wrapDynamicMotion(ev, art, { fgX, fgY, z });
+  }
+
+  const frames =
+    ev.variant === 3
+      ? ["·   ·", " + + ", " ✦ ✦ ", " + + ", "·   ·", "     "]
+      : ev.variant === 1
+        ? ["  ·  ", "  ◇  ", " -◈- ", "  ◇  ", "  ·  ", "     "]
+        : [" · ", " + ", " × ", " ░ ", " × ", " · ", "   "];
 
   const glyph = div()
     .id(`${pfx}-glyph`)
     .font_family(MONO)
-    .text_size(Math.max(3.5, SMALL_FONT * z))
-    .line_height(`${Math.max(4.5, 13 * z).toFixed(2)}px`)
+    .text_size(fSize)
+    .line_height(lh)
     .text_color(color)
     .bg(CLEAR)
     .whitespace_nowrap()
-    .frames([" · ", " + ", " × ", " ░ ", " × ", " · ", "   "], hasBlocked ? 220 : 300);
+    .frames(frames, ms);
 
   return wrapDynamicMotion(ev, glyph, { fgX, fgY, z });
 }
@@ -2368,59 +3141,168 @@ function renderDynamicComet(ev, pal, fgX, fgY, z) {
   return wrapDynamicMotion(ev, art, { fgX, fgY, z });
 }
 
-// Dynamic Event: Rare Silent Eclipse (dark transit disc with faint ember/violet corona)
+// Dynamic Event: Rare Silent Eclipse (3 variants: ember corona, violet corona, annular diamond-ring)
 function renderDynamicEclipse(ev, pal, fgX, fgY, z, entropy) {
   const pfx = `orrery-ev-${ev.id}`;
   const hasBlocked = Boolean(entropy?.hasBlocked);
-  const corona = hasBlocked ? pal.voidDread : ev.variant === 0 ? pal.voidEmber : pal.voidRim;
+  const isDiamond = ev.variant === 2;
+  const corona = hasBlocked ? pal.voidDread : isDiamond ? pal.starCool : ev.variant === 0 ? pal.voidEmber : pal.voidRim;
   const bg = pal.canvas;
   const fSize = Math.max(3.5, 11 * z);
   const lh = `${Math.max(4.5, 14 * z).toFixed(2)}px`;
-  const rows = [
-    [{ text: "    . · ░ · .    ", color: pal.voidDeep }],
-    [
-      { text: "  · ░", color: corona },
-      { text: " .---. ", color: pal.voidShadow, bg },
-      { text: "░ ·  ", color: corona },
-    ],
-    [
-      { text: " ░▒", color: corona },
-      { text: " /     \\ ", color: pal.voidShadow, bg },
-      { text: "▒░ ", color: corona },
-    ],
-    [
-      {
-        id: `${pfx}-c-l`,
-        frames: ["░▒", "▒░", "░·"],
-        framesMs: 1100,
-        color: corona,
-      },
-      { text: " |       | ", color: pal.voidShadow, bg },
-      {
-        id: `${pfx}-c-r`,
-        frames: ["▒░", "░▒", "·░"],
-        framesMs: 1100,
-        color: corona,
-      },
-    ],
-    [
-      { text: " ░▒", color: corona },
-      { text: " \\     / ", color: pal.voidShadow, bg },
-      { text: "▒░ ", color: corona },
-    ],
-    [
-      { text: "  · ░", color: corona },
-      { text: " '---' ", color: pal.voidShadow, bg },
-      { text: "░ ·  ", color: corona },
-    ],
-    [{ text: "    ' · ░ · '    ", color: pal.voidDeep }],
-  ];
+  const rows = isDiamond
+    ? [
+        [
+          { text: "    . · ░ · ", color: pal.voidDeep },
+          {
+            id: `${pfx}-diam`,
+            frames: ["✦", "*", "+", "✦"],
+            framesMs: 760,
+            color: "#fff0d6",
+            bold: true,
+          },
+          { text: "    ", color: pal.voidDeep },
+        ],
+        [
+          { text: "  · ░", color: corona },
+          { text: " .---. ", color: pal.voidShadow, bg },
+          { text: "░", color: pal.beacon },
+          { text: " ·  ", color: corona },
+        ],
+        [
+          { text: " ░▒", color: corona },
+          { text: " /     \\ ", color: pal.voidShadow, bg },
+          { text: "▒░ ", color: corona },
+        ],
+        [
+          {
+            id: `${pfx}-c-l`,
+            frames: ["░▒", "▒░", "░·"],
+            framesMs: 1100,
+            color: corona,
+          },
+          { text: " |       | ", color: pal.voidShadow, bg },
+          {
+            id: `${pfx}-c-r`,
+            frames: ["▒░", "░▒", "·░"],
+            framesMs: 1100,
+            color: corona,
+          },
+        ],
+        [
+          { text: " ░▒", color: corona },
+          { text: " \\     / ", color: pal.voidShadow, bg },
+          { text: "▒░ ", color: corona },
+        ],
+        [
+          { text: "  · ░", color: corona },
+          { text: " '---' ", color: pal.voidShadow, bg },
+          { text: "░ ·  ", color: corona },
+        ],
+        [{ text: "    ' · ░ · '    ", color: pal.voidDeep }],
+      ]
+    : [
+        [{ text: "    . · ░ · .    ", color: pal.voidDeep }],
+        [
+          { text: "  · ░", color: corona },
+          { text: " .---. ", color: pal.voidShadow, bg },
+          { text: "░ ·  ", color: corona },
+        ],
+        [
+          { text: " ░▒", color: corona },
+          { text: " /     \\ ", color: pal.voidShadow, bg },
+          { text: "▒░ ", color: corona },
+        ],
+        [
+          {
+            id: `${pfx}-c-l`,
+            frames: ["░▒", "▒░", "░·"],
+            framesMs: 1100,
+            color: corona,
+          },
+          { text: " |       | ", color: pal.voidShadow, bg },
+          {
+            id: `${pfx}-c-r`,
+            frames: ["▒░", "░▒", "·░"],
+            framesMs: 1100,
+            color: corona,
+          },
+        ],
+        [
+          { text: " ░▒", color: corona },
+          { text: " \\     / ", color: pal.voidShadow, bg },
+          { text: "▒░ ", color: corona },
+        ],
+        [
+          { text: "  · ░", color: corona },
+          { text: " '---' ", color: pal.voidShadow, bg },
+          { text: "░ ·  ", color: corona },
+        ],
+        [{ text: "    ' · ░ · '    ", color: pal.voidDeep }],
+      ];
   const art = renderSculpture(`${pfx}-art`, rows, {
     fontSize: fSize,
     lineHeight: lh,
     color: corona,
   });
   return wrapDynamicMotion(ev, art, { fgX, fgY, z });
+}
+
+// Dynamic Event: Gravity Ghost / Whispering Polyhedron Mirage (rotates, tugs nearby debris, dissolves on hover!)
+function renderDynamicPhantom(ev, pal, fgX, fgY, z, entropy, handlers = null) {
+  const pfx = `orrery-ev-${ev.id}`;
+  const hasBlocked = Boolean(entropy?.hasBlocked);
+  const edgeCol = hasBlocked ? pal.voidEmber : pal.voidTealHi;
+  const frameCol = hasBlocked ? pal.voidRim : pal.voidObeliskHi;
+  const bg = pal.canvas;
+  const fSize = Math.max(3.5, 11.5 * z);
+  const lh = `${Math.max(4.5, 14 * z).toFixed(2)}px`;
+  const ms = 540;
+
+  const rows =
+    ev.variant === 0
+      ? [
+          [{ id: `${pfx}-p0`, frames: ["    /\\    ", "    /\\    ", "    /\\    ", "    /\\    "], framesMs: ms, color: frameCol }],
+          [{ id: `${pfx}-p1`, frames: ["   /  \\   ", "  / |  \\  ", "  /  | \\  ", "  /  | \\  "], framesMs: ms, color: frameCol, bg }],
+          [
+            { id: `${pfx}-p2-l`, frames: [" / ", " / ", " / ", " / "], framesMs: ms, color: frameCol, bg },
+            { id: `${pfx}-p2-c`, frames: ["─◇─", "─◈─", "─✦─", "─◈─"], framesMs: ms, color: edgeCol, bg, bold: true },
+            { id: `${pfx}-p2-r`, frames: [" \\ ", " \\ ", " \\ ", " \\ "], framesMs: ms, color: frameCol, bg },
+          ],
+          [{ id: `${pfx}-p3`, frames: ["   \\  /   ", "  \\  | /  ", "  \\ |  /  ", "  \\ |  /  "], framesMs: ms, color: frameCol, bg }],
+          [{ id: `${pfx}-p4`, frames: ["    \\/    ", "    \\/    ", "    \\/    ", "    \\/    "], framesMs: ms, color: pal.voidDeep }],
+        ]
+      : [
+          [{ text: "   .──▲──.   ", color: pal.voidDeep }],
+          [
+            { text: "  / ", color: frameCol, bg },
+            { id: `${pfx}-d1`, frames: [" / \\ ", " /|\\ ", " \\|/ ", " / \\ "], framesMs: ms, color: edgeCol, bg },
+            { text: " \\  ", color: frameCol, bg },
+          ],
+          [
+            { text: " <  ", color: frameCol, bg },
+            { id: `${pfx}-d2`, frames: ["< ◈ >", "< ◇ >", "< · >", "< ◇ >"], framesMs: ms, color: edgeCol, bg, bold: true },
+            { text: "  > ", color: frameCol, bg },
+          ],
+          [
+            { text: "  \\ ", color: frameCol, bg },
+            { id: `${pfx}-d3`, frames: [" \\ / ", " \\|/ ", " /|\\ ", " \\ / "], framesMs: ms, color: edgeCol, bg },
+            { text: " /  ", color: frameCol, bg },
+          ],
+          [{ text: "   '──▼──'   ", color: pal.voidDeep }],
+        ];
+
+  const art = renderSculpture(`${pfx}-art`, rows, {
+    fontSize: fSize,
+    lineHeight: lh,
+    color: frameCol,
+  });
+  return wrapDynamicMotion(ev, art, {
+    fgX,
+    fgY,
+    z,
+    onHover: handlers?.onAnomalyHover || null,
+  });
 }
 
 // Dynamic Event: Deep-Space Spore / Marine-Snow Drift (whisper-thin 3-row veil)
@@ -2543,7 +3425,9 @@ function renderDynamicAnomalies(events, pal, fgX = 0, fgY = 0, z = 1.0, entropy 
     } else if (ev.kind === "tear") {
       els.push(renderDynamicTear(ev, pal, fgX, fgY, z, entropy, handlers));
     } else if (ev.kind === "tendril") {
-      els.push(renderDynamicTendril(ev, pal, fgX, fgY, z, entropy));
+      els.push(renderDynamicTendril(ev, pal, fgX, fgY, z, entropy, handlers));
+    } else if (ev.kind === "phantom") {
+      els.push(renderDynamicPhantom(ev, pal, fgX, fgY, z, entropy, handlers));
     } else if (ev.kind === "wraith") {
       els.push(renderDynamicWraith(ev, pal, fgX, fgY, z, entropy));
     } else if (ev.kind === "starburst") {
@@ -2594,11 +3478,19 @@ function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440
         const ch = b.kind === "comet" ? (frac > 0.72 ? "=" : frac > 0.42 ? "-" : "·") : frac > 0.5 ? "~" : "·";
         const col =
           b.kind === "comet"
-            ? frac > 0.65
-              ? pal.starWarm
-              : frac > 0.35
-                ? pal.starCool
-                : pal.starMid
+            ? b.variant === 2
+              ? frac > 0.55
+                ? pal.voidTealHi
+                : pal.voidTeal
+              : b.variant === 1
+                ? frac > 0.55
+                  ? pal.pulsar
+                  : pal.starCool
+                : frac > 0.65
+                  ? pal.starWarm
+                  : frac > 0.35
+                    ? pal.starCool
+                    : pal.starMid
             : b.corrupted
               ? pal.voidEmber
               : pal.voidRim;
@@ -2623,10 +3515,11 @@ function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440
     const isCorrupt = Boolean(b.corrupted);
     const fadeIn = Math.min(1, (now - (b.spawnedAt || 0)) / Math.max(1, b.fadeInMs || 600));
     const fadeOut = b.endsAt ? Math.min(1, Math.max(0, (b.endsAt - now) / 1400)) : 1;
-    const maxOp = b.kind === "comet" ? 0.85 : b.kind === "shard" ? 0.68 : 0.76;
+    const maxOp = b.kind === "comet" ? 0.88 : b.kind === "shard" ? 0.72 : 0.82;
     const op = Number(Math.max(0.08, Math.min(maxOp, fadeIn * fadeOut * maxOp)).toFixed(2));
 
     if (b.kind === "comet") {
+      const headCol = b.variant === 2 ? pal.voidTealHi : b.variant === 1 ? pal.pulsar : pal.beacon;
       const head = div()
         .id(`${pfx}-head`)
         .absolute()
@@ -2637,21 +3530,23 @@ function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440
         .text_size(fBody)
         .line_height(lhBody)
         .font_bold()
-        .text_color(pal.beacon)
+        .text_color(headCol)
         .bg(CLEAR)
-        .frames(["✦", "*", "✦", "+"], 240);
+        .frames(b.variant === 2 ? ["◈", "✦", "◇", "*"] : ["✦", "*", "✦", "+"], 240);
       els.push(head);
       continue;
     }
 
     if (b.kind === "shard") {
       const shardFrames =
-        b.variant === 0
-          ? ["◇", "/", "·", "\\"]
-          : b.variant === 1
-            ? ["*", "×", "·", "+"]
-            : ["/", "-", "\\", "|"];
-      const shardCol = isCorrupt ? pal.voidEmberHi : pal.lunarHi;
+        b.variant === 3
+          ? ["◇", "◈", "✦", "·"]
+          : b.variant === 0
+            ? ["◇", "/", "·", "\\"]
+            : b.variant === 1
+              ? ["*", "×", "·", "+"]
+              : ["/", "-", "\\", "|"];
+      const shardCol = isCorrupt ? pal.voidEmberHi : b.variant === 3 ? pal.voidTealHi : pal.lunarHi;
       els.push(
         div()
           .id(`${pfx}-shard`)
@@ -2669,59 +3564,209 @@ function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440
       continue;
     }
 
-    // Solid opaque tumbling Basalt Asteroids & Ancient Derelict Vessels (click to shatter!)
+    // Solid opaque physical bodies (5 Asteroids, 4 Derelicts, 3 Monoliths, 2 Void Lanterns — click to shatter!)
     let rows;
     let estCols = 9;
-    if (b.kind === "derelict") {
+    if (b.kind === "monolith") {
+      const hi = isCorrupt ? pal.voidEmber : pal.voidObeliskHi;
+      const mid = isCorrupt ? pal.voidDeep : pal.voidObeliskMid;
+      const runeCol = isCorrupt ? pal.voidDreadHi : pal.voidTealHi;
+      if (b.variant === 0) {
+        // Carved Obsidian Stele
+        estCols = 7;
+        rows = [
+          [{ text: "  /^\\  ", color: hi, bg }],
+          [
+            { text: " | ", color: hi, bg },
+            {
+              id: `${pfx}-rune`,
+              frames: ["◇", "◈", "·", "◇"],
+              framesMs: 1120,
+              color: runeCol,
+              bg,
+              bold: true,
+            },
+            { text: " | ", color: mid, bg },
+          ],
+          [{ text: " | : | ", color: mid, bg }],
+          [{ text: " |___| ", color: pal.voidDeep, bg }],
+        ];
+      } else if (b.variant === 1) {
+        // Split Floating Obelisk-Slab
+        estCols = 7;
+        rows = [
+          [{ text: " .───. ", color: hi, bg }],
+          [{ text: " |:::| ", color: mid, bg }],
+          [
+            { text: " · ", color: pal.voidDeep },
+            {
+              id: `${pfx}-gap`,
+              frames: ["✦", "·", "◇", "·"],
+              framesMs: 960,
+              color: runeCol,
+              bold: true,
+            },
+            { text: " · ", color: pal.voidDeep },
+          ],
+          [{ text: " |___| ", color: mid, bg }],
+        ];
+      } else {
+        // Rune-Etched Prism
+        estCols = 9;
+        rows = [
+          [{ text: "   /\\    ", color: hi, bg }],
+          [
+            { text: "  /", color: hi, bg },
+            {
+              id: `${pfx}-prism`,
+              frames: ["◈", "◇", "+", "◇"],
+              framesMs: 1240,
+              color: runeCol,
+              bg,
+              bold: true,
+            },
+            { text: " \\   ", color: mid, bg },
+          ],
+          [{ text: " /_==_\\  ", color: mid, bg }],
+          [{ text: "  \\__/   ", color: pal.voidDeep, bg }],
+        ];
+      }
+    } else if (b.kind === "lantern") {
+      const brass = isCorrupt ? pal.voidRim : pal.brassHi;
+      const dimBrass = isCorrupt ? pal.voidDeep : pal.brassMid;
+      const flameCol = isCorrupt ? pal.voidDreadHi : pal.beacon;
+      if (b.variant === 0) {
+        // Brass Celestial Buoy / Void Lantern
+        estCols = 9;
+        rows = [
+          [{ text: "   .+    ", color: brass }],
+          [{ text: "  .-─-.  ", color: brass, bg }],
+          [
+            { text: " ( ", color: dimBrass, bg },
+            {
+              id: `${pfx}-flame`,
+              frames: ["✦", "*", "◈", "*"],
+              framesMs: 780,
+              color: flameCol,
+              bg,
+              bold: true,
+            },
+            { text: " ) ", color: dimBrass, bg },
+          ],
+          [{ text: "  '-┬-'  ", color: dimBrass, bg }],
+          [{ text: "    ·    ", color: pal.voidDeep }],
+        ];
+      } else {
+        // Ghost Telemetry Probe
+        estCols = 11;
+        rows = [
+          [{ text: "   \\   /   ", color: dimBrass }],
+          [
+            { text: "  -[", color: brass, bg },
+            {
+              id: `${pfx}-ping`,
+              frames: ["·", "◇", "·", " "],
+              framesMs: 840,
+              color: isCorrupt ? pal.voidDreadHi : pal.voidTealHi,
+              bg,
+              bold: true,
+            },
+            { text: "]-  ", color: brass, bg },
+          ],
+          [{ text: "   / | \\   ", color: dimBrass }],
+        ];
+      }
+    } else if (b.kind === "derelict") {
       estCols = 11;
       const hullHi = isCorrupt ? pal.voidRim : pal.lunarHi;
       const hullMid = isCorrupt ? pal.voidDeep : pal.lunarMid;
       const blinkCol = isCorrupt ? pal.voidDreadHi : pal.voidEmberGlow;
-      rows =
-        b.variant === 0
-          ? [
-              [
-                { text: "  ", color: hullMid },
-                { text: isCorrupt ? "~/_--\\" : " /_--\\", color: hullHi, bg },
-                { text: "   ", color: hullMid },
-              ],
-              [
-                { text: isCorrupt ? "~[" : " [", color: hullHi, bg },
-                { text: "=/", color: hullMid, bg },
-                {
-                  id: `${pfx}-blink`,
-                  frames: ["·", "·", "·", "×", "·", " "],
-                  framesMs: 880,
-                  color: blinkCol,
-                  bg,
-                  bold: true,
-                },
-                { text: isCorrupt ? "-×]~" : "--] ", color: hullMid, bg },
-              ],
-              [
-                { text: "  ", color: hullMid },
-                { text: " \\__'/", color: hullMid, bg },
-                { text: "   ", color: hullMid },
-              ],
-            ]
-          : [
-              [{ text: "   .-==-.  ", color: hullHi, bg }],
-              [
-                { text: isCorrupt ? "~<" : " <", color: hullHi, bg },
-                { text: ":=", color: hullMid, bg },
-                {
-                  id: `${pfx}-blink`,
-                  frames: ["·", " ", "·", "*", "·", " "],
-                  framesMs: 1120,
-                  color: blinkCol,
-                  bg,
-                },
-                { text: isCorrupt ? "×>~" : "/] ", color: hullMid, bg },
-              ],
-              [{ text: "   '--\\_'  ", color: hullMid, bg }],
-            ];
+      if (b.variant === 0) {
+        // Broken wedge-hull frigate with dying SOS beacon
+        rows = [
+          [
+            { text: "  ", color: hullMid },
+            { text: isCorrupt ? "~/_--\\" : " /_--\\", color: hullHi, bg },
+            { text: "   ", color: hullMid },
+          ],
+          [
+            { text: isCorrupt ? "~[" : " [", color: hullHi, bg },
+            { text: "=/", color: hullMid, bg },
+            {
+              id: `${pfx}-blink`,
+              frames: ["·", "·", "·", "×", "·", " "],
+              framesMs: 880,
+              color: blinkCol,
+              bg,
+              bold: true,
+            },
+            { text: isCorrupt ? "-×]~" : "--] ", color: hullMid, bg },
+          ],
+          [
+            { text: "  ", color: hullMid },
+            { text: " \\__'/", color: hullMid, bg },
+            { text: "   ", color: hullMid },
+          ],
+        ];
+      } else if (b.variant === 1) {
+        // Split centrifuge pod
+        rows = [
+          [{ text: "   .-==-.  ", color: hullHi, bg }],
+          [
+            { text: isCorrupt ? "~<" : " <", color: hullHi, bg },
+            { text: ":=", color: hullMid, bg },
+            {
+              id: `${pfx}-blink`,
+              frames: ["·", " ", "·", "*", "·", " "],
+              framesMs: 1120,
+              color: blinkCol,
+              bg,
+            },
+            { text: isCorrupt ? "×>~" : "/] ", color: hullMid, bg },
+          ],
+          [{ text: "   '--\\_'  ", color: hullMid, bg }],
+        ];
+      } else if (b.variant === 2) {
+        // Skeletal Solar-Sail Barge (delicate spars + opaque hull core)
+        estCols = 13;
+        rows = [
+          [{ text: "  \\  .─.  /  ", color: hullMid }],
+          [
+            { text: " ══[", color: hullHi, bg },
+            { text: "─", color: hullMid, bg },
+            {
+              id: `${pfx}-blink`,
+              frames: ["+", "·", " ", "·"],
+              framesMs: 980,
+              color: blinkCol,
+              bg,
+            },
+            { text: "─", color: hullMid, bg },
+            { text: "]══ ", color: hullHi, bg },
+          ],
+          [{ text: "  /  '─'  \\  ", color: pal.voidDeep }],
+        ];
+      } else {
+        // Cracked Diving-Bell Ark with hollow porthole
+        estCols = 9;
+        rows = [
+          [{ text: "  .───.  ", color: hullHi, bg }],
+          [
+            { text: " / ", color: hullHi, bg },
+            {
+              id: `${pfx}-blink`,
+              frames: ["(·)", "( )", "(×)", "( )"],
+              framesMs: 1260,
+              color: blinkCol,
+              bg,
+            },
+            { text: " \\ ", color: hullMid, bg },
+          ],
+          [{ text: " |_=_=_| ", color: hullMid, bg }],
+        ];
+      }
     } else if (b.variant === 0) {
-      // Heavy jagged 5-row basalt crag
+      // Asteroid 0: Heavy jagged 5-row basalt crag
       estCols = 11;
       const hi = isCorrupt ? pal.voidBone : pal.rockHi;
       const mid = isCorrupt ? pal.voidRim : pal.rockMid;
@@ -2761,8 +3806,69 @@ function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440
           { text: "   ", color: sh },
         ],
       ];
+    } else if (b.variant === 2) {
+      // Asteroid 2: Hollowed porous bone-rock with flickering ember fissure
+      estCols = 10;
+      const hi = isCorrupt ? pal.voidBone : pal.lunarHi;
+      const sh = isCorrupt ? pal.voidDeep : pal.rockShade;
+      rows = [
+        [{ text: "  .--~-.  ", color: hi, bg }],
+        [
+          { text: " /  ", color: hi, bg },
+          {
+            id: `${pfx}-fis`,
+            frames: [":", "×", "·", ":"],
+            framesMs: 980,
+            color: isCorrupt ? pal.voidDreadHi : pal.voidEmberHi,
+            bg,
+          },
+          { text: "  \\ ", color: sh, bg },
+        ],
+        [{ text: " \\.  ./  ", color: sh, bg }],
+        [{ text: "  '--'   ", color: sh, bg }],
+      ];
+    } else if (b.variant === 3) {
+      // Asteroid 3: Twin tumbling binary rocklets
+      estCols = 10;
+      const hi = isCorrupt ? pal.voidRim : pal.rockHi;
+      const sh = isCorrupt ? pal.voidDeep : pal.rockShade;
+      rows = [
+        [{ text: " .-.      ", color: hi, bg }],
+        [
+          { text: "(", color: hi, bg },
+          {
+            id: `${pfx}-twin`,
+            frames: ["o) · (·)", "·) · (o)", "o) . (·)"],
+            framesMs: b.spinPeriod || 1200,
+            color: isCorrupt ? pal.voidEmber : pal.rockMid,
+            bg,
+          },
+          { text: " ", color: sh },
+        ],
+        [{ text: " '-'  '-' ", color: sh, bg }],
+      ];
+    } else if (b.variant === 4) {
+      // Asteroid 4: Ringed iron-core fragment
+      estCols = 11;
+      const hi = isCorrupt ? pal.voidRim : pal.ringMid;
+      const core = isCorrupt ? pal.voidEmberHi : pal.lunarHi;
+      rows = [
+        [{ text: "   .──.    ", color: core, bg }],
+        [
+          { text: "~─(", color: hi, bg },
+          {
+            id: `${pfx}-ring`,
+            frames: [" o ", " · ", " * "],
+            framesMs: b.spinPeriod || 1280,
+            color: core,
+            bg,
+          },
+          { text: ")─~ ", color: hi, bg },
+        ],
+        [{ text: "   '──'    ", color: pal.voidDeep, bg }],
+      ];
     } else {
-      // Compact tumbling monolith/rock chunk (3 rows)
+      // Asteroid 1: Compact tumbling mineral chunk (3 rows)
       estCols = 8;
       const hi = isCorrupt ? pal.voidRim : pal.lunarHi;
       const mid = isCorrupt ? pal.voidEmber : pal.lunarMid;
@@ -2811,85 +3917,175 @@ function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440
   return els;
 }
 
-// --- Layer 1C: The Deep Leviathan (Colossal 5-Segment Articulated Silhouette Occluding Stars!) ---
-function renderAbyssalLeviathan(leviathan, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440, vpH = 900) {
+// --- Layer 1C: The Deep Leviathans (3 Colossal Articulated Species — Opaque & Click-Reactive!) ---
+function renderAbyssalLeviathan(leviathan, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440, vpH = 900, handlers = null) {
   if (!leviathan || !Array.isArray(leviathan.segments) || leviathan.segments.length === 0) return [];
   const bg = pal.canvas;
   const now = Date.now();
-  const fadeIn = Math.min(1, (now - leviathan.spawnedAt) / 2800);
-  const fadeOut = Math.min(1, Math.max(0, (leviathan.endsAt - now) / 2800));
-  const baseOp = Math.min(0.46, fadeIn * fadeOut * 0.46);
+  const shudder = now < (leviathan.shudderUntil || 0);
+  const fadeIn = Math.min(1, (now - leviathan.spawnedAt) / 2400);
+  const fadeOut = Math.min(1, Math.max(0, (leviathan.endsAt - now) / 2400));
+  const peakOp = shudder ? 0.78 : 0.58;
+  const baseOp = Math.min(peakOp, fadeIn * fadeOut * peakOp);
   if (baseOp < 0.04) return [];
 
   const fLev = Math.max(4, 12.5 * z);
   const lhLevNum = Math.max(5, 15 * z);
   const lhLev = `${lhLevNum.toFixed(2)}px`;
   const goingRight = leviathan.dir > 0;
+  const species = leviathan.variant ?? 0;
+  const segCount = leviathan.segments.length;
   const els = [];
 
-  for (let s = 0; s < leviathan.segments.length; s++) {
+  for (let s = 0; s < segCount; s++) {
     const seg = leviathan.segments[s];
     const sx = seg.x * z + fgX;
     const sy = seg.y * z + fgY;
-    if (sx < -180 || sx > vpW + 180 || sy < -140 || sy > vpH + 140) continue;
+    if (sx < -190 || sx > vpW + 190 || sy < -150 || sy > vpH + 150) continue;
 
     let rows;
-    if (s === 0) {
-      // Head silhouette with faint slit eye
-      rows = goingRight
-        ? [
-            [{ text: "  .-===--.", color: pal.voidRim, bg }],
-            [
-              { text: " (  ", color: pal.voidDeep, bg },
-              { text: "·  ◉", color: pal.voidEmberHi, bg },
-              { text: "  >", color: pal.voidBone, bg },
-            ],
-            [{ text: "  '-===--'", color: pal.voidRim, bg }],
-          ]
-        : [
-            [{ text: ".--===-.  ", color: pal.voidRim, bg }],
-            [
-              { text: "<  ", color: pal.voidBone, bg },
-              { text: "◉  ·", color: pal.voidEmberHi, bg },
-              { text: "  ) ", color: pal.voidDeep, bg },
-            ],
-            [{ text: "'--===-'  ", color: pal.voidRim, bg }],
-          ];
-    } else if (s < 4) {
-      // Articulated arched ribcage segments
-      rows = [
-        [{ text: "  .─(  )─.  ", color: pal.voidDeep, bg }],
-        [
-          { text: " ( ", color: pal.voidRim, bg },
-          { text: s === 1 ? "═══" : "───", color: pal.voidBone, bg },
-          { text: " ) ", color: pal.voidRim, bg },
-        ],
-        [{ text: "  '─(  )─'  ", color: pal.voidDeep, bg }],
-      ];
+    if (species === 1) {
+      // Species 1: Crowned Void Eel / Seraph-Serpent (7 sleek undulating violet segments + twin ember eyes)
+      if (s === 0) {
+        rows = goingRight
+          ? [
+              [{ text: "  .-~═~-. ", color: pal.voidRim, bg }],
+              [
+                { text: " < ", color: pal.voidRim, bg },
+                { text: shudder ? "◉◉" : "··", color: pal.voidEmberHi, bg, bold: true },
+                { text: "═>", color: pal.voidBone, bg },
+              ],
+              [{ text: "  '-~═~-' ", color: pal.voidRim, bg }],
+            ]
+          : [
+              [{ text: " .-~═~-.  ", color: pal.voidRim, bg }],
+              [
+                { text: "<═", color: pal.voidBone, bg },
+                { text: shudder ? "◉◉" : "··", color: pal.voidEmberHi, bg, bold: true },
+                { text: " > ", color: pal.voidRim, bg },
+              ],
+              [{ text: " '-~═~-'  ", color: pal.voidRim, bg }],
+            ];
+      } else if (s < segCount - 1) {
+        rows = [
+          [{ text: s % 2 === 1 ? "   ~ · ~   " : "   · ~ ·   ", color: pal.voidDeep }],
+          [
+            { text: " ~( ", color: pal.voidRim, bg },
+            { text: s % 2 === 1 ? "═◈═" : "───", color: shudder ? pal.voidEmberHi : pal.voidTealHi, bg },
+            { text: " )~ ", color: pal.voidRim, bg },
+          ],
+          [{ text: s % 2 === 1 ? "   ' ~ '   " : "   · ~ ·   ", color: pal.voidDeep }],
+        ];
+      } else {
+        rows = [
+          [{ text: goingRight ? "·  ~~─" : "─~~  ·", color: pal.voidDeep }],
+          [{ text: goingRight ? " · ~~~" : "~~~ · ", color: pal.voidRim }],
+        ];
+      }
+    } else if (species === 2) {
+      // Species 2: Dreadnought Whale-Husk (5 heavy armored shadow hull segments + cold-teal rib slits)
+      if (s === 0) {
+        rows = goingRight
+          ? [
+              [{ text: " .──════─.  ", color: pal.voidObeliskHi, bg }],
+              [
+                { text: "( ", color: pal.voidObeliskMid, bg },
+                { text: "≡≡  ", color: pal.voidDeep, bg },
+                { text: shudder ? "◉" : "◈", color: pal.voidTealHi, bg, bold: true },
+                { text: "  \\ ", color: pal.voidObeliskHi, bg },
+              ],
+              [{ text: " '──════─'  ", color: pal.voidObeliskMid, bg }],
+            ]
+          : [
+              [{ text: "  .─════──. ", color: pal.voidObeliskHi, bg }],
+              [
+                { text: " /  ", color: pal.voidObeliskHi, bg },
+                { text: shudder ? "◉" : "◈", color: pal.voidTealHi, bg, bold: true },
+                { text: "  ≡≡", color: pal.voidDeep, bg },
+                { text: " )", color: pal.voidObeliskMid, bg },
+              ],
+              [{ text: "  '─════──' ", color: pal.voidObeliskMid, bg }],
+            ];
+      } else if (s < segCount - 1) {
+        rows = [
+          [{ text: " .─══════─. ", color: pal.voidObeliskMid, bg }],
+          [
+            { text: "[ ", color: pal.voidObeliskHi, bg },
+            { text: s === 1 ? "║·║·║" : "│·│·│", color: pal.voidTealHi, bg },
+            { text: " ]", color: pal.voidObeliskHi, bg },
+          ],
+          [{ text: " '─══════─' ", color: pal.voidDeep, bg }],
+        ];
+      } else {
+        rows = [
+          [{ text: goingRight ? " · ══\\" : "/══ · ", color: pal.voidObeliskMid, bg }],
+          [{ text: goingRight ? " · ══/" : "\\══ · ", color: pal.voidDeep, bg }],
+        ];
+      }
     } else {
-      // Tapering abyssal tail
-      rows = [
-        [{ text: goingRight ? "·  ~─" : "─~  ·", color: pal.voidDeep }],
-        [{ text: goingRight ? " · ~~" : "~~ · ", color: pal.voidRim }],
-      ];
+      // Species 0: Bone-Ribbed Abyssal Leviathan (classic bleached arches + crimson slit eye)
+      if (s === 0) {
+        rows = goingRight
+          ? [
+              [{ text: "  .-===--.", color: pal.voidRim, bg }],
+              [
+                { text: " (  ", color: pal.voidDeep, bg },
+                { text: shudder ? "◉  ◉" : "·  ◉", color: pal.voidEmberHi, bg, bold: shudder },
+                { text: "  >", color: pal.voidBone, bg },
+              ],
+              [{ text: "  '-===--'", color: pal.voidRim, bg }],
+            ]
+          : [
+              [{ text: ".--===-.  ", color: pal.voidRim, bg }],
+              [
+                { text: "<  ", color: pal.voidBone, bg },
+                { text: shudder ? "◉  ◉" : "◉  ·", color: pal.voidEmberHi, bg, bold: shudder },
+                { text: "  ) ", color: pal.voidDeep, bg },
+              ],
+              [{ text: "'--===-'  ", color: pal.voidRim, bg }],
+            ];
+      } else if (s < segCount - 1) {
+        rows = [
+          [{ text: "  .─(  )─.  ", color: pal.voidDeep, bg }],
+          [
+            { text: " ( ", color: pal.voidRim, bg },
+            { text: s === 1 ? "═══" : "───", color: pal.voidBone, bg },
+            { text: " ) ", color: pal.voidRim, bg },
+          ],
+          [{ text: "  '─(  )─'  ", color: pal.voidDeep, bg }],
+        ];
+      } else {
+        rows = [
+          [{ text: goingRight ? "·  ~─" : "─~  ·", color: pal.voidDeep }],
+          [{ text: goingRight ? " · ~~" : "~~ · ", color: pal.voidRim }],
+        ];
+      }
     }
 
-    const segOp = Number((baseOp * (1 - s * 0.13)).toFixed(2));
+    const segOp = Number(Math.max(0.14, baseOp * (1 - s * (species === 1 ? 0.09 : 0.12))).toFixed(2));
     const art = renderSculpture(`orrery-lev-${leviathan.id}-s${s}-art`, rows, {
       fontSize: fLev,
       lineHeight: lhLev,
       color: pal.voidRim,
     });
-    els.push(
-      div()
-        .id(`orrery-lev-${leviathan.id}-s${s}`)
-        .absolute()
-        .left(sx - 42 * z)
-        .top(sy - 22 * z)
-        .opacity(segOp)
-        .bg(CLEAR)
-        .child(art)
-    );
+    let segNode = div()
+      .id(`orrery-lev-${leviathan.id}-s${s}`)
+      .absolute()
+      .left(sx - 42 * z)
+      .top(sy - 22 * z)
+      .opacity(segOp)
+      .bg(CLEAR)
+      .child(art);
+    if (s <= 1) {
+      segNode = segNode
+        .cursor_pointer()
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click((_e, cx) => {
+          cx.stop_propagation();
+          handlers?.onLeviathanClick?.(cx);
+        });
+    }
+    els.push(segNode);
   }
   return els;
 }
@@ -2912,6 +4108,27 @@ function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440, vp
     const total = Math.max(1, sc.endsAt - sc.createdAt);
     const prog = Math.max(0, Math.min(1, (now - sc.createdAt) / total));
     const pfx = `orrery-scar-${sc.id}`;
+
+    if (sc.kind === "dust-wake") {
+      // Delicate glittering stardust scatter left when a comet slingshots past a Space planetoid
+      const op = Number((0.76 * (1 - prog)).toFixed(2));
+      const rows =
+        prog < 0.45
+          ? [[{ text: " ·  ✦  · ", color: pal.beacon }], [{ text: "·  *  ·  ", color: pal.starCool }]]
+          : [[{ text: "·   +   ·", color: pal.starCool }], [{ text: "  ·   ·  ", color: pal.starMid }]];
+      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.starCool });
+      els.push(
+        div()
+          .id(pfx)
+          .absolute()
+          .left(sx - 28 * z)
+          .top(sy - 14 * z)
+          .opacity(op)
+          .bg(CLEAR)
+          .child(art)
+      );
+      continue;
+    }
 
     if (sc.kind === "rift-scar") {
       // Subtle lingering void wound etched in space where a Rift collapsed
@@ -3135,7 +4352,7 @@ function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = 
   return els;
 }
 
-// --- Layer 2: 6 Distinct Hand-Crafted 9-Line Sculpted Planetoids ---
+// --- Layer 2: 8 Distinct Hand-Crafted 9-Line Sculpted Planetoids ---
 
 function buildPlanetoidRows(variant, spId, pal) {
   const bg = pal.canvas;
@@ -3506,74 +4723,211 @@ function buildPlanetoidRows(variant, spId, pal) {
   }
 
   // Variant 5: The Veiled Spire (dark oceanic monolith world wrapped in drifting mist bands)
+  if (variant === 5) {
+    return {
+      cols: 23,
+      rows: [
+        [
+          { text: "           ", color: pal.voidTealHi },
+          {
+            id: `orrery-p5-beacon-${sid}`,
+            frames: ["·", "◇", "·", " "],
+            framesMs: 1450,
+            color: pal.voidTealHi,
+            bold: true,
+          },
+        ],
+        [
+          { text: "          ", color: pal.voidObeliskHi },
+          { text: "/|\\", color: pal.voidObeliskHi },
+        ],
+        [
+          { text: "      ", color: pal.bodyHi },
+          { text: ".-' ", color: pal.bodyHi, bg },
+          { text: "|", color: pal.voidObeliskHi, bg },
+          { text: "  ---", color: pal.bodyMid, bg },
+          { text: "-.", color: pal.bodyShade, bg },
+        ],
+        [
+          { text: "    ", color: pal.bodyHi },
+          { text: ".'  ", color: pal.bodyHi, bg },
+          {
+            id: `orrery-p5-mist0-${sid}`,
+            frames: ["~-~  . ~ ", " -~-  ~  ", "~  ~-~  ."],
+            framesMs: 1700,
+            color: pal.voidTeal,
+            bg,
+          },
+          { text: "  '.", color: pal.bodyShade, bg },
+        ],
+        [
+          { text: "   ", color: pal.bodyHi },
+          { text: "|  .  ", color: pal.bodyHi, bg },
+          { text: " ~==~  ", color: pal.bodyMid, bg },
+          { text: "  .  |", color: pal.bodyShade, bg },
+        ],
+        [
+          { text: "    ", color: pal.bodyMid },
+          { text: "'\\ ", color: pal.bodyMid, bg },
+          {
+            id: `orrery-p5-mist1-${sid}`,
+            frames: [" ~  -~- .", ".  ~  -~-", "-~-  . ~ "],
+            framesMs: 1950,
+            color: pal.voidRim,
+            bg,
+          },
+          { text: "  /'", color: pal.bodyShade, bg },
+        ],
+        [
+          { text: "     ", color: pal.bodyMid },
+          { text: "\\   . ", color: pal.bodyMid, bg },
+          { text: "  o   . /", color: pal.bodyShade, bg },
+        ],
+        [
+          { text: "      ", color: pal.bodyMid },
+          { text: "'-.  ", color: pal.bodyMid, bg },
+          { text: "  .  .-'", color: pal.bodyShade, bg },
+        ],
+        [
+          { text: "         ", color: pal.bodyShade },
+          { text: "'--", color: pal.bodyMid, bg },
+          { text: "---'", color: pal.bodyShade, bg },
+        ],
+      ],
+    };
+  }
+
+  // Variant 6: The Hollow Orrery (caged brass armillary rings orbiting a pulsing star-heart)
+  if (variant === 6) {
+    return {
+      cols: 23,
+      rows: [
+        [
+          { text: "        ", color: pal.brassHi },
+          { text: ".─", color: pal.brassHi },
+          { text: "===─.", color: pal.brassMid },
+        ],
+        [
+          { text: "     ", color: pal.brassHi },
+          { text: ".-'  ", color: pal.brassHi, bg },
+          { text: "/ | \\", color: pal.ringDim, bg },
+          { text: "  '-.", color: pal.brassMid, bg },
+        ],
+        [
+          { text: "   ", color: pal.brassHi },
+          { text: ".'  .-'", color: pal.brassHi, bg },
+          { text: "  |  ", color: pal.ringMid, bg },
+          { text: "'-.  '.", color: pal.brassMid, bg },
+        ],
+        [
+          { text: "  ", color: pal.brassHi },
+          { text: "/  .'  ", color: pal.brassHi, bg },
+          { text: ".─+─.", color: pal.ringHi, bg },
+          { text: "  '.  \\", color: pal.brassMid, bg },
+        ],
+        [
+          { text: " ", color: pal.brassHi },
+          { text: "(══(══( ", color: pal.brassHi, bg, bold: true },
+          {
+            id: `orrery-p6-heart-${sid}`,
+            frames: ["✦", "◉", "*", "◈"],
+            framesMs: 1180,
+            color: pal.beacon,
+            bg,
+            bold: true,
+          },
+          { text: " )══)══)", color: pal.brassMid, bg },
+        ],
+        [
+          { text: "  ", color: pal.brassMid },
+          { text: "\\  '.  ", color: pal.brassMid, bg },
+          { text: "'─+─'", color: pal.ringDim, bg },
+          { text: "  .'  /", color: pal.ringDim, bg },
+        ],
+        [
+          { text: "   ", color: pal.brassMid },
+          { text: "'.  '-.", color: pal.brassMid, bg },
+          { text: "  |  ", color: pal.ringDim, bg },
+          { text: ".-'  .'", color: pal.ringDim, bg },
+        ],
+        [
+          { text: "     ", color: pal.ringDim },
+          { text: "'-.  ", color: pal.brassMid, bg },
+          { text: "\\ | /", color: pal.ringDim, bg },
+          { text: "  .-'", color: pal.ringDim, bg },
+        ],
+        [
+          { text: "        ", color: pal.ringDim },
+          { text: "'─===─'", color: pal.ringDim },
+        ],
+      ],
+    };
+  }
+
+  // Variant 7: The Cinder Caldera (dark volcanic basalt moon with a breathing ember rift & rising ash)
   return {
     cols: 23,
     rows: [
       [
-        { text: "           ", color: pal.voidTealHi },
+        { text: "         ", color: pal.voidDeep },
         {
-          id: `orrery-p5-beacon-${sid}`,
-          frames: ["·", "◇", "·", " "],
-          framesMs: 1450,
-          color: pal.voidTealHi,
+          id: `orrery-p7-ash-${sid}`,
+          frames: ["·   '  ", " '  ·  ", "  ·  . ", " .   ' "],
+          framesMs: 1320,
+          color: pal.voidEmber,
+        },
+      ],
+      [
+        { text: "      ", color: pal.voidObeliskHi },
+        { text: ".-' ", color: pal.voidObeliskHi, bg },
+        { text: "\\_/", color: pal.voidEmberHi, bg },
+        { text: " '-.", color: pal.voidObeliskMid, bg },
+      ],
+      [
+        { text: "    ", color: pal.voidObeliskHi },
+        { text: "/  . ", color: pal.voidObeliskHi, bg },
+        {
+          id: `orrery-p7-vent-${sid}`,
+          frames: ["~*~", "=*=", "-+-", "~*~"],
+          framesMs: 960,
+          color: pal.voidEmberGlow,
+          bg,
           bold: true,
         },
+        { text: " .  \\", color: pal.voidObeliskMid, bg },
       ],
       [
-        { text: "          ", color: pal.voidObeliskHi },
-        { text: "/|\\", color: pal.voidObeliskHi },
+        { text: "   ", color: pal.voidObeliskHi },
+        { text: "|  o  ", color: pal.voidObeliskHi, bg },
+        { text: "/ \\", color: pal.voidEmber, bg },
+        { text: "  .   |", color: pal.voidDeep, bg },
       ],
       [
-        { text: "      ", color: pal.bodyHi },
-        { text: ".-' ", color: pal.bodyHi, bg },
-        { text: "|", color: pal.voidObeliskHi, bg },
-        { text: "  ---", color: pal.bodyMid, bg },
-        { text: "-.", color: pal.bodyShade, bg },
+        { text: "  ", color: pal.voidObeliskHi },
+        { text: "|  .  ", color: pal.voidObeliskHi, bg },
+        { text: ": ", color: pal.voidEmberHi, bg },
+        { text: "  :  ", color: pal.voidObeliskMid, bg },
+        { text: "o  |", color: pal.voidDeep, bg },
       ],
       [
-        { text: "    ", color: pal.bodyHi },
-        { text: ".'  ", color: pal.bodyHi, bg },
-        {
-          id: `orrery-p5-mist0-${sid}`,
-          frames: ["~-~  . ~ ", " -~-  ~  ", "~  ~-~  ."],
-          framesMs: 1700,
-          color: pal.voidTeal,
-          bg,
-        },
-        { text: "  '.", color: pal.bodyShade, bg },
+        { text: "   ", color: pal.voidObeliskMid },
+        { text: "|   . ", color: pal.voidObeliskMid, bg },
+        { text: "\\_/", color: pal.voidEmber, bg },
+        { text: "  .  |", color: pal.voidDeep, bg },
       ],
       [
-        { text: "   ", color: pal.bodyHi },
-        { text: "|  .  ", color: pal.bodyHi, bg },
-        { text: " ~==~  ", color: pal.bodyMid, bg },
-        { text: "  .  |", color: pal.bodyShade, bg },
+        { text: "    ", color: pal.voidObeliskMid },
+        { text: "\\  .  ", color: pal.voidObeliskMid, bg },
+        { text: "  o   ./", color: pal.voidDeep, bg },
       ],
       [
-        { text: "    ", color: pal.bodyMid },
-        { text: "'\\ ", color: pal.bodyMid, bg },
-        {
-          id: `orrery-p5-mist1-${sid}`,
-          frames: [" ~  -~- .", ".  ~  -~-", "-~-  . ~ "],
-          framesMs: 1950,
-          color: pal.voidRim,
-          bg,
-        },
-        { text: "  /'", color: pal.bodyShade, bg },
+        { text: "      ", color: pal.voidObeliskMid },
+        { text: "'-.  ", color: pal.voidObeliskMid, bg },
+        { text: "  . .-'", color: pal.voidDeep, bg },
       ],
       [
-        { text: "     ", color: pal.bodyMid },
-        { text: "\\   . ", color: pal.bodyMid, bg },
-        { text: "  o   . /", color: pal.bodyShade, bg },
-      ],
-      [
-        { text: "      ", color: pal.bodyMid },
-        { text: "'-.  ", color: pal.bodyMid, bg },
-        { text: "  .  .-'", color: pal.bodyShade, bg },
-      ],
-      [
-        { text: "         ", color: pal.bodyShade },
-        { text: "'--", color: pal.bodyMid, bg },
-        { text: "---'", color: pal.bodyShade, bg },
+        { text: "         ", color: pal.voidDeep },
+        { text: "'-----'", color: pal.voidDeep, bg },
       ],
     ],
   };
@@ -4129,7 +5483,7 @@ function renderMoonlet(idPrefix, idx, cx, cy, rx, ry, dirtyCount, pal, z = 1.0) 
 
 function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlocked, isDragging = false, spAgents = [], gitInfo, pal, handlers, singleSpace, z = 1.0 }) {
   const sid = sanitizeId(sp.id || `sp${idx}`);
-  const variant = hashString(sp.id || sp.name || String(idx)) % 6;
+  const variant = hashString(sp.id || sp.name || String(idx)) % 8;
   const built = buildPlanetoidRows(variant, sid, pal);
 
   const fMain = Math.max(3.5, FONT_SIZE * z);
@@ -5398,12 +6752,12 @@ export function renderCosmos({
     children.push(el);
   }
 
-  // LAYER 0.5: Zoom-Revealed Celestial Star Charts (sparse constellation lines across outer sky below 78% zoom)
-  for (const el of renderZoomStarChart(width, height, pal, fgX, fgY, z)) {
+  // LAYER 0.5: Zoom-Revealed Celestial Star Signs (12 wide-span mythological ASCII constellations)
+  for (const el of renderZoomStarChart(width, height, pal, fgX, fgY, z, singularityState)) {
     children.push(el);
   }
 
-  // LAYER 1: Living Cosmic Entities — Outer-Dark Ruins, Deep Leviathan, Persistent Physical Bodies,
+  // LAYER 1: Living Cosmic Entities — Outer-Dark Ruins, Deep Leviathans, Persistent Physical Bodies,
   // Scars/Shockwaves, Wandering Singularity & Interactive Horrors
   for (const el of renderOuterDarkLandmarks(width, height, pal, fgX, fgY, z, handlers)) {
     children.push(el);
@@ -5413,7 +6767,7 @@ export function renderCosmos({
   }
   const pulsarEl = renderPulsarBeacon(width, height, pal, fgX, fgY, z);
   if (pulsarEl) children.push(pulsarEl);
-  for (const el of renderAbyssalLeviathan(anomalies?.leviathan || null, pal, fgX, fgY, z, width, height)) {
+  for (const el of renderAbyssalLeviathan(anomalies?.leviathan || null, pal, fgX, fgY, z, width, height, handlers)) {
     children.push(el);
   }
   for (const el of renderCosmicScars(anomalies?.scars || [], pal, fgX, fgY, z, width, height)) {
