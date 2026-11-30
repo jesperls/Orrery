@@ -481,48 +481,71 @@ export default class Orrery extends View {
         })
       );
 
-      // Living Cosmic Physics & Anomaly Director heartbeat (120ms smooth world-space simulation;
-      // skips Focus Mode & active drags; notifies ONLY when entities move or state changes)
+      // Living Cosmic Physics & Anomaly Director heartbeat (33ms ~30fps smooth world-space simulation;
+      // skips Focus Mode & active pan/drag/pinch/wheel gestures so trackpad input stays 60fps dedicated;
+      // refreshes Space/Agent layout cache every ~200ms to keep 30fps physics ticks ultra-lightweight)
+      this._directorTickSeq = 0;
+      this._cachedPlanetCenters = [];
+      this._cachedBlockedPlanet = null;
+      this._cachedHasBlocked = false;
       this._trackTimer(
-        cx.timer.every(120, (tickCx) => {
-          if (isFocusMode() || this.panDrag || this.noteDrag || this.spaceDrag || this.winCardDrag || this._camAnimTimer || !this.director) return;
+        cx.timer.every(33, (tickCx) => {
+          if (
+            isFocusMode() ||
+            this.panDrag ||
+            this.noteDrag ||
+            this.spaceDrag ||
+            this.winCardDrag ||
+            this._camAnimTimer ||
+            this._camSyncTimer ||
+            !this.director
+          ) {
+            return;
+          }
           const stageW = Math.max(480, this.vpW || 1600);
           const stageH = Math.max(320, this.vpH || 1000);
-          const spList = spaces() || [];
-          const planetCenters = computePlanetPositions(spList, stageW, stageH, readSpacePositions());
-          const agList = agents() || [];
           const now = Date.now();
-          let blockedPlanet = null;
-          let hasBlocked = false;
-
-          // Map space IDs to world planetoid positions for targeted gaze & completion ripples
-          const planetBySpace = new Map();
-          for (let i = 0; i < spList.length; i++) {
-            if (spList[i]?.id && planetCenters[i]) {
-              planetBySpace.set(spList[i].id, planetCenters[i]);
-            }
-          }
-
           let rippleTriggered = false;
-          const prevMap = this._prevAgentStatuses;
-          const nextMap = new Map();
-          for (const ag of agList) {
-            if (!ag?.address) continue;
-            const st = ag.status || "idle";
-            nextMap.set(ag.address, st);
-            if (st === "blocked") {
-              hasBlocked = true;
-              if (!blockedPlanet) {
-                blockedPlanet = planetBySpace.get(ag.space) || planetCenters[0] || null;
-              }
-            } else if (prevMap && prevMap.get(ag.address) === "working" && st === "done") {
-              const pPos = planetBySpace.get(ag.space) || planetCenters[0] || null;
-              if (pPos && this.director.triggerDoneRipple?.(pPos.x, pPos.y, now)) {
-                rippleTriggered = true;
+
+          // Refresh Space/Agent positions & `working -> done` transitions every 6th tick (~200ms)
+          if (this._directorTickSeq % 6 === 0) {
+            const spList = spaces() || [];
+            const planetCenters = computePlanetPositions(spList, stageW, stageH, readSpacePositions());
+            const agList = agents() || [];
+            let blockedPlanet = null;
+            let hasBlocked = false;
+
+            const planetBySpace = new Map();
+            for (let i = 0; i < spList.length; i++) {
+              if (spList[i]?.id && planetCenters[i]) {
+                planetBySpace.set(spList[i].id, planetCenters[i]);
               }
             }
+
+            const prevMap = this._prevAgentStatuses;
+            const nextMap = new Map();
+            for (const ag of agList) {
+              if (!ag?.address) continue;
+              const st = ag.status || "idle";
+              nextMap.set(ag.address, st);
+              if (st === "blocked") {
+                hasBlocked = true;
+                if (!blockedPlanet) {
+                  blockedPlanet = planetBySpace.get(ag.space) || planetCenters[0] || null;
+                }
+              } else if (prevMap && prevMap.get(ag.address) === "working" && st === "done") {
+                const pPos = planetBySpace.get(ag.space) || planetCenters[0] || null;
+                if (pPos && this.director.triggerDoneRipple?.(pPos.x, pPos.y, now)) {
+                  rippleTriggered = true;
+                }
+              }
+            }
+            this._prevAgentStatuses = nextMap;
+            this._cachedPlanetCenters = planetCenters;
+            this._cachedBlockedPlanet = blockedPlanet;
+            this._cachedHasBlocked = hasBlocked;
           }
-          this._prevAgentStatuses = nextMap;
+          this._directorTickSeq = (this._directorTickSeq + 1) % 6000;
 
           const changed = this.director.tick(now, {
             vpW: stageW,
@@ -530,10 +553,10 @@ export default class Orrery extends View {
             camX: this.camX || 0,
             camY: this.camY || 0,
             zoom: this.zoom || 1.0,
-            planetCenters,
-            hasBlocked,
+            planetCenters: this._cachedPlanetCenters,
+            hasBlocked: this._cachedHasBlocked,
             pointerWorld: this._pointerWorld || null,
-            blockedPlanet,
+            blockedPlanet: this._cachedBlockedPlanet,
           });
           if (changed || rippleTriggered) {
             tickCx.notify();

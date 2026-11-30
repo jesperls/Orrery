@@ -651,8 +651,8 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
 
     // LOD 0: Always visible across 100% of viewport even at 30% zoom (~90–140 evenly spread stars)
     emitTileStars(720, 2, 1, 1);
-    // LOD 1: Additional fine dust & mid stars when zoomed closer (`z >= 0.52`)
-    if (z >= 0.52) {
+    // LOD 1: Additional fine dust & mid stars when zoomed closer (`z >= 0.58`)
+    if (z >= 0.58) {
       emitTileStars(380, 1, 2, 0);
     }
 
@@ -1083,13 +1083,14 @@ function renderZoomStarChart(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, singulari
       }
 
       const worldDist = Math.hypot(bxW - axW, byW - ayW);
-      const steps = Math.max(3, Math.min(14, Math.floor(worldDist / 56)));
+      const maxSteps = z < 0.45 ? 5 : 7;
+      const steps = Math.max(3, Math.min(maxSteps, Math.floor(worldDist / 86)));
       const strokeCh = strokeGlyphForAngle(bx - ax, by - ay);
 
       for (let s = 1; s < steps; s++) {
         const t = s / steps;
-        const px = Math.round(ax + (bx - ax) * t);
-        const py = Math.round(ay + (by - ay) * t);
+        const px = ax + (bx - ax) * t;
+        const py = ay + (by - ay) * t;
         if (px < -12 || px > vpW + 12 || py < -12 || py > vpH + 12) continue;
         els.push(
           div()
@@ -1112,8 +1113,8 @@ function renderZoomStarChart(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, singulari
     const vertOp = Number(Math.min(0.72, op * 1.85).toFixed(3));
     for (let vIdx = 0; vIdx < pts.length; vIdx++) {
       const [vxW, vyW] = pts[vIdx];
-      const vx = Math.round(vxW * z + fgX);
-      const vy = Math.round(vyW * z + fgY);
+      const vx = vxW * z + fgX;
+      const vy = vyW * z + fgY;
       if (vx < -14 || vx > vpW + 14 || vy < -14 || vy > vpH + 14) continue;
       const isHero = heroSet.has(vIdx);
       const vCh = isHero ? (cIdx % 2 === 0 ? "✦" : "*") : "+";
@@ -1121,8 +1122,8 @@ function renderZoomStarChart(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, singulari
         div()
           .id(`orrery-const-v-${sign.id}-${vIdx}`)
           .absolute()
-          .left(vx - Math.round(3 * z))
-          .top(vy - Math.round(4 * z))
+          .left(vx - 3 * z)
+          .top(vy - 4 * z)
           .opacity(vertOp)
           .font_family(MONO)
           .text_size(isHero ? fVert : fStroke)
@@ -1457,9 +1458,49 @@ function renderBinaryStarPair(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
   if (cx < -80 || cx > vpW + 80 || cy < -60 || cy > vpH + 60) return [];
   const fSmall = Math.max(3.5, SMALL_FONT * z);
   const lhSmall = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
-  const now = Date.now();
   const rx = 22 * z;
   const ry = 9 * z;
+
+  // At 100% live zoom, run natively on GPUI's 60/120Hz animation loop (zero JS stutter!)
+  if (z >= 0.99) {
+    const buildStar = (id, ch, col, bold, dir) => {
+      let glyph = div()
+        .id(`${id}-g`)
+        .font_family(MONO)
+        .text_size(fSmall)
+        .line_height(lhSmall)
+        .text_color(col)
+        .bg(CLEAR);
+      if (bold) glyph = glyph.font_bold();
+      return div()
+        .id(id)
+        .absolute()
+        .left(cx)
+        .top(cy)
+        .bg(CLEAR)
+        .child(
+          div()
+            .id(`${id}-lx`)
+            .relative()
+            .bg(CLEAR)
+            .loop("left", { from: -22 * dir, to: 22 * dir, period: 9600, easing: "ease-in-out" })
+            .child(
+              div()
+                .id(`${id}-ly`)
+                .relative()
+                .bg(CLEAR)
+                .loop("top", { from: -9 * dir, to: 9 * dir, period: 6700, easing: "ease-in-out" })
+                .child(glyph.child(ch))
+            )
+        );
+    };
+    return [
+      buildStar("orrery-binary-gold", "*", pal.binaryGold, true, 1),
+      buildStar("orrery-binary-blue", "o", pal.binaryBlue, false, -1),
+    ];
+  }
+
+  const now = Date.now();
   const gx = Math.cos((now / 9600) * Math.PI * 2) * rx;
   const gy = Math.sin((now / 6700) * Math.PI * 2) * ry;
 
@@ -1859,6 +1900,60 @@ function renderBlackHole(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entropy = {},
   for (let i = 0; i < wispSpecs.length; i++) {
     const w = wispSpecs[i];
     const speedScale = hasBlocked ? 0.78 : 1.0;
+
+    if (z >= 0.99) {
+      // Native 60/120Hz GPUI `.loop` orbits relative to the Singularity anchor (zero JS step stutter!)
+      const glyph = div()
+        .id(`orrery-bh-wisp-${i}-glyph`)
+        .font_family(MONO)
+        .text_size(wispFont)
+        .line_height(wispLH)
+        .text_color(w.color)
+        .bg(CLEAR)
+        .loop("opacity", {
+          from: 0.12,
+          to: 0.94,
+          period: Math.round(w.pOp * speedScale),
+          easing: "ease-in-out",
+        })
+        .child(w.ch);
+
+      groupChildren.push(
+        div()
+          .id(`orrery-bh-wisp-${i}-anchor`)
+          .absolute()
+          .left(-4)
+          .top(-7)
+          .bg(CLEAR)
+          .child(
+            div()
+              .id(`orrery-bh-wisp-${i}-lx`)
+              .relative()
+              .bg(CLEAR)
+              .loop("left", {
+                from: -w.rx * w.dirX,
+                to: w.rx * w.dirX,
+                period: Math.round(w.pX * speedScale),
+                easing: "ease-in-out",
+              })
+              .child(
+                div()
+                  .id(`orrery-bh-wisp-${i}-ly`)
+                  .relative()
+                  .bg(CLEAR)
+                  .loop("top", {
+                    from: -w.ry * w.dirY,
+                    to: w.ry * w.dirY,
+                    period: Math.round(w.pY * speedScale),
+                    easing: "ease-in-out",
+                  })
+                  .child(glyph)
+              )
+          )
+      );
+      continue;
+    }
+
     const wxOff = Math.sin((now / (w.pX * speedScale)) * Math.PI * 2) * w.rx * w.dirX * z;
     const wyOff = Math.cos((now / (w.pY * speedScale)) * Math.PI * 2) * w.ry * w.dirY * z;
 
@@ -2919,6 +3014,31 @@ function renderDynamicTendril(ev, pal, fgX, fgY, z, entropy, handlers = null) {
       lineHeight: tLH,
       color: seg.color,
     });
+    if (z >= 0.99) {
+      const swayProp = horizontal ? "top" : "left";
+      segNodes.push(
+        div()
+          .id(`${pfx}-s${sIdx}`)
+          .absolute()
+          .left(seg.ox)
+          .top(seg.oy)
+          .bg(CLEAR)
+          .child(
+            div()
+              .id(`${pfx}-s${sIdx}-sway`)
+              .relative()
+              .bg(CLEAR)
+              .loop(swayProp, {
+                from: -5 * seg.dir,
+                to: 5 * seg.dir,
+                period: Math.round(seg.period * speedScale),
+                easing: "ease-in-out",
+              })
+              .child(art)
+          )
+      );
+      continue;
+    }
     const swayAmt = Math.sin((now / (seg.period * speedScale)) * Math.PI * 2) * 5 * seg.dir * z;
     segNodes.push(
       div()
@@ -4273,7 +4393,7 @@ function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440, vp
                 [{ text: "   ·   ", color: pal.voidRim }],
                 [{ text: "   '   ", color: pal.voidDeep }],
               ];
-      const riseY = Math.round(prog * 36 * z);
+      const riseY = prog * 36 * z;
       const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.voidTealHi });
       els.push(
         div()
@@ -4309,7 +4429,7 @@ function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440, vp
                 [{ text: "·   '     '   ·", color: pal.voidRim }],
                 [{ text: "  ·    .    ·  ", color: pal.voidDeep }],
               ];
-      const riseY = Math.round(prog * 26 * z);
+      const riseY = prog * 26 * z;
       const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.voidBone });
       els.push(
         div()
@@ -4368,7 +4488,7 @@ function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440, vp
     if (sc.kind === "radio-ping") {
       // Directional horizontal expanding chevron radio waves `(((   )))` from the Silent Array!
       const op = Number((0.88 * (1 - prog * 0.85)).toFixed(2));
-      const spread = Math.round((24 + prog * 115) * z);
+      const spread = (24 + prog * 115) * z;
       const stage = prog < 0.35 ? 0 : prog < 0.7 ? 1 : 2;
       const leftTxt = stage === 0 ? "(((" : stage === 1 ? "( ( (" : "· ( ·";
       const rightTxt = stage === 0 ? ")))" : stage === 1 ? ") ) )" : "· ) ·";
@@ -4497,7 +4617,7 @@ function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440, vp
     if (sc.kind === "ark-sos") {
       // Flickering gold ASCII morse distress beacon rising cleanly above the Derelict Ark!
       const op = Number((0.94 * (1 - prog * 0.78)).toFixed(2));
-      const riseY = Math.round(prog * 22 * z);
+      const riseY = prog * 22 * z;
       const blink = Math.floor(prog * 7) % 2 === 0;
       const rows = [
         [
@@ -4790,7 +4910,16 @@ function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = 
     color: pal.voidObeliskMid,
   });
 
-  const floatOff = Math.sin((now / (awake ? 3600 : 9800)) * Math.PI * 2) * (awake ? 4.5 : 2.5) * z;
+  const useNativeLoop = z >= 0.99 && !awake;
+  const floatOff = useNativeLoop ? 0 : Math.sin((now / (awake ? 3600 : 9800)) * Math.PI * 2) * (awake ? 4.5 : 2.5) * z;
+  const obeliskInner = useNativeLoop
+    ? div()
+        .id("orrery-anomaly-obelisk-float")
+        .relative()
+        .bg(CLEAR)
+        .loop("top", { from: -2.5, to: 2.5, period: 9800, easing: "ease-in-out" })
+        .child(obeliskArt)
+    : obeliskArt;
   const obeliskNode = div()
     .id("orrery-anomaly-obelisk")
     .absolute()
@@ -4803,9 +4932,9 @@ function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = 
       cx.stop_propagation();
       handlers?.onLandmarkClick?.("obelisk", -210, vpH * 0.84, cx);
     })
-    .child(obeliskArt);
+    .child(obeliskInner);
 
-  // 2 orbiting geometric shards flanking the fractured monolith — accelerate & flare teal when clicked!
+  // 2 orbiting geometric shards flanking the fractured monolith — native 60/120Hz `.loop` when calm!
   const speedScale = awake ? 0.38 : 1.0;
   const shardSpecs = [
     { id: "orrery-obelisk-shard-0", rx: 46, ry: 22, dirX: 1, dirY: -1, periodX: 14200 * speedScale, periodY: 10800 * speedScale, color: awake ? "#d6fff6" : pal.voidBone },
@@ -4817,6 +4946,36 @@ function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = 
   const els = [obeliskNode];
 
   for (const sh of shardSpecs) {
+    if (useNativeLoop) {
+      els.push(
+        div()
+          .id(sh.id)
+          .absolute()
+          .left(cx - 4)
+          .top(cy - 6)
+          .bg(CLEAR)
+          .child(
+            div()
+              .id(`${sh.id}-lx`)
+              .relative()
+              .bg(CLEAR)
+              .loop("left", { from: -sh.rx * sh.dirX, to: sh.rx * sh.dirX, period: Math.round(sh.periodX), easing: "ease-in-out" })
+              .child(
+                div()
+                  .id(`${sh.id}-ly`)
+                  .relative()
+                  .bg(CLEAR)
+                  .loop("top", { from: -sh.ry * sh.dirY, to: sh.ry * sh.dirY, period: Math.round(sh.periodY), easing: "ease-in-out" })
+                  .font_family(MONO)
+                  .text_size(shardFont)
+                  .line_height(shardLH)
+                  .text_color(sh.color)
+                  .child("◇")
+              )
+          )
+      );
+      continue;
+    }
     const sxOff = Math.sin((now / sh.periodX) * Math.PI * 2) * sh.rx * sh.dirX * z;
     const syOff = Math.cos((now / sh.periodY) * Math.PI * 2) * sh.ry * sh.dirY * z;
     els.push(

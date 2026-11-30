@@ -1194,7 +1194,7 @@ export function createCosmicDirector() {
     } = {}
   ) {
     let changed = false;
-    const dt = lastTickAt > 0 ? Math.min(0.28, Math.max(0.02, (now - lastTickAt) / 1000)) : 0.14;
+    const dt = lastTickAt > 0 ? Math.min(0.12, Math.max(0.01, (now - lastTickAt) / 1000)) : 0.033;
     lastTickAt = now;
     const z = typeof zoom === "number" && zoom > 0 ? zoom : 1.0;
     lastTickCtx = { vpW, vpH, camX, camY, z, planetCenters, hasBlocked };
@@ -1230,7 +1230,7 @@ export function createCosmicDirector() {
       const e = easeInOut(t);
       const nx = singularity.fromX + (singularity.toX - singularity.fromX) * e;
       const ny = singularity.fromY + (singularity.toY - singularity.fromY) * e;
-      if (Math.hypot(nx - singularity.curX, ny - singularity.curY) >= 0.35) {
+      if (Math.hypot(nx - singularity.curX, ny - singularity.curY) >= 0.01) {
         singularity.curX = nx;
         singularity.curY = ny;
         changed = true;
@@ -1425,7 +1425,7 @@ export function createCosmicDirector() {
 
       const nextX = b.x + b.vx * dt;
       const nextY = b.y + b.vy * dt;
-      if (Math.hypot(nextX - b.x, nextY - b.y) >= 0.25) {
+      if (Math.hypot(nextX - b.x, nextY - b.y) >= 0.01) {
         b.x = nextX;
         b.y = nextY;
         changed = true;
@@ -1596,7 +1596,7 @@ export function createCosmicDirector() {
         }
         const nx = ev.x + (ev.dx || 0) * p;
         const ny = ev.y + (ev.dy || 0) * p;
-        if (Math.hypot(nx - (ev.curX ?? ev.x), ny - (ev.curY ?? ev.y)) >= 0.35) {
+        if (Math.hypot(nx - (ev.curX ?? ev.x), ny - (ev.curY ?? ev.y)) >= 0.01) {
           ev.curX = nx;
           ev.curY = ny;
           changed = true;
@@ -1681,13 +1681,14 @@ export function createCosmicDirector() {
   }
 
   function getState() {
+    // Direct read-only view for renderCosmos (avoids cloning ~30 objects 30 times/sec!)
     return {
-      singularity: singularity ? { ...singularity } : null,
-      bodies: bodies.map((b) => ({ ...b, trail: b.trail ? b.trail.slice() : [] })),
-      leviathan: leviathan ? { ...leviathan, segments: leviathan.segments.slice() } : null,
-      scars: scars.slice(),
-      landmarkReact: { ...landmarkReact },
-      events: events.map((ev) => ({ ...ev })),
+      singularity,
+      bodies,
+      leviathan,
+      scars,
+      landmarkReact,
+      events,
     };
   }
 
