@@ -177,11 +177,14 @@ export default class Orrery extends View {
     this._resizerShift = false;
     this.panDrag = null;
     this.noteDrag = null;
+    this.spaceDrag = null;
     this.winCardDrag = null;
     this._wheelGesture = null;
     this.lastEmptyClickMs = 0;
     this.lastEmptyClickPos = null;
     this.lastTitleClickMs = 0;
+    this.lastSpaceClickMs = 0;
+    this.lastSpaceClickId = "";
     this.termSnapshots = new Map();
     this._snapshotBusy = false;
     this._snapshotQueued = false;
@@ -482,7 +485,7 @@ export default class Orrery extends View {
       // notifies ONLY when an event spawns/changes/despawns or moves >= 0.35 world units)
       this._trackTimer(
         cx.timer.every(180, (tickCx) => {
-          if (isFocusMode() || this.panDrag || this.noteDrag || this.winCardDrag || this._camAnimTimer || !this.director) return;
+          if (isFocusMode() || this.panDrag || this.noteDrag || this.spaceDrag || this.winCardDrag || this._camAnimTimer || !this.director) return;
           const stageW = Math.max(480, this.vpW || 1600);
           const stageH = Math.max(320, this.vpH || 1000);
           const spList = spaces() || [];

@@ -59,6 +59,7 @@ import {
   readSpacePositions,
   reconcileOverlaysOnMount,
   reconcileWindowsToViewport,
+  setSpaceWorldPos,
   setViewportDims,
   shortFolder,
   sortAgentsByUrgency,
@@ -702,6 +703,11 @@ function cancelActiveDrag(view, c) {
     c?.notify?.();
     return;
   }
+  if (view.spaceDrag) {
+    view.spaceDrag = null;
+    c?.notify?.();
+    return;
+  }
   if (view.panDrag) {
     view.camX = view.panDrag.origCamX;
     view.camY = view.panDrag.origCamY;
@@ -928,8 +934,9 @@ export function renderUniverse(view, cx) {
   const isMoved = camX !== 0 || camY !== 0 || Math.abs(zoom - 1.0) >= 0.01;
   const isOverview = zoom < 0.94;
   const isPanning = Boolean(view.panDrag);
-  const isDraggingAny = Boolean(view.noteDrag || view.panDrag || view.winCardDrag);
+  const isDraggingAny = Boolean(view.noteDrag || view.spaceDrag || view.panDrag || view.winCardDrag);
   const draggingNoteId = view.noteDrag?.moved ? view.noteDrag.id : null;
+  const draggingSpaceId = view.spaceDrag?.moved ? view.spaceDrag.id : null;
   const draggingWinKey = view.winCardDrag?.moved
     ? `${view.winCardDrag.kind}:${view.winCardDrag.id}`
     : null;
@@ -1045,6 +1052,28 @@ export function renderUniverse(view, cx) {
       return;
     }
 
+    if (view.spaceDrag) {
+      const sd = view.spaceDrag;
+      const dx = posX - sd.startMouseX;
+      const dy = posY - sd.startMouseY;
+      if (!sd.moved && Math.hypot(dx, dy) >= DRAG_THRESHOLD) {
+        sd.moved = true;
+        sd.anchorMouseX = posX;
+        sd.anchorMouseY = posY;
+      }
+      if (sd.moved) {
+        const z = view.zoom || 1.0;
+        const nextX = clampWX(sd.origX + (posX - (sd.anchorMouseX ?? sd.startMouseX)) / z, 160);
+        const nextY = clampWY(sd.origY + (posY - (sd.anchorMouseY ?? sd.startMouseY)) / z, 120);
+        if (nextX !== sd.curX || nextY !== sd.curY) {
+          sd.curX = nextX;
+          sd.curY = nextY;
+          c?.notify?.();
+        }
+      }
+      return;
+    }
+
     if (view.noteDrag) {
       const nd = view.noteDrag;
       const dx = posX - nd.startMouseX;
@@ -1130,6 +1159,41 @@ export function renderUniverse(view, cx) {
           openToolWindow(wd.id, vpW, vpH);
         } else if (wd.kind === "note") {
           openNoteWindow(wd.id, { vpW, vpH });
+        }
+      }
+      c?.notify?.();
+      return;
+    }
+
+    if (view.spaceDrag) {
+      const sd = view.spaceDrag;
+      const z = view.zoom || 1.0;
+      if (sd.moved && posX !== null && posY !== null) {
+        sd.curX = clampWX(sd.origX + (posX - (sd.anchorMouseX ?? sd.startMouseX)) / z, 160);
+        sd.curY = clampWY(sd.origY + (posY - (sd.anchorMouseY ?? sd.startMouseY)) / z, 120);
+      }
+      view.spaceDrag = null;
+      if (sd.moved) {
+        view.lastSpaceClickMs = 0;
+        view.lastSpaceClickId = "";
+        setSpaceWorldPos(sd.id, sd.curX, sd.curY);
+      } else if (sd.sp) {
+        const now = Date.now();
+        const isDbl =
+          (e?.click_count ?? 0) >= 2 ||
+          (view.lastSpaceClickId === sd.id &&
+            typeof view.lastSpaceClickMs === "number" &&
+            view.lastSpaceClickMs > 0 &&
+            now - view.lastSpaceClickMs < 350);
+        if (isDbl) {
+          view.lastSpaceClickMs = 0;
+          view.lastSpaceClickId = "";
+          if (sd.id) run("space.rename", { id: sd.id });
+        } else {
+          view.lastSpaceClickMs = now;
+          view.lastSpaceClickId = sd.id;
+          dismissPopups();
+          openSpaceTerminalAsync(c, sd.sp, vpW, vpH);
         }
       }
       c?.notify?.();
@@ -1240,6 +1304,31 @@ export function renderUniverse(view, cx) {
         });
       }
     },
+    onSpaceMouseDown: (sp, basePos, e, evCx) => {
+      if (!sp?.id) return;
+      dismissPopups();
+      cancelSettleTimer(view);
+      cancelCameraAnim(view);
+      view.canvasFocus?.focus?.();
+      view.panDrag = null;
+      view.noteDrag = null;
+      view.spaceDrag = null;
+      view.winCardDrag = null;
+      const ox = typeof basePos?.x === "number" ? basePos.x : Math.round(vpW * 0.5);
+      const oy = typeof basePos?.y === "number" ? basePos.y : Math.round(vpH * 0.45);
+      view.spaceDrag = {
+        id: sp.id,
+        sp,
+        startMouseX: windowToLayout(e?.position?.x ?? 0),
+        startMouseY: windowToLayout(e?.position?.y ?? 0),
+        origX: ox,
+        origY: oy,
+        curX: ox,
+        curY: oy,
+        moved: false,
+      };
+      evCx?.notify?.();
+    },
     onSpaceClick: (sp, evCx) => {
       dismissPopups();
       if (!sp) return;
@@ -1254,6 +1343,7 @@ export function renderUniverse(view, cx) {
       evCx?.stop_propagation?.();
       view.panDrag = null;
       view.noteDrag = null;
+      view.spaceDrag = null;
       view.winCardDrag = null;
       openContextPopup({
         kind: "space",
@@ -1296,6 +1386,7 @@ export function renderUniverse(view, cx) {
       evCx?.stop_propagation?.();
       view.panDrag = null;
       view.noteDrag = null;
+      view.spaceDrag = null;
       view.winCardDrag = null;
       openContextPopup({
         kind: "agent",
@@ -1342,6 +1433,7 @@ export function renderUniverse(view, cx) {
       evCx?.stop_propagation?.();
       view.panDrag = null;
       view.noteDrag = null;
+      view.spaceDrag = null;
       view.winCardDrag = null;
       openContextPopup({
         kind: "taskbar",
@@ -1358,6 +1450,7 @@ export function renderUniverse(view, cx) {
       cancelCameraAnim(view);
       view.canvasFocus?.focus?.();
       view.noteDrag = null;
+      view.spaceDrag = null;
       view.winCardDrag = null;
       if (view.activeZoomTerm) {
         view.activeZoomTerm = null;
@@ -1422,6 +1515,7 @@ export function renderUniverse(view, cx) {
       evCx?.stop_propagation?.();
       view.panDrag = null;
       view.noteDrag = null;
+      view.spaceDrag = null;
       view.winCardDrag = null;
       openContextPopup({
         kind: "note",
@@ -1442,6 +1536,7 @@ export function renderUniverse(view, cx) {
       evCx?.stop_propagation?.();
       view.panDrag = null;
       view.noteDrag = null;
+      view.spaceDrag = null;
       view.winCardDrag = null;
       openContextPopup({
         kind: "desktop",
@@ -1464,6 +1559,7 @@ export function renderUniverse(view, cx) {
       evCx?.stop_propagation?.();
       view.panDrag = null;
       view.noteDrag = null;
+      view.spaceDrag = null;
       view.winCardDrag = null;
       openContextPopup({
         kind: "machine",
@@ -1483,6 +1579,17 @@ export function renderUniverse(view, cx) {
     spaceTooltip: (sp) => spaceTooltip(sp, gitBySpace),
     tabTooltip: (sp, tab) => tabTooltip(sp, tab, allAgents, allTerms),
   };
+
+  const liveSpacePositions = (() => {
+    const base = readSpacePositions();
+    if (view.spaceDrag?.moved && view.spaceDrag.id) {
+      return {
+        ...base,
+        [view.spaceDrag.id]: { x: view.spaceDrag.curX, y: view.spaceDrag.curY },
+      };
+    }
+    return base;
+  })();
 
   const isMac = (w.platform || "linux") === "macos";
   const compactHud = vpW < 700;
@@ -1636,11 +1743,12 @@ export function renderUniverse(view, cx) {
             zoom,
             isPanning,
             draggingNoteId,
+            draggingSpaceId,
             draggingWinKey,
             worldWindows,
             notes: cosmosNotes,
             spaces: allSpaces,
-            spacePositions: readSpacePositions(),
+            spacePositions: liveSpacePositions,
             machinesList: remoteMachines,
             agents: allAgents.map((ag) => ({ ...ag, _callsign: agentName(ag, { allSpaces }) })),
             subAgents: allSubAgents,

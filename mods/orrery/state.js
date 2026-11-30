@@ -686,6 +686,15 @@ export function setSpaceWorldPos(spaceId, wx, wy) {
   setShared(SPACE_POS_KEY, cur);
 }
 
+export function clearSpaceWorldPos(spaceId) {
+  if (!spaceId) return;
+  const cur = readSpacePositions();
+  if (spaceId in cur) {
+    delete cur[spaceId];
+    setShared(SPACE_POS_KEY, cur);
+  }
+}
+
 export function readNotes() {
   const raw = shared(NOTES_KEY);
   return typeof raw === "string" ? raw : "";

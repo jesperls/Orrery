@@ -3623,7 +3623,7 @@ function renderMoonlet(idPrefix, idx, cx, cy, rx, ry, dirtyCount, pal, z = 1.0) 
     );
 }
 
-function renderPlanetoid(sp, idx, pos, { isActive, hasBlocked, spAgents = [], gitInfo, pal, handlers, singleSpace, z = 1.0 }) {
+function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlocked, isDragging = false, spAgents = [], gitInfo, pal, handlers, singleSpace, z = 1.0 }) {
   const sid = sanitizeId(sp.id || `sp${idx}`);
   const variant = hashString(sp.id || sp.name || String(idx)) % 6;
   const built = buildPlanetoidRows(variant, sid, pal);
@@ -3675,7 +3675,7 @@ function renderPlanetoid(sp, idx, pos, { isActive, hasBlocked, spAgents = [], gi
     .join(" ");
   const spTip =
     (typeof handlers?.spaceTooltip === "function" && handlers.spaceTooltip(sp)) ||
-    `${spHead} · ${tabCountLabel}\nclick: open · right-click: space menu · double-click: rename`;
+    `${spHead} · ${tabCountLabel}\nclick: open · drag: move · double-click: rename · right-click: menu`;
 
   const sculpture = renderSculpture(`orrery-planet-${sid}`, built.rows, {
     fontSize: fMain,
@@ -3724,31 +3724,23 @@ function renderPlanetoid(sp, idx, pos, { isActive, hasBlocked, spAgents = [], gi
     )
     .child(sculpture);
 
-  const planetHit = div()
+  let planetHit = div()
     .id(`orrery-planet-hit-${sid}`)
     .bg(CLEAR)
-    .cursor_pointer()
-    .tooltip(spTip)
-    .on_mouse_down("left", (_e, cx) => {
+    .on_mouse_down("left", (e, cx) => {
       cx.stop_propagation();
+      handlers?.onSpaceMouseDown?.(sp, basePos || pos, e, cx);
     })
     .on_mouse_down("right", (e, cx) => {
       cx.stop_propagation();
       handlers?.onSpaceRightClick?.(sp, e, cx);
     })
-    .on_click((e, cx) => {
-      cx.stop_propagation();
-      if (e && e.click_count >= 2 && handlers?.onSpaceDoubleClick) {
-        handlers.onSpaceDoubleClick(sp, cx);
-      } else if (handlers?.onSpaceClick) {
-        handlers.onSpaceClick(sp, cx);
-      }
-    })
     .child(planetStack);
+  planetHit = isDragging ? planetHit.cursor_grabbing() : planetHit.cursor_grab().tooltip(spTip);
 
-  // Zero-gravity gentle float at 100% live zoom; crisp static anchor while zooming
+  // Zero-gravity gentle float at 100% live zoom; crisp static anchor while zooming or dragging
   const planetInner =
-    z >= 0.99
+    z >= 0.99 && !isDragging
       ? div()
           .id(`orrery-planet-float-${sid}`)
           .relative()
@@ -3772,7 +3764,7 @@ function renderPlanetoid(sp, idx, pos, { isActive, hasBlocked, spAgents = [], gi
   const collarW = Math.max(96, Math.round(248 * z));
   const lhTitle = `${Math.max(6, Math.round(15 * z))}px`;
 
-  const titleBtn = h_flex()
+  let titleBtn = h_flex()
     .id(`orrery-collar-title-${sid}`)
     .w_full()
     .min_w(0)
@@ -3783,19 +3775,10 @@ function renderPlanetoid(sp, idx, pos, { isActive, hasBlocked, spAgents = [], gi
     .px(Math.max(2, Math.round(5 * z)))
     .py(Math.max(0, Math.round(1 * z)))
     .bg(CLEAR)
-    .cursor_pointer()
     .hover((s) => s.bg(pal.collarHover))
-    .tooltip(spTip)
-    .on_mouse_down("left", (_e, cx) => {
+    .on_mouse_down("left", (e, cx) => {
       cx.stop_propagation();
-    })
-    .on_click((e, cx) => {
-      cx.stop_propagation();
-      if (e && e.click_count >= 2 && handlers?.onSpaceDoubleClick) {
-        handlers.onSpaceDoubleClick(sp, cx);
-      } else if (handlers?.onSpaceClick) {
-        handlers.onSpaceClick(sp, cx);
-      }
+      handlers?.onSpaceMouseDown?.(sp, basePos || pos, e, cx);
     })
     .when(isActive, (el) =>
       el.child(
@@ -3845,6 +3828,7 @@ function renderPlanetoid(sp, idx, pos, { isActive, hasBlocked, spAgents = [], gi
           .child(`${gitInfo.dirtyCount}*`)
       )
     );
+  titleBtn = isDragging ? titleBtn.cursor_grabbing() : titleBtn.cursor_grab().tooltip(spTip);
 
   // Informative clickable tab chips: active underlined in accent, colored agent status dot, crisp per-tab tooltips
   const tabEls = tabs.map((tb, tIdx) => {
@@ -3931,9 +3915,9 @@ function renderPlanetoid(sp, idx, pos, { isActive, hasBlocked, spAgents = [], gi
       .child("+")
   );
 
-  const collarHairline = hasBlocked ? pal.blocked : isActive ? pal.titleActive : pal.collarBorder;
-  const showReticles = (isActive || hasBlocked) && z >= 0.55;
-  const reticleCol = hasBlocked ? pal.blocked : withAlpha(pal.titleActive, "99");
+  const collarHairline = isDragging ? pal.accent : hasBlocked ? pal.blocked : isActive ? pal.titleActive : pal.collarBorder;
+  const showReticles = (isActive || hasBlocked || isDragging) && z >= 0.55;
+  const reticleCol = isDragging ? pal.accent : hasBlocked ? pal.blocked : withAlpha(pal.titleActive, "99");
 
   const collar = v_flex()
     .id(`orrery-collar-${sid}`)
@@ -4810,6 +4794,7 @@ export function renderCosmos({
   zoom = 1.0,
   isPanning = false,
   draggingNoteId = null,
+  draggingSpaceId = null,
   draggingWinKey = null,
   worldWindows = [],
   spaces = [],
@@ -4982,11 +4967,14 @@ export function renderCosmos({
     for (let i = 0; i < spaceList.length; i++) {
       const sp = spaceList[i];
       const pos = positions[i];
+      const basePos = basePositions[i];
+      const isDragging = Boolean(draggingSpaceId && sp.id && draggingSpaceId === sp.id);
       if (
-        pos.x < -planetCullPad ||
-        pos.x > width + planetCullPad ||
-        pos.y < -planetCullPad ||
-        pos.y > height + planetCullPad
+        !isDragging &&
+        (pos.x < -planetCullPad ||
+          pos.x > width + planetCullPad ||
+          pos.y < -planetCullPad ||
+          pos.y > height + planetCullPad)
       ) {
         continue;
       }
@@ -4995,8 +4983,10 @@ export function renderCosmos({
       const hasBlocked = blockedSpaceIds.has(sp.id);
 
       const planetNodes = renderPlanetoid(sp, i, pos, {
+        basePos,
         isActive,
         hasBlocked,
+        isDragging,
         spAgents: agentsBySpace.get(sp.id) || [],
         gitInfo,
         pal,

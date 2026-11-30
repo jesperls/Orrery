@@ -18,6 +18,7 @@ import {
   agentProgramName,
   buildGitBySpace,
   CLEAR,
+  clearSpaceWorldPos,
   closeAndEndTerminal,
   closeContextPopup,
   closeNoteWindow,
@@ -48,6 +49,7 @@ import {
   readMachinesList,
   readOpenNotes,
   readOpenTools,
+  readSpacePositions,
   requestResetView,
   resetWindowScale,
   shortFolder,
@@ -498,6 +500,15 @@ export function renderCtxmenu(view, _cx) {
         run("space.rename", { id: sp.id });
       }),
     ];
+
+    if (readSpacePositions()[sp.id]) {
+      children.push(
+        row("orrery-sctx-reset-pos", "Reset Orbital Position", "", { color: t.muted || "#8b93a6" }, () => {
+          dismiss();
+          clearSpaceWorldPos(sp.id);
+        })
+      );
+    }
 
     if (allSpaces.length > 1) {
       children.push(
