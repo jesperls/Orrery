@@ -195,7 +195,9 @@ export function createCosmicDirector() {
   const events = [];
   const bodies = [];
   const scars = [];
+  const landmarkReact = {};
   let leviathan = null;
+  let lastTickCtx = { vpW: 1600, vpH: 1000, camX: 0, camY: 0, z: 1.0, planetCenters: [], hasBlocked: false };
 
   const now0 = Date.now();
   // Balanced initial timers: life awakens within ~5-12s instead of sitting silent for half a minute
@@ -849,11 +851,15 @@ export function createCosmicDirector() {
       ev.fadeOutMs = 750;
       ev.endsAt = now + 780;
     } else if (ev.kind === "phantom") {
+      // Gravity Ghost collapses into a crisp geometric rune-shatter + 2 drifting teal shards!
       ev.phase = "exit";
       ev.exitAt = now;
-      ev.fadeOutMs = 460;
-      ev.endsAt = now + 500;
-      addScar("resonance", ev.curX ?? ev.x, ev.curY ?? ev.y, now, { durationMs: 1200 });
+      ev.fadeOutMs = 420;
+      ev.endsAt = now + 460;
+      const px = ev.curX ?? ev.x;
+      const py = ev.curY ?? ev.y;
+      addScar("rune-shatter", px, py, now, { durationMs: 1150, variant: 0 });
+      spawnShardBurst(px, py, 2, now, { teal: true, minSpeed: 28, maxSpeed: 64 });
     } else {
       ev.phase = "exit";
       ev.exitAt = now;
@@ -864,20 +870,84 @@ export function createCosmicDirector() {
     return true;
   }
 
-  // Interactive: click any drifting asteroid, derelict, monolith, or lantern -> shatters into ASCII shards!
+  // Interactive: click physical drifting bodies — EVERY body type has its own bespoke reaction!
   function shatterBody(bodyId, now = Date.now()) {
     const idx = bodies.findIndex((b) => b.id === bodyId);
     if (idx < 0) return false;
     const b = bodies[idx];
+
+    // Void Lantern / Ghost Probe: DOES NOT shatter! Ignites its beacon, boosts away from the Singularity & scares Eyes!
+    if (b.kind === "lantern") {
+      b.litUntil = now + 5200;
+      b.corrupted = false;
+      addScar("lantern-flare", b.x, b.y, now, { durationMs: 1250 });
+      if (singularity) {
+        const dx = b.x - singularity.curX;
+        const dy = b.y - singularity.curY;
+        const d = Math.max(1, Math.hypot(dx, dy));
+        b.vx = (dx / d) * 44;
+        b.vy = (dy / d) * 44;
+      }
+      // Startle any Void Eye lurking near the lit lantern!
+      for (const ev of events) {
+        if (ev.kind === "eye" && !ev.scared && Math.hypot((ev.curX ?? ev.x) - b.x, (ev.curY ?? ev.y) - b.y) < 340) {
+          dismissEvent(ev.id, now);
+        }
+      }
+      return true;
+    }
+
     bodies.splice(idx, 1);
-    const isTeal = b.kind === "monolith" || b.kind === "lantern";
-    addScar(isTeal ? "resonance" : "impact", b.x, b.y, now, {
-      durationMs: isTeal ? 1250 : 950,
+
+    if (b.kind === "monolith") {
+      // Carved Monolith: splits with a sharp geometric rune-shatter, cleanses nearby bodies & scatters teal rune-shards!
+      addScar("rune-shatter", b.x, b.y, now, { durationMs: 1250, variant: b.corrupted ? 1 : 0 });
+      for (const other of bodies) {
+        if (Math.hypot(other.x - b.x, other.y - b.y) < 280) {
+          other.corrupted = false;
+        }
+      }
+      spawnShardBurst(b.x, b.y, 4, now, {
+        corrupted: b.corrupted,
+        teal: !b.corrupted,
+        baseVx: b.vx,
+        baseVy: b.vy,
+        minSpeed: 34,
+        maxSpeed: 76,
+      });
+      return true;
+    }
+
+    if (b.kind === "derelict") {
+      // Derelict Vessel: asymmetric hull-breach spark shower + 35% chance an intact rescue Ghost Probe escapes!
+      addScar("hull-breach", b.x, b.y, now, { durationMs: 1300, variant: b.corrupted ? 1 : 0 });
+      if (Math.random() < 0.35 && bodies.length < 9) {
+        spawnDrifter(now, lastTickCtx, {
+          kind: "lantern",
+          variant: 1,
+          x: b.x + randRange(-10, 10),
+          y: b.y + randRange(-10, 10),
+          vx: b.vx + randRange(-26, 26),
+          vy: b.vy + randRange(-26, 26),
+        });
+      }
+      spawnShardBurst(b.x, b.y, 3, now, {
+        corrupted: b.corrupted,
+        baseVx: b.vx,
+        baseVy: b.vy,
+        minSpeed: 30,
+        maxSpeed: 72,
+      });
+      return true;
+    }
+
+    // Basalt Asteroid: crisp rocky fracture impact + spinning basalt shards
+    addScar("impact", b.x, b.y, now, {
+      durationMs: 980,
       variant: b.corrupted ? 1 : 0,
     });
     spawnShardBurst(b.x, b.y, b.kind === "shard" ? 2 : 4, now, {
       corrupted: b.corrupted,
-      teal: isTeal && !b.corrupted,
       baseVx: b.vx,
       baseVy: b.vy,
       minSpeed: 32,
@@ -886,60 +956,198 @@ export function createCosmicDirector() {
     return true;
   }
 
-  // Interactive: click the Wandering Singularity -> gravitational pulse yanks drifters & flashes hidden eye!
+  // Interactive: click the Wandering Singularity -> relativistic twin polar jets, eye snap, gravity yank & overcharge rift!
   function interactSingularity(now = Date.now()) {
     if (!singularity) return false;
-    singularity.flareUntil = now + 1850;
-    singularity.eyeUntil = now + 1650;
-    singularity.charge = Math.min(1, (singularity.charge || 0) + 0.35);
-    addScar("shockwave", singularity.curX, singularity.curY, now, {
-      durationMs: 1450,
-      variant: 1,
+    singularity.flareUntil = now + 2400;
+    singularity.eyeUntil = now + 2200;
+    singularity.charge = Math.min(1, (singularity.charge || 0) + 0.42);
+    addScar("bh-jet", singularity.curX, singularity.curY, now, {
+      durationMs: 1750,
+      variant: singularity.charge >= 0.8 ? 1 : 0,
     });
     for (const b of bodies) {
       const dx = singularity.curX - b.x;
       const dy = singularity.curY - b.y;
       const dist = Math.hypot(dx, dy);
-      if (dist > 25 && dist < 580) {
-        const pull = (1 - dist / 580) * 72;
+      if (dist > 25 && dist < 600) {
+        const pull = (1 - dist / 600) * 84;
         b.vx += (dx / dist) * pull;
         b.vy += (dy / dist) * pull;
       }
     }
-    return true;
-  }
-
-  // Interactive: click the Abyssal Leviathan -> spine shudder & deep eldritch wake wave!
-  function interactLeviathan(now = Date.now()) {
-    if (!leviathan || !Array.isArray(leviathan.segments) || leviathan.segments.length === 0) return false;
-    leviathan.shudderUntil = now + 1500;
-    const head = leviathan.segments[0];
-    addScar("resonance", head.x, head.y, now, { durationMs: 1550 });
-    for (const b of bodies) {
-      const dx = b.x - head.x;
-      const dy = b.y - head.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 10 && dist < 340) {
-        const push = (1 - dist / 340) * 62;
-        b.vx += (dx / dist) * push;
-        b.vy += (dy / dist) * push;
+    // Poking an already-charged Singularity tears space open or slingshots corrupted shards outward!
+    if (singularity.charge >= 0.82) {
+      singularity.charge = 0.2;
+      spawnShardBurst(singularity.curX, singularity.curY, 3, now, {
+        corrupted: true,
+        minSpeed: 58,
+        maxSpeed: 96,
+      });
+      if (!events.some((e) => e.kind === "tear")) {
+        spawnEvent("tear", now, lastTickCtx);
       }
     }
     return true;
   }
 
-  // Interactive: click an Obelisk / Ancient Landmark -> emits cold eldritch teal resonance wave
-  function resonateLandmark(wx, wy, now = Date.now()) {
+  // Interactive: click the Abyssal Leviathan -> startles the beast with a speed-whip shudder & dark abyssal ink plume!
+  function interactLeviathan(now = Date.now()) {
+    if (!leviathan || !Array.isArray(leviathan.segments) || leviathan.segments.length === 0) return false;
+    leviathan.shudderUntil = now + 2200;
+    const head = leviathan.segments[0];
+    addScar("abyss-ink", head.x - leviathan.dir * 26, head.y, now, {
+      durationMs: 1850,
+      variant: leviathan.variant ?? 0,
+    });
+    for (const b of bodies) {
+      const dx = b.x - head.x;
+      const dy = b.y - head.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 10 && dist < 360) {
+        const push = (1 - dist / 360) * 74;
+        b.vx += (dx / dist) * push;
+        b.vy += (dy / dist) * push;
+        if (dist < 180 && b.kind !== "comet") b.corrupted = true;
+      }
+    }
+    return true;
+  }
+
+  // Interactive: click the Obelisk or any of the 6 Outer Dark Landmarks — EVERY ONE has its own bespoke effect!
+  function resonateLandmark(landmarkIdOrX, wxOrY, wyOrNow, maybeNow) {
+    let landmarkId = "obelisk";
+    let wx = 0;
+    let wy = 0;
+    let now = Date.now();
+    if (typeof landmarkIdOrX === "string") {
+      landmarkId = landmarkIdOrX;
+      wx = wxOrY;
+      wy = wyOrNow;
+      if (typeof maybeNow === "number") now = maybeNow;
+    } else {
+      wx = landmarkIdOrX;
+      wy = wxOrY;
+      if (typeof wyOrNow === "number") now = wyOrNow;
+    }
     if (typeof wx !== "number" || typeof wy !== "number") return false;
-    addScar("resonance", wx, wy, now, { durationMs: 1650 });
+    landmarkReact[landmarkId] = now + 2800;
+
+    if (landmarkId === "leviathan-ruin") {
+      // The Leviathan Ribcage -> pale bone-ash echo & summons a real Abyssal Leviathan from the dark!
+      addScar("bone-echo", wx, wy, now, { durationMs: 2100 });
+      if (!leviathan) {
+        spawnLeviathan(now, lastTickCtx);
+        nextLeviathanAt = now + randInt(48000, 74000);
+      }
+      return true;
+    }
+
+    if (landmarkId === "dyson") {
+      // The Shattered Dyson Arc -> crackling golden arc-weld & slingshots a golden Star-Comet out of the core!
+      addScar("dyson-arc", wx, wy, now, { durationMs: 1850 });
+      if (!bodies.some((b) => b.kind === "comet")) {
+        const ang = randRange(Math.PI * 0.65, Math.PI * 1.15);
+        bodies.push({
+          id: seq++,
+          kind: "comet",
+          variant: 0,
+          x: wx,
+          y: wy,
+          vx: Math.cos(ang) * randRange(165, 225),
+          vy: Math.sin(ang) * randRange(165, 225),
+          radius: 14,
+          corrupted: false,
+          lastWakeAt: 0,
+          trail: [],
+          spawnedAt: now,
+          endsAt: now + 9500,
+          fadeInMs: 160,
+          spinPeriod: 220,
+        });
+      }
+      return true;
+    }
+
+    if (landmarkId === "array") {
+      // The Silent Array -> directional horizontal chevron radio broadcast that banishes any watching Void Eye!
+      addScar("radio-ping", wx, wy - 28, now, { durationMs: 1950 });
+      for (const ev of events) {
+        if (ev.kind === "eye" && !ev.scared) dismissEvent(ev.id, now);
+      }
+      return true;
+    }
+
+    if (landmarkId === "astrolabe") {
+      // The Drowned Astrolabe -> rotating geometric star alignment + nudges nearby bodies into smooth orbital curves!
+      addScar("astro-align", wx, wy, now, { durationMs: 2100 });
+      for (const b of bodies) {
+        const dx = b.x - wx;
+        const dy = b.y - wy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 16 && dist < 520) {
+          const tx = -dy / dist;
+          const ty = dx / dist;
+          b.vx = b.vx * 0.55 + tx * 36;
+          b.vy = b.vy * 0.55 + ty * 36;
+        }
+      }
+      return true;
+    }
+
+    if (landmarkId === "gate") {
+      // The Weeping Gate -> vertical static veil breach & births a real Void entity out of the archway!
+      addScar("gate-breach", wx, wy, now, { durationMs: 1950 });
+      const roll = Math.random();
+      if (roll < 0.48 && bodies.length < 10) {
+        spawnDrifter(now, lastTickCtx, {
+          kind: "monolith",
+          corrupted: Math.random() < 0.4,
+          x: wx,
+          y: wy + 16,
+          vx: randRange(-26, 26),
+          vy: randRange(22, 42),
+        });
+      } else if (!events.some((e) => e.kind === "wraith")) {
+        spawnEvent("wraith", now, lastTickCtx);
+      } else if (!events.some((e) => e.kind === "phantom")) {
+        spawnEvent("phantom", now, lastTickCtx);
+      }
+      return true;
+    }
+
+    if (landmarkId === "ark") {
+      // The Derelict Ark -> gold ASCII morse SOS flare + releases a surviving Brass Void Lantern from its bay!
+      addScar("ark-sos", wx, wy - 36, now, { durationMs: 2600 });
+      if (bodies.length < 10) {
+        spawnDrifter(now, lastTickCtx, {
+          kind: "lantern",
+          variant: 0,
+          x: wx - 24,
+          y: wy + 12,
+          vx: -randRange(26, 44),
+          vy: randRange(-14, 14),
+        });
+      }
+      return true;
+    }
+
+    // Default ("obelisk"): vertical eldritch rune-pillar beam + cleanses nearby corruption & closes void scars!
+    addScar("obelisk-beam", wx, wy - 20, now, { durationMs: 1950 });
     for (const b of bodies) {
       const dx = b.x - wx;
       const dy = b.y - wy;
       const dist = Math.hypot(dx, dy);
-      if (dist > 10 && dist < 400) {
-        const push = (1 - dist / 400) * 54;
+      if (dist > 10 && dist < 440) {
+        const push = (1 - dist / 440) * 58;
         b.vx += (dx / dist) * push;
         b.vy += (dy / dist) * push;
+        b.corrupted = false;
+      }
+    }
+    for (let i = scars.length - 1; i >= 0; i--) {
+      if (scars[i].kind === "rift-scar" && Math.hypot(scars[i].x - wx, scars[i].y - wy) < 420) {
+        scars.splice(i, 1);
       }
     }
     return true;
@@ -989,6 +1197,7 @@ export function createCosmicDirector() {
     const dt = lastTickAt > 0 ? Math.min(0.28, Math.max(0.02, (now - lastTickAt) / 1000)) : 0.14;
     lastTickAt = now;
     const z = typeof zoom === "number" && zoom > 0 ? zoom : 1.0;
+    lastTickCtx = { vpW, vpH, camX, camY, z, planetCenters, hasBlocked };
     const invZ = 1 / Math.max(0.25, z);
     const worldLeft = -camX * invZ;
     const worldTop = -camY * invZ;
@@ -1092,8 +1301,8 @@ export function createCosmicDirector() {
         if (wasMonolith || b.kind === "derelict" || Math.random() < 0.45) {
           singularity.eyeUntil = now + 1500;
         }
-        addScar(wasMonolith ? "resonance" : "shockwave", bhX, bhY, now, {
-          durationMs: 1550,
+        addScar(wasMonolith ? "rune-shatter" : "bh-jet", bhX, bhY, now, {
+          durationMs: 1650,
           variant: 1,
         });
         // Overcharged gravitic exhale: ejects a corrupted shard outward along a tangent
@@ -1136,10 +1345,10 @@ export function createCosmicDirector() {
           const swirl = b.kind === "lantern" ? 36 : b.kind === "comet" ? 24 : 12;
           b.vx += (nx * push - ny * swirl) * dt;
           b.vy += (ny * push + nx * swirl) * dt;
-          // Monoliths emit a quiet teal resonance pulse when grazing a Space planetoid
+          // Monoliths emit a quiet geometric rune glint when grazing a Space planetoid
           if (b.kind === "monolith" && now - (b.lastPulseAt || 0) > 6500) {
             b.lastPulseAt = now;
-            addScar("resonance", b.x, b.y, now, { durationMs: 1200 });
+            addScar("rune-shatter", b.x, b.y, now, { durationMs: 1100, variant: 0 });
           }
           // Comets leave a tiny glittering stardust wake when grazing a Space
           if (b.kind === "comet" && now - (b.lastWakeAt || 0) > 2800) {
@@ -1250,8 +1459,9 @@ export function createCosmicDirector() {
           const mx = (a.x + b.x) * 0.5;
           const my = (a.y + b.y) * 0.5;
           const teal = a.kind === "monolith" || b.kind === "monolith" || a.kind === "lantern" || b.kind === "lantern";
-          addScar(teal ? "resonance" : "impact", mx, my, now, {
-            durationMs: teal ? 1250 : 950,
+          const hasDerelict = a.kind === "derelict" || b.kind === "derelict";
+          addScar(teal ? "rune-shatter" : hasDerelict ? "hull-breach" : "impact", mx, my, now, {
+            durationMs: teal || hasDerelict ? 1250 : 950,
             variant: a.corrupted || b.corrupted ? 1 : 0,
           });
           spawnShardBurst(mx, my, 4, now, {
@@ -1290,15 +1500,21 @@ export function createCosmicDirector() {
       nextCometAt = now + randInt(22000, 38000);
     }
 
-    // 4. Advance Abyssal Leviathan (3 colossal articulated species)
+    // 4. Advance Abyssal Leviathan (3 colossal articulated species — smoothly accelerates when startled!)
     if (leviathan) {
       if (now >= leviathan.endsAt) {
         leviathan = null;
         changed = true;
       } else {
-        const elapsedS = (now - leviathan.spawnedAt) / 1000;
-        const shudderAmp = now < (leviathan.shudderUntil || 0) ? 1.45 : 1.0;
-        const headX = leviathan.startX + leviathan.dir * leviathan.speed * elapsedS;
+        const startled = now < (leviathan.shudderUntil || 0);
+        const speedMul = startled ? 1.55 : 1.0;
+        const shudderAmp = startled ? 1.48 : 1.0;
+        const prevHeadX =
+          typeof leviathan.headX === "number"
+            ? leviathan.headX
+            : leviathan.startX + leviathan.dir * leviathan.speed * ((now - leviathan.spawnedAt) / 1000);
+        const headX = prevHeadX + leviathan.dir * leviathan.speed * speedMul * dt;
+        leviathan.headX = headX;
         const segCount = leviathan.segCount || 5;
         const segSpacing = leviathan.segSpacing || 56;
         const nextSegs = [];
@@ -1316,10 +1532,19 @@ export function createCosmicDirector() {
       changed = true;
     }
 
-    // 5. Prune finished scars / ripples
+    // 5. Prune finished scars / active interaction effects (keep animating smoothly while any are alive!)
     for (let i = scars.length - 1; i >= 0; i--) {
       if (now >= scars[i].endsAt) {
         scars.splice(i, 1);
+        changed = true;
+      }
+    }
+    if (scars.length > 0) {
+      changed = true;
+    }
+    for (const k of Object.keys(landmarkReact)) {
+      if (now >= landmarkReact[k]) {
+        delete landmarkReact[k];
         changed = true;
       }
     }
@@ -1461,6 +1686,7 @@ export function createCosmicDirector() {
       bodies: bodies.map((b) => ({ ...b, trail: b.trail ? b.trail.slice() : [] })),
       leviathan: leviathan ? { ...leviathan, segments: leviathan.segments.slice() } : null,
       scars: scars.slice(),
+      landmarkReact: { ...landmarkReact },
       events: events.map((ev) => ({ ...ev })),
     };
   }

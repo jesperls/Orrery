@@ -1590,8 +1590,8 @@ export function renderUniverse(view, cx) {
         evCx?.notify?.();
       }
     },
-    onLandmarkClick: (wx, wy, evCx) => {
-      if (view.director?.resonateLandmark?.(wx, wy, Date.now())) {
+    onLandmarkClick: (landmarkId, wx, wy, evCx) => {
+      if (view.director?.resonateLandmark?.(landmarkId, wx, wy, Date.now())) {
         evCx?.notify?.();
       }
     },

@@ -1137,16 +1137,18 @@ function renderZoomStarChart(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, singulari
   return els;
 }
 
-// --- Layer 1A: Ancient Outer-Dark Landmarks (Far Beyond Home — Clickable & Opaque!) ---
-function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = null) {
+// --- Layer 1A: Ancient Outer-Dark Landmarks (Far Beyond Home — Each With Bespoke Click Reaction!) ---
+function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = null, landmarkReact = null) {
   const els = [];
   const bg = pal.canvas;
+  const now = Date.now();
   const fMain = Math.max(4, 12.5 * z);
   const lhMain = `${Math.max(5, 15.5 * z).toFixed(2)}px`;
   const cull = 360 * z + 150;
 
-  const wrapLandmark = (id, wx, wy, sx, sy, opLo, opHi, period, art) =>
-    div()
+  const wrapLandmark = (id, landmarkKey, wx, wy, sx, sy, opLo, opHi, period, art) => {
+    const awake = Boolean(landmarkReact && landmarkReact[landmarkKey] > now);
+    let node = div()
       .id(id)
       .absolute()
       .left(sx)
@@ -1156,10 +1158,13 @@ function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click((_e, cx) => {
         cx.stop_propagation();
-        handlers?.onLandmarkClick?.(wx, wy, cx);
-      })
-      .loop("opacity", { from: opLo, to: opHi, period, easing: "ease-in-out" })
-      .child(art);
+        handlers?.onLandmarkClick?.(landmarkKey, wx, wy, cx);
+      });
+    node = awake
+      ? node.opacity(0.95)
+      : node.loop("opacity", { from: opLo, to: opHi, period, easing: "ease-in-out" });
+    return node.child(art);
+  };
 
   // 1. The Leviathan Ribcage (NW Outer Dark) — colossal bleached-bone arches with solid void interior
   {
@@ -1202,7 +1207,7 @@ function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
         lineHeight: lhMain,
         color: pal.voidRim,
       });
-      els.push(wrapLandmark("orrery-landmark-leviathan", wx + 90, wy + 50, sx, sy, 0.36, 0.62, 11400, art));
+      els.push(wrapLandmark("orrery-landmark-leviathan", "leviathan-ruin", wx + 90, wy + 50, sx, sy, 0.36, 0.62, 11400, art));
     }
   }
 
@@ -1240,7 +1245,7 @@ function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
         lineHeight: lhMain,
         color: pal.voidRim,
       });
-      els.push(wrapLandmark("orrery-landmark-dyson", wx + 80, wy + 45, sx, sy, 0.42, 0.72, 9600, art));
+      els.push(wrapLandmark("orrery-landmark-dyson", "dyson", wx + 80, wy + 45, sx, sy, 0.42, 0.72, 9600, art));
     }
   }
 
@@ -1275,7 +1280,7 @@ function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
         lineHeight: lhMain,
         color: pal.voidObeliskMid,
       });
-      els.push(wrapLandmark("orrery-landmark-array", wx + 40, wy + 50, sx, sy, 0.44, 0.74, 8800, art));
+      els.push(wrapLandmark("orrery-landmark-array", "array", wx + 40, wy + 50, sx, sy, 0.44, 0.74, 8800, art));
     }
   }
 
@@ -1326,7 +1331,7 @@ function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
         lineHeight: lhMain,
         color: pal.ringMid,
       });
-      els.push(wrapLandmark("orrery-landmark-astrolabe", wx + 90, wy + 52, sx, sy, 0.40, 0.70, 10600, art));
+      els.push(wrapLandmark("orrery-landmark-astrolabe", "astrolabe", wx + 90, wy + 52, sx, sy, 0.40, 0.70, 10600, art));
     }
   }
 
@@ -1392,7 +1397,7 @@ function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
         lineHeight: lhMain,
         color: pal.voidObeliskMid,
       });
-      els.push(wrapLandmark("orrery-landmark-gate", wx + 65, wy + 46, sx, sy, 0.42, 0.72, 9200, art));
+      els.push(wrapLandmark("orrery-landmark-gate", "gate", wx + 65, wy + 46, sx, sy, 0.42, 0.72, 9200, art));
     }
   }
 
@@ -1437,7 +1442,7 @@ function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
         lineHeight: lhMain,
         color: pal.lunarMid,
       });
-      els.push(wrapLandmark("orrery-landmark-ark", wx + 100, wy + 38, sx, sy, 0.40, 0.68, 10900, art));
+      els.push(wrapLandmark("orrery-landmark-ark", "ark", wx + 100, wy + 38, sx, sy, 0.40, 0.68, 10900, art));
     }
   }
 
@@ -3632,42 +3637,45 @@ function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440
         ];
       }
     } else if (b.kind === "lantern") {
-      const brass = isCorrupt ? pal.voidRim : pal.brassHi;
-      const dimBrass = isCorrupt ? pal.voidDeep : pal.brassMid;
-      const flameCol = isCorrupt ? pal.voidDreadHi : pal.beacon;
+      const isLit = Boolean(typeof b.litUntil === "number" && now < b.litUntil);
+      const brass = isLit ? pal.beacon : isCorrupt ? pal.voidRim : pal.brassHi;
+      const dimBrass = isLit ? pal.brassHi : isCorrupt ? pal.voidDeep : pal.brassMid;
+      const flameCol = isLit ? "#fff4d6" : isCorrupt ? pal.voidDreadHi : pal.beacon;
       if (b.variant === 0) {
-        // Brass Celestial Buoy / Void Lantern
+        // Brass Celestial Buoy / Void Lantern (brightens dramatically & casts star-glow when clicked!)
         estCols = 9;
         rows = [
-          [{ text: "   .+    ", color: brass }],
+          [{ text: isLit ? "  · + ·  " : "   .+    ", color: brass }],
           [{ text: "  .-─-.  ", color: brass, bg }],
           [
-            { text: " ( ", color: dimBrass, bg },
+            { text: isLit ? "·(" : " (", color: dimBrass, bg },
+            { text: " ", color: dimBrass, bg },
             {
               id: `${pfx}-flame`,
-              frames: ["✦", "*", "◈", "*"],
-              framesMs: 780,
+              frames: isLit ? ["✦", "◉", "✦", "*"] : ["✦", "*", "◈", "*"],
+              framesMs: isLit ? 320 : 780,
               color: flameCol,
               bg,
               bold: true,
             },
-            { text: " ) ", color: dimBrass, bg },
+            { text: " ", color: dimBrass, bg },
+            { text: isLit ? ")·" : ") ", color: dimBrass, bg },
           ],
           [{ text: "  '-┬-'  ", color: dimBrass, bg }],
-          [{ text: "    ·    ", color: pal.voidDeep }],
+          [{ text: isLit ? "  · ✦ ·  " : "    ·    ", color: isLit ? pal.beacon : pal.voidDeep }],
         ];
       } else {
         // Ghost Telemetry Probe
         estCols = 11;
         rows = [
-          [{ text: "   \\   /   ", color: dimBrass }],
+          [{ text: isLit ? "  ✦\\   /✦  " : "   \\   /   ", color: dimBrass }],
           [
             { text: "  -[", color: brass, bg },
             {
               id: `${pfx}-ping`,
-              frames: ["·", "◇", "·", " "],
-              framesMs: 840,
-              color: isCorrupt ? pal.voidDreadHi : pal.voidTealHi,
+              frames: isLit ? ["✦", "◈", "*", "✦"] : ["·", "◇", "·", " "],
+              framesMs: isLit ? 340 : 840,
+              color: isLit ? "#fff4d6" : isCorrupt ? pal.voidDreadHi : pal.voidTealHi,
               bg,
               bold: true,
             },
@@ -4183,30 +4191,503 @@ function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440, vp
       continue;
     }
 
-    // Expanding ASCII ring for `shockwave` (Singularity), `resonance` (Obelisk/Ruin), and `done-ripple` (Agent Done)
-    const ringCol =
-      sc.kind === "shockwave"
-        ? pal.voidEmberHi
-        : sc.kind === "resonance"
-          ? pal.voidTealHi
-          : pal.doneHi;
-    const op = Number((0.58 * (1 - prog)).toFixed(2));
-    const stageIdx = Math.min(4, Math.floor(prog * 5));
-    const ringStages = [
-      ["       .·.       ", "     (  ·  )     ", "       '·'       "],
-      ["     . - - .     ", "   (         )   ", "     ' - - '     "],
-      ["   . - ~ ~ - .   ", " (             ) ", "   ' - ~ ~ - '   "],
-      [" ·  . - - - .  · ", "(               )", " ·  ' - - - '  · "],
-      ["·               ·", "  ·           ·  ", "·               ·"],
+    if (sc.kind === "bh-jet") {
+      // Twin relativistic polar jets erupting above & below the Wandering Singularity!
+      const hot = sc.variant === 1;
+      const coreCol = hot ? "#fff0d6" : pal.voidEmberGlow;
+      const beamCol = hot ? pal.voidDreadHi : pal.voidEmberHi;
+      const op = Number((0.92 * (1 - prog * 0.85)).toFixed(2));
+      const stage = prog < 0.25 ? 0 : prog < 0.55 ? 1 : prog < 0.8 ? 2 : 3;
+      const topRows =
+        stage === 0
+          ? [[{ text: "  ·  ", color: beamCol }], [{ text: "  |  ", color: coreCol, bold: true }], [{ text: "  ║  ", color: coreCol, bold: true }]]
+          : stage === 1
+            ? [
+                [{ text: "  ✦  ", color: coreCol, bold: true }],
+                [{ text: "  :  ", color: beamCol }],
+                [{ text: " ·|· ", color: beamCol }],
+                [{ text: "  ║  ", color: coreCol, bold: true }],
+                [{ text: " /║\\ ", color: beamCol }],
+              ]
+            : stage === 2
+              ? [
+                  [{ text: "· * ·", color: beamCol }],
+                  [{ text: "  :  ", color: pal.voidRim }],
+                  [{ text: "  |  ", color: beamCol }],
+                  [{ text: "  :  ", color: pal.voidRim }],
+                  [{ text: "  ·  ", color: pal.voidDeep }],
+                ]
+              : [
+                  [{ text: "  ·  ", color: pal.voidDeep }],
+                  [{ text: "  '  ", color: pal.voidRim }],
+                  [{ text: "  ·  ", color: pal.voidDeep }],
+                ];
+      const botRows = topRows.slice().reverse();
+      const topH = topRows.length * lhRingNum;
+      const topArt = renderSculpture(`${pfx}-jet-t`, topRows, { fontSize: fRing, lineHeight: lhRing, color: beamCol });
+      const botArt = renderSculpture(`${pfx}-jet-b`, botRows, { fontSize: fRing, lineHeight: lhRing, color: beamCol });
+      els.push(
+        div()
+          .id(`${pfx}-top`)
+          .absolute()
+          .left(sx - 18 * z)
+          .top(sy - 62 * z - topH)
+          .opacity(op)
+          .bg(CLEAR)
+          .child(topArt),
+        div()
+          .id(`${pfx}-bot`)
+          .absolute()
+          .left(sx - 18 * z)
+          .top(sy + 58 * z)
+          .opacity(op)
+          .bg(CLEAR)
+          .child(botArt)
+      );
+      continue;
+    }
+
+    if (sc.kind === "obelisk-beam") {
+      // Rising eldritch cold-teal rune pillar streaming upward from the fractured Obelisk!
+      const op = Number((0.90 * (1 - prog * 0.85)).toFixed(2));
+      const stage = prog < 0.3 ? 0 : prog < 0.65 ? 1 : 2;
+      const rows =
+        stage === 0
+          ? [
+              [{ text: "   ✦   ", color: "#d6fff6", bold: true }],
+              [{ text: "   |   ", color: pal.voidTealHi }],
+              [{ text: "  ·◈·  ", color: pal.voidTealHi, bold: true }],
+              [{ text: "   :   ", color: pal.voidTeal }],
+              [{ text: "   |   ", color: pal.voidTealHi }],
+            ]
+          : stage === 1
+            ? [
+                [{ text: " · ◇ · ", color: pal.voidTealHi }],
+                [{ text: "   :   ", color: pal.voidTeal }],
+                [{ text: "  ✦|✦  ", color: "#d6fff6", bold: true }],
+                [{ text: "   :   ", color: pal.voidTeal }],
+                [{ text: " · · · ", color: pal.voidRim }],
+              ]
+            : [
+                [{ text: " ·   · ", color: pal.voidTeal }],
+                [{ text: "   ·   ", color: pal.voidRim }],
+                [{ text: "   '   ", color: pal.voidDeep }],
+              ];
+      const riseY = Math.round(prog * 36 * z);
+      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.voidTealHi });
+      els.push(
+        div()
+          .id(pfx)
+          .absolute()
+          .left(sx - 25 * z)
+          .top(sy - 72 * z - riseY)
+          .opacity(op)
+          .bg(CLEAR)
+          .child(art)
+      );
+      continue;
+    }
+
+    if (sc.kind === "bone-echo") {
+      // Rising bleached-bone phantom rib-arches & marrow ash from the Leviathan Ribcage
+      const op = Number((0.82 * (1 - prog * 0.85)).toFixed(2));
+      const stage = prog < 0.35 ? 0 : prog < 0.7 ? 1 : 2;
+      const rows =
+        stage === 0
+          ? [
+              [{ text: "   .-'   '-.   ", color: pal.voidBone }],
+              [{ text: " .(  ·   ·  ). ", color: pal.voidRim }],
+              [{ text: "   '-.   .-'   ", color: pal.voidDeep }],
+            ]
+          : stage === 1
+            ? [
+                [{ text: " .-'       '-. ", color: pal.voidBone }],
+                [{ text: "(   ·  ·  ·   )", color: pal.voidRim }],
+                [{ text: " '-.       .-' ", color: pal.voidDeep }],
+              ]
+            : [
+                [{ text: "·   '     '   ·", color: pal.voidRim }],
+                [{ text: "  ·    .    ·  ", color: pal.voidDeep }],
+              ];
+      const riseY = Math.round(prog * 26 * z);
+      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.voidBone });
+      els.push(
+        div()
+          .id(pfx)
+          .absolute()
+          .left(sx - 54 * z)
+          .top(sy - 26 * z - riseY)
+          .opacity(op)
+          .bg(CLEAR)
+          .child(art)
+      );
+      continue;
+    }
+
+    if (sc.kind === "dyson-arc") {
+      // Crackling golden electrical arc bolts bridging the broken Shattered Dyson Arc!
+      const op = Number((0.95 * (1 - prog * 0.8)).toFixed(2));
+      const stage = Math.min(3, Math.floor(prog * 4));
+      const rows =
+        stage === 0
+          ? [
+              [{ text: "  ~=/\\*=~  ", color: "#fff0d6", bold: true }],
+              [{ text: " *  \\/  * ", color: pal.beacon, bold: true }],
+              [{ text: "  ~\\/*=~  ", color: pal.ringHi }],
+            ]
+          : stage === 1
+            ? [
+                [{ text: "· ~/\\/\\~ ·", color: pal.beacon, bold: true }],
+                [{ text: "  =*  *=  ", color: "#fff0d6", bold: true }],
+                [{ text: "· ~\\/\\/~ ·", color: pal.ringMid }],
+              ]
+            : stage === 2
+              ? [
+                  [{ text: "  · + · + ", color: pal.ringHi }],
+                  [{ text: " +  *   · ", color: pal.beacon }],
+                  [{ text: " ·   +  · ", color: pal.ringDim }],
+                ]
+              : [
+                  [{ text: "  ·   ·   ", color: pal.ringDim }],
+                  [{ text: "    ·   · ", color: pal.starDust }],
+                ];
+      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.beacon });
+      els.push(
+        div()
+          .id(pfx)
+          .absolute()
+          .left(sx - 38 * z)
+          .top(sy - 24 * z)
+          .opacity(op)
+          .bg(CLEAR)
+          .child(art)
+      );
+      continue;
+    }
+
+    if (sc.kind === "radio-ping") {
+      // Directional horizontal expanding chevron radio waves `(((   )))` from the Silent Array!
+      const op = Number((0.88 * (1 - prog * 0.85)).toFixed(2));
+      const spread = Math.round((24 + prog * 115) * z);
+      const stage = prog < 0.35 ? 0 : prog < 0.7 ? 1 : 2;
+      const leftTxt = stage === 0 ? "(((" : stage === 1 ? "( ( (" : "· ( ·";
+      const rightTxt = stage === 0 ? ")))" : stage === 1 ? ") ) )" : "· ) ·";
+      const col = stage === 0 ? "#d6fff6" : pal.voidTealHi;
+      els.push(
+        div()
+          .id(`${pfx}-l`)
+          .absolute()
+          .left(sx - spread - 24 * z)
+          .top(sy - 8 * z)
+          .opacity(op)
+          .font_family(MONO)
+          .text_size(fRing)
+          .line_height(lhRing)
+          .font_bold()
+          .text_color(col)
+          .bg(CLEAR)
+          .whitespace_nowrap()
+          .child(leftTxt),
+        div()
+          .id(`${pfx}-r`)
+          .absolute()
+          .left(sx + spread)
+          .top(sy - 8 * z)
+          .opacity(op)
+          .font_family(MONO)
+          .text_size(fRing)
+          .line_height(lhRing)
+          .font_bold()
+          .text_color(col)
+          .bg(CLEAR)
+          .whitespace_nowrap()
+          .child(rightTxt)
+      );
+      continue;
+    }
+
+    if (sc.kind === "astro-align") {
+      // Rotating geometric brass & teal cardinal star-cross alignment glow on the Drowned Astrolabe
+      const op = Number((0.90 * (1 - prog * 0.82)).toFixed(2));
+      const stage = Math.min(3, Math.floor(prog * 4));
+      const rows =
+        stage === 0
+          ? [
+              [{ text: "     |     ", color: pal.beacon }],
+              [{ text: "   · + ·   ", color: pal.ringHi }],
+              [{ text: " ── ◈ ──  ", color: "#fff0d6", bold: true }],
+              [{ text: "   · + ·   ", color: pal.ringHi }],
+              [{ text: "     |     ", color: pal.beacon }],
+            ]
+          : stage === 1
+            ? [
+                [{ text: "  \\  ·  /  ", color: pal.voidTealHi }],
+                [{ text: "   \\   /   ", color: pal.beacon }],
+                [{ text: " ·   ✦   · ", color: "#fff0d6", bold: true }],
+                [{ text: "   /   \\   ", color: pal.beacon }],
+                [{ text: "  /  ·  \\  ", color: pal.voidTealHi }],
+              ]
+            : stage === 2
+              ? [
+                  [{ text: "     ·     ", color: pal.ringHi }],
+                  [{ text: " ·       · ", color: pal.voidTealHi }],
+                  [{ text: "·    ◇    ·", color: pal.beacon }],
+                  [{ text: " ·       · ", color: pal.voidTealHi }],
+                  [{ text: "     ·     ", color: pal.ringHi }],
+                ]
+              : [
+                  [{ text: "·         ·", color: pal.ringDim }],
+                  [{ text: "     ·     ", color: pal.voidTeal }],
+                  [{ text: "·         ·", color: pal.ringDim }],
+                ];
+      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.beacon });
+      els.push(
+        div()
+          .id(pfx)
+          .absolute()
+          .left(sx - 40 * z)
+          .top(sy - 36 * z)
+          .opacity(op)
+          .bg(CLEAR)
+          .child(art)
+      );
+      continue;
+    }
+
+    if (sc.kind === "gate-breach") {
+      // Cascading vertical static curtain surging out of the Weeping Gate!
+      const op = Number((0.92 * (1 - prog * 0.82)).toFixed(2));
+      const stage = Math.min(3, Math.floor(prog * 4));
+      const rows =
+        stage === 0
+          ? [
+              [{ text: " ░▒▓▒░ ", color: pal.voidDreadHi, bold: true }],
+              [{ text: " ▒▓◈▓▒ ", color: "#fff0d6", bold: true }],
+              [{ text: " ░▒▓▒░ ", color: pal.voidTealHi }],
+              [{ text: "  ░▒░  ", color: pal.voidRim }],
+            ]
+          : stage === 1
+            ? [
+                [{ text: " ·░▒░· ", color: pal.voidRim }],
+                [{ text: " ░▒×▒░ ", color: pal.voidEmberHi, bold: true }],
+                [{ text: " ▒░◈░▒ ", color: pal.voidTealHi }],
+                [{ text: " ·░▒░· ", color: pal.voidRim }],
+              ]
+            : stage === 2
+              ? [
+                  [{ text: "  ·░·  ", color: pal.voidRim }],
+                  [{ text: " · ▒ · ", color: pal.voidTealHi }],
+                  [{ text: "  ·░·  ", color: pal.voidDeep }],
+                ]
+              : [[{ text: " · · · ", color: pal.voidDeep }]];
+      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.voidRim });
+      els.push(
+        div()
+          .id(pfx)
+          .absolute()
+          .left(sx - 26 * z)
+          .top(sy - 30 * z)
+          .opacity(op)
+          .bg(CLEAR)
+          .child(art)
+      );
+      continue;
+    }
+
+    if (sc.kind === "ark-sos") {
+      // Flickering gold ASCII morse distress beacon rising cleanly above the Derelict Ark!
+      const op = Number((0.94 * (1 - prog * 0.78)).toFixed(2));
+      const riseY = Math.round(prog * 22 * z);
+      const blink = Math.floor(prog * 7) % 2 === 0;
+      const rows = [
+        [
+          {
+            text: blink ? "· · ·   — — —   · · ·" : "  ·   ·   —   ·   ·  ",
+            color: blink ? "#fff0d6" : pal.beacon,
+            bold: blink,
+          },
+        ],
+        [{ text: "        \\ | /        ", color: pal.ringMid }],
+      ];
+      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.beacon });
+      els.push(
+        div()
+          .id(pfx)
+          .absolute()
+          .left(sx - 76 * z)
+          .top(sy - 16 * z - riseY)
+          .opacity(op)
+          .bg(CLEAR)
+          .child(art)
+      );
+      continue;
+    }
+
+    if (sc.kind === "hull-breach") {
+      // Asymmetric amber hull spark shower & drifting smoke when a Derelict Vessel is breached
+      const col = sc.variant === 1 ? pal.voidEmberHi : pal.beacon;
+      const op = Number((0.92 * (1 - prog * 0.85)).toFixed(2));
+      const stage = prog < 0.35 ? 0 : prog < 0.7 ? 1 : 2;
+      const rows =
+        stage === 0
+          ? [
+              [{ text: "  *  / ~ ", color: "#fff0d6", bold: true }],
+              [{ text: " ~░*═+  ·", color: col, bold: true }],
+              [{ text: "   \\  *  ", color: pal.voidEmberGlow }],
+            ]
+          : stage === 1
+            ? [
+                [{ text: "·  ~   + ", color: col }],
+                [{ text: " ░  ·  ~ ", color: pal.lunarMid }],
+                [{ text: "  ·  +  ·", color: pal.voidEmber }],
+              ]
+            : [
+                [{ text: "·   ~   ·", color: pal.starMid }],
+                [{ text: "  ·   ·  ", color: pal.starDust }],
+              ];
+      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: col });
+      els.push(
+        div()
+          .id(pfx)
+          .absolute()
+          .left(sx - 34 * z)
+          .top(sy - 22 * z)
+          .opacity(op)
+          .bg(CLEAR)
+          .child(art)
+      );
+      continue;
+    }
+
+    if (sc.kind === "rune-shatter") {
+      // Sharp expanding geometric diamond burst on Monolith & Gravity Ghost shatters!
+      const col = sc.variant === 1 ? pal.voidEmberHi : pal.voidTealHi;
+      const hiCol = sc.variant === 1 ? "#fff0d6" : "#d6fff6";
+      const op = Number((0.92 * (1 - prog * 0.85)).toFixed(2));
+      const stage = prog < 0.3 ? 0 : prog < 0.65 ? 1 : 2;
+      const rows =
+        stage === 0
+          ? [
+              [{ text: "   /\\   ", color: hiCol, bold: true }],
+              [{ text: "  <◈>  ", color: hiCol, bold: true }],
+              [{ text: "   \\/   ", color: col }],
+            ]
+          : stage === 1
+            ? [
+                [{ text: "   ^    ", color: col }],
+                [{ text: " / · \\  ", color: col }],
+                [{ text: "<  ✦  > ", color: hiCol, bold: true }],
+                [{ text: " \\ · /  ", color: col }],
+                [{ text: "   v    ", color: pal.voidRim }],
+              ]
+            : [
+                [{ text: "   ·    ", color: col }],
+                [{ text: "·  ◇  · ", color: pal.voidRim }],
+                [{ text: "   ·    ", color: pal.voidDeep }],
+              ];
+      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: col });
+      els.push(
+        div()
+          .id(pfx)
+          .absolute()
+          .left(sx - 28 * z)
+          .top(sy - (stage === 1 ? 36 : 22) * z)
+          .opacity(op)
+          .bg(CLEAR)
+          .child(art)
+      );
+      continue;
+    }
+
+    if (sc.kind === "lantern-flare") {
+      // Warm golden star-cross flare when a Void Lantern / Ghost Probe is ignited!
+      const op = Number((0.95 * (1 - prog * 0.8)).toFixed(2));
+      const stage = prog < 0.35 ? 0 : prog < 0.7 ? 1 : 2;
+      const rows =
+        stage === 0
+          ? [
+              [{ text: "    |    ", color: pal.beacon }],
+              [{ text: " ── ✦ ── ", color: "#fff4d6", bold: true }],
+              [{ text: "    |    ", color: pal.beacon }],
+            ]
+          : stage === 1
+            ? [
+                [{ text: "  · + ·  ", color: pal.beacon }],
+                [{ text: " ·  *  · ", color: "#fff4d6", bold: true }],
+                [{ text: "  · + ·  ", color: pal.ringMid }],
+              ]
+            : [
+                [{ text: "·   ·   ·", color: pal.ringDim }],
+                [{ text: "    ·    ", color: pal.starMid }],
+              ];
+      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.beacon });
+      els.push(
+        div()
+          .id(pfx)
+          .absolute()
+          .left(sx - 34 * z)
+          .top(sy - 22 * z)
+          .opacity(op)
+          .bg(CLEAR)
+          .child(art)
+      );
+      continue;
+    }
+
+    if (sc.kind === "abyss-ink") {
+      // Swirling dark-violet/crimson abyssal ink plume left behind a startled Leviathan!
+      const inkCol = sc.variant === 2 ? pal.voidTealHi : sc.variant === 1 ? pal.voidRim : pal.voidEmber;
+      const op = Number((0.80 * (1 - prog * 0.85)).toFixed(2));
+      const stage = prog < 0.35 ? 0 : prog < 0.7 ? 1 : 2;
+      const rows =
+        stage === 0
+          ? [
+              [{ text: "  ░ ▒ ~  ", color: inkCol }],
+              [{ text: " ▒▓ ~ ░▒ ", color: pal.voidRim }],
+              [{ text: "  ~ ░ ▒  ", color: pal.voidDeep }],
+            ]
+          : stage === 1
+            ? [
+                [{ text: "· ░  ~  ░ ·", color: inkCol }],
+                [{ text: " ~ ░ · ▒ ~ ", color: pal.voidRim }],
+                [{ text: "· ~  ░  · ·", color: pal.voidDeep }],
+              ]
+            : [
+                [{ text: "·  ~   ·  ·", color: pal.voidDeep }],
+                [{ text: "  ·   ~  · ", color: pal.voidRim }],
+              ];
+      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: inkCol });
+      els.push(
+        div()
+          .id(pfx)
+          .absolute()
+          .left(sx - 40 * z)
+          .top(sy - 22 * z)
+          .opacity(op)
+          .bg(CLEAR)
+          .child(art)
+      );
+      continue;
+    }
+
+    // Exclusively for `done-ripple` (Agent working -> done): crisp 5-row circular ASCII star-halo
+    const ringCol = sc.kind === "done-ripple" ? pal.doneHi : pal.voidTealHi;
+    const op = Number((0.72 * (1 - prog * 0.9)).toFixed(2));
+    const stageIdx = Math.min(3, Math.floor(prog * 4));
+    const haloStages = [
+      ["     .─✦─.     ", "   (       )   ", "     '───'     "],
+      ["    . - - .    ", "  (   · ·   )  ", " (           ) ", "  (         )  ", "    ' - - '    "],
+      ["  ·  . - .  ·  ", " (           ) ", "·             ·", " (           ) ", "  ·  ' - '  ·  "],
+      ["·      ·      ·", "               ", "·             ·", "               ", "·      ·      ·"],
     ];
-    const rows = ringStages[stageIdx].map((ln) => [{ text: ln, color: ringCol }]);
+    const rows = haloStages[stageIdx].map((ln) => [{ text: ln, color: ringCol }]);
     const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: ringCol });
     els.push(
       div()
         .id(pfx)
         .absolute()
-        .left(sx - 62 * z)
-        .top(sy - 24 * z)
+        .left(sx - 56 * z)
+        .top(sy - (stageIdx === 0 ? 22 : 36) * z)
         .opacity(op)
         .bg(CLEAR)
         .child(art)
@@ -4215,9 +4696,11 @@ function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440, vp
   return els;
 }
 
-// Anomaly 4: Silent Floating Obelisk Halo (Clickable — Resonates Cold Eldritch Wave!)
-function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = null) {
+// Anomaly 4: Silent Floating Obelisk Halo (Clickable — Vertical Rune Beam & Accelerated Teal Shards!)
+function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = null, landmarkReact = null) {
   const bg = pal.canvas;
+  const now = Date.now();
+  const awake = Boolean(landmarkReact && landmarkReact.obelisk > now);
   const obFont = Math.max(3.5, 12 * z);
   const obLHNum = Math.max(4.5, 15 * z);
   const obLH = `${obLHNum.toFixed(2)}px`;
@@ -4233,21 +4716,21 @@ function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = 
   const obeliskRows = [
     [
       { text: "  ", color: pal.voidDeep },
-      { text: "/|", color: pal.voidObeliskHi, bg },
+      { text: "/|", color: awake ? pal.voidTealHi : pal.voidObeliskHi, bg },
       { text: "\\", color: pal.voidObeliskMid, bg },
       { text: "  ", color: pal.voidDeep },
     ],
     [
       { text: " ", color: pal.voidDeep },
-      { text: "| ", color: pal.voidObeliskHi, bg },
-      { text: "|", color: pal.voidDeep, bg },
+      { text: "| ", color: awake ? pal.voidTealHi : pal.voidObeliskHi, bg },
+      { text: "|", color: awake ? pal.voidTealHi : pal.voidDeep, bg },
       { text: " |", color: pal.voidObeliskMid, bg },
       { text: " ", color: pal.voidDeep },
     ],
     [
       { text: " ", color: pal.voidDeep },
       { text: "| ", color: pal.voidObeliskHi, bg },
-      { text: ":", color: pal.voidRim, bg },
+      { text: ":", color: awake ? "#d6fff6" : pal.voidRim, bg },
       { text: " |", color: pal.voidObeliskMid, bg },
       { text: " ", color: pal.voidDeep },
     ],
@@ -4260,14 +4743,16 @@ function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = 
     ],
     [
       { text: "  ", color: pal.voidDeep },
-      { text: ".", color: pal.voidDeep },
-      {
-        id: "orrery-obelisk-gap",
-        text: "·",
-        color: pal.voidTealHi,
-        pulse: { from: 0.20, to: 0.84, period: 5400, easing: "ease-in-out" },
-      },
-      { text: ".", color: pal.voidDeep },
+      { text: ".", color: awake ? pal.voidTealHi : pal.voidDeep },
+      awake
+        ? { text: "◈", color: "#d6fff6", bold: true }
+        : {
+            id: "orrery-obelisk-gap",
+            text: "·",
+            color: pal.voidTealHi,
+            pulse: { from: 0.20, to: 0.84, period: 5400, easing: "ease-in-out" },
+          },
+      { text: ".", color: awake ? pal.voidTealHi : pal.voidDeep },
       { text: "  ", color: pal.voidDeep },
     ],
     [
@@ -4280,14 +4765,14 @@ function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = 
     [
       { text: " ", color: pal.voidDeep },
       { text: "| ", color: pal.voidObeliskHi, bg },
-      { text: "|", color: pal.voidDeep, bg },
+      { text: "|", color: awake ? pal.voidTealHi : pal.voidDeep, bg },
       { text: " |", color: pal.voidObeliskMid, bg },
       { text: " ", color: pal.voidDeep },
     ],
     [
       { text: " ", color: pal.voidDeep },
       { text: "| ", color: pal.voidObeliskHi, bg },
-      { text: ":", color: pal.voidRim, bg },
+      { text: ":", color: awake ? "#d6fff6" : pal.voidRim, bg },
       { text: " |", color: pal.voidObeliskMid, bg },
       { text: " ", color: pal.voidDeep },
     ],
@@ -4305,8 +4790,7 @@ function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = 
     color: pal.voidObeliskMid,
   });
 
-  const now = Date.now();
-  const floatOff = Math.sin((now / 9800) * Math.PI * 2) * 2.5 * z;
+  const floatOff = Math.sin((now / (awake ? 3600 : 9800)) * Math.PI * 2) * (awake ? 4.5 : 2.5) * z;
   const obeliskNode = div()
     .id("orrery-anomaly-obelisk")
     .absolute()
@@ -4317,14 +4801,15 @@ function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = 
     .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
     .on_click((_e, cx) => {
       cx.stop_propagation();
-      handlers?.onLandmarkClick?.(-210, vpH * 0.84, cx);
+      handlers?.onLandmarkClick?.("obelisk", -210, vpH * 0.84, cx);
     })
     .child(obeliskArt);
 
-  // 2 tiny slowly orbiting dark geometric shards `◇` flanking the fractured monolith (world-scaled)
+  // 2 orbiting geometric shards flanking the fractured monolith — accelerate & flare teal when clicked!
+  const speedScale = awake ? 0.38 : 1.0;
   const shardSpecs = [
-    { id: "orrery-obelisk-shard-0", rx: 46, ry: 22, dirX: 1, dirY: -1, periodX: 14200, periodY: 10800, color: pal.voidBone },
-    { id: "orrery-obelisk-shard-1", rx: 56, ry: 34, dirX: -1, dirY: 1, periodX: 17600, periodY: 12900, color: pal.voidRim },
+    { id: "orrery-obelisk-shard-0", rx: 46, ry: 22, dirX: 1, dirY: -1, periodX: 14200 * speedScale, periodY: 10800 * speedScale, color: awake ? "#d6fff6" : pal.voidBone },
+    { id: "orrery-obelisk-shard-1", rx: 56, ry: 34, dirX: -1, dirY: 1, periodX: 17600 * speedScale, periodY: 12900 * speedScale, color: awake ? pal.voidTealHi : pal.voidRim },
   ];
 
   const shardFont = Math.max(3.5, SMALL_FONT * z);
@@ -4345,7 +4830,7 @@ function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = 
         .line_height(shardLH)
         .text_color(sh.color)
         .bg(CLEAR)
-        .child("◇")
+        .child(awake ? "◈" : "◇")
     );
   }
 
@@ -6758,8 +7243,9 @@ export function renderCosmos({
   }
 
   // LAYER 1: Living Cosmic Entities — Outer-Dark Ruins, Deep Leviathans, Persistent Physical Bodies,
-  // Scars/Shockwaves, Wandering Singularity & Interactive Horrors
-  for (const el of renderOuterDarkLandmarks(width, height, pal, fgX, fgY, z, handlers)) {
+  // Wandering Singularity, Obelisk, Interactive Horrors & Bespoke Interaction Effects ON TOP!
+  const landmarkReact = anomalies?.landmarkReact || null;
+  for (const el of renderOuterDarkLandmarks(width, height, pal, fgX, fgY, z, handlers, landmarkReact)) {
     children.push(el);
   }
   for (const el of renderBinaryStarPair(width, height, pal, fgX, fgY, z)) {
@@ -6770,13 +7256,13 @@ export function renderCosmos({
   for (const el of renderAbyssalLeviathan(anomalies?.leviathan || null, pal, fgX, fgY, z, width, height, handlers)) {
     children.push(el);
   }
-  for (const el of renderCosmicScars(anomalies?.scars || [], pal, fgX, fgY, z, width, height)) {
-    children.push(el);
-  }
   for (const el of renderPhysicalBodies(anomalies?.bodies || [], pal, fgX, fgY, z, width, height, handlers)) {
     children.push(el);
   }
   for (const el of renderBlackHole(width, height, pal, fgX, fgY, z, entropy, singularityState, handlers)) {
+    children.push(el);
+  }
+  for (const el of renderObeliskHalo(width, height, pal, fgX, fgY, z, handlers, landmarkReact)) {
     children.push(el);
   }
   for (const el of renderDynamicAnomalies(
@@ -6792,7 +7278,9 @@ export function renderCosmos({
   )) {
     children.push(el);
   }
-  for (const el of renderObeliskHalo(width, height, pal, fgX, fgY, z, handlers)) {
+  // Layer 1E: Bespoke interaction effects (polar jets, obelisk beams, dyson arcs, SOS beacons,
+  // rune shatters, abyssal ink, radio pings, etc.) rendered ABOVE opaque bodies so nothing clips!
+  for (const el of renderCosmicScars(anomalies?.scars || [], pal, fgX, fgY, z, width, height)) {
     children.push(el);
   }
 
