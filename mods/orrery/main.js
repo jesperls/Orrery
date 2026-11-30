@@ -481,10 +481,10 @@ export default class Orrery extends View {
         })
       );
 
-      // Dynamic Cosmic-Horror Event Director heartbeat (180ms balanced cadence; skips Focus Mode & drags;
-      // notifies ONLY when an event spawns/changes/despawns or moves >= 0.35 world units)
+      // Living Cosmic Physics & Anomaly Director heartbeat (120ms smooth world-space simulation;
+      // skips Focus Mode & active drags; notifies ONLY when entities move or state changes)
       this._trackTimer(
-        cx.timer.every(180, (tickCx) => {
+        cx.timer.every(120, (tickCx) => {
           if (isFocusMode() || this.panDrag || this.noteDrag || this.spaceDrag || this.winCardDrag || this._camAnimTimer || !this.director) return;
           const stageW = Math.max(480, this.vpW || 1600);
           const stageH = Math.max(320, this.vpH || 1000);

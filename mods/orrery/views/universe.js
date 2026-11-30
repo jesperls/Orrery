@@ -1575,6 +1575,21 @@ export function renderUniverse(view, cx) {
         evCx?.notify?.();
       }
     },
+    onBodyClick: (bodyId, evCx) => {
+      if (view.director?.shatterBody?.(bodyId, Date.now())) {
+        evCx?.notify?.();
+      }
+    },
+    onSingularityClick: (evCx) => {
+      if (view.director?.interactSingularity?.(Date.now())) {
+        evCx?.notify?.();
+      }
+    },
+    onLandmarkClick: (wx, wy, evCx) => {
+      if (view.director?.resonateLandmark?.(wx, wy, Date.now())) {
+        evCx?.notify?.();
+      }
+    },
     agentTooltip: (ag) => agentTooltip(ag, allSpaces, termMap),
     spaceTooltip: (sp) => spaceTooltip(sp, gitBySpace),
     tabTooltip: (sp, tab) => tabTooltip(sp, tab, allAgents, allTerms),
