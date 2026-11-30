@@ -682,188 +682,142 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
   return els;
 }
 
-// --- Layer 0.5: Zoom-Revealed Celestial Star Charts (Visible Below 82% Zoom!) ---
-// Quiet brass-and-slate observatory chart revealed when zooming out:
-//   - Crisp astrolabe boundary ring around the home sector with cardinal ticks (`000°`, `090°`, `180°`, `270°`)
-//   - Subtle constellation sightlines linking Space planetoids & framing the Singularity's gravity well
-//   - 2 restrained etched ASCII constellation marks in the outer margins
-const ZOOM_CHARTS = [
+// --- Layer 0.5: Zoom-Revealed Celestial Star Charts (Wide-Span Pure-ASCII Constellations) ---
+// Zero crosshairs, zero degree labels, zero fake icon plates near the center.
+// Below 78% zoom, sparse directional ASCII constellation threads (`-` `/` `\` `|`) gently
+// connect REAL distant stars across the entire expanse of the sky (west, north, east, south, rim).
+const CONSTELLATION_CHAINS = [
+  // Far-West Constellation (connects real far-west STAR_CATALOG stars)
   {
-    id: "chart-astrolabe",
-    wx: -380,
-    wy: 80,
-    colorKey: "ringMid",
-    rows: [
-      "       . - · - .       ",
-      "    .'     |     '.    ",
-      "   /   · - + - ·   \\   ",
-      "  |   (    ◇    )   |  ",
-      "   \\   · - + - ·   /   ",
-      "    '.     |     .'    ",
-      "       ' - · - '       ",
+    id: "west",
+    colorKey: "starCool",
+    pts: [
+      [-540, 180],
+      [-360, 120],
+      [-120, 240],
+      [-180, 640],
+      [-440, 560],
+      [-290, 820],
     ],
   },
+  // Far-North Reach (connects real far-north STAR_CATALOG stars)
   {
-    id: "chart-eye",
-    wx: 1560,
-    wy: 760,
-    colorKey: "voidRim",
-    rows: [
-      "      . · - - - · .      ",
-      "   .'      .·.      '.   ",
-      " ·'       ( ◉ )       '· ",
-      "   '.      '·'      .'   ",
-      "      ' · - - - · '      ",
+    id: "north",
+    colorKey: "starMid",
+    pts: [
+      [240, -380],
+      [544, -250],
+      [992, -320],
+      [1344, -180],
+      [1840, -240],
+    ],
+  },
+  // Far-East Drift (connects real far-east STAR_CATALOG stars)
+  {
+    id: "east",
+    colorKey: "starCool",
+    pts: [
+      [1720, 140],
+      [1930, 190],
+      [2120, 310],
+      [1810, 420],
+      [2020, 680],
+      [1870, 860],
+    ],
+  },
+  // Far-South Basin (connects real far-south STAR_CATALOG stars)
+  {
+    id: "south",
+    colorKey: "starMid",
+    pts: [
+      [-260, 1260],
+      [224, 1190],
+      [704, 1290],
+      [1216, 1220],
+      [1890, 1310],
+    ],
+  },
+  // High Rim Arc (connects sparse upper-edge stars — keeps center completely open!)
+  {
+    id: "rim",
+    colorKey: "ringDim",
+    pts: [
+      [144, 190],
+      [400, 90],
+      [672, 160],
+      [1088, 80],
+      [1456, 230],
     ],
   },
 ];
 
-function renderZoomStarChart(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, { basePositions = [], singularity = null } = {}) {
-  if (z >= 0.82) return [];
-  const reveal = Math.min(1, (0.82 - z) / 0.30);
-  const op = Number((0.38 * reveal).toFixed(3));
+function strokeGlyphForAngle(dx, dy) {
+  const a = ((Math.atan2(dy, dx) % Math.PI) + Math.PI) % Math.PI;
+  if (a < 0.36 || a >= 2.78) return "-";
+  if (a < 1.21) return "\\";
+  if (a < 1.93) return "|";
+  return "/";
+}
+
+function renderZoomStarChart(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
+  if (z >= 0.78) return [];
+  const reveal = Math.min(1, (0.78 - z) / 0.28);
+  const op = Number((0.34 * reveal).toFixed(3));
   if (op < 0.03) return [];
 
-  const fChart = Math.max(5.5, 13 * z);
-  const lhChart = `${Math.max(7, 16 * z).toFixed(2)}px`;
-  const fTick = Math.max(6, 10.5 * z);
-  const lhTick = `${Math.max(7.5, 13.5 * z).toFixed(2)}px`;
-  const brassCol = pal.ringMid || "#c98c42";
-  const slateCol = pal.starCool || "#7fa4cf";
-  const violetCol = "#7d68b8";
+  const fStroke = Math.max(5.5, 10.5 * z);
+  const lhStroke = `${Math.max(7, 13 * z).toFixed(2)}px`;
   const els = [];
 
-  // 1. Quiet Observatory Astrolabe Ring around Home Sector
-  const ringCx = (SKY_REF_W * 0.5) * z + fgX;
-  const ringCy = (SKY_REF_H * 0.5) * z + fgY;
-  const rx = 860 * z;
-  const ry = 560 * z;
-  const tickCount = 24;
-  for (let i = 0; i < tickCount; i++) {
-    const a = (Math.PI * 2 * i) / tickCount;
-    const tx = Math.round(ringCx + Math.cos(a) * rx);
-    const ty = Math.round(ringCy + Math.sin(a) * ry);
-    if (tx < -40 || tx > vpW + 40 || ty < -30 || ty > vpH + 30) continue;
-    const isCardinal = i % 6 === 0;
-    const isSub = i % 3 === 0;
-    const label =
-      i === 0
-        ? "┼ 090°"
-        : i === 6
-          ? "┼ 180°"
-          : i === 12
-            ? "270° ┼"
-            : i === 18
-              ? "┼ 000°"
-              : isSub
-                ? "◇"
-                : "·";
-    els.push(
-      div()
-        .id(`orrery-chart-ring-${i}`)
-        .absolute()
-        .left(tx)
-        .top(ty)
-        .opacity(isCardinal ? Number((op * 1.15).toFixed(3)) : Number((op * 0.65).toFixed(3)))
-        .font_family(MONO)
-        .text_size(fTick)
-        .line_height(lhTick)
-        .text_color(isCardinal ? brassCol : isSub ? slateCol : pal.starMid)
-        .bg(CLEAR)
-        .whitespace_nowrap()
-        .child(label)
-    );
-  }
+  for (let cIdx = 0; cIdx < CONSTELLATION_CHAINS.length; cIdx++) {
+    const chain = CONSTELLATION_CHAINS[cIdx];
+    const col = pal[chain.colorKey] || pal.starMid;
+    const pts = chain.pts;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [axW, ayW] = pts[i];
+      const [bxW, byW] = pts[i + 1];
+      const ax = axW * z + fgX;
+      const ay = ayW * z + fgY;
+      const bx = bxW * z + fgX;
+      const by = byW * z + fgY;
 
-  // 2. Dynamic Constellation Sightlines connecting your Space planetoids in overview
-  if (basePositions.length >= 2) {
-    for (let i = 0; i < basePositions.length - 1; i++) {
-      const a = basePositions[i];
-      const b = basePositions[i + 1];
-      if (!a || !b) continue;
-      const ax = a.x * z + fgX;
-      const ay = a.y * z + fgY;
-      const bx = b.x * z + fgX;
-      const by = b.y * z + fgY;
-      const dist = Math.hypot(bx - ax, by - ay);
-      const steps = Math.max(4, Math.min(18, Math.floor(dist / Math.max(24, 38 * z))));
-      for (let s = 2; s < steps - 1; s++) {
+      // Fast segment bbox cull
+      if (
+        Math.max(ax, bx) < -20 ||
+        Math.min(ax, bx) > vpW + 20 ||
+        Math.max(ay, by) < -20 ||
+        Math.min(ay, by) > vpH + 20
+      ) {
+        continue;
+      }
+
+      const worldDist = Math.hypot(bxW - axW, byW - ayW);
+      const steps = Math.max(3, Math.min(14, Math.floor(worldDist / 56)));
+      const strokeCh = strokeGlyphForAngle(bx - ax, by - ay);
+
+      for (let s = 1; s < steps; s++) {
         const t = s / steps;
         const px = Math.round(ax + (bx - ax) * t);
         const py = Math.round(ay + (by - ay) * t);
-        if (px < -16 || px > vpW + 16 || py < -16 || py > vpH + 16) continue;
+        if (px < -12 || px > vpW + 12 || py < -12 || py > vpH + 12) continue;
         els.push(
           div()
-            .id(`orrery-chart-link-${i}-${s}`)
+            .id(`orrery-const-${chain.id}-${i}-${s}`)
             .absolute()
             .left(px)
             .top(py)
-            .opacity(Number((op * 0.72).toFixed(3)))
+            .opacity(op)
             .font_family(MONO)
-            .text_size(fTick)
-            .line_height(lhTick)
-            .text_color(s % 3 === 0 ? brassCol : slateCol)
+            .text_size(fStroke)
+            .line_height(lhStroke)
+            .text_color(col)
             .bg(CLEAR)
-            .child(s % 3 === 0 ? "·" : "-")
+            .child(s % 2 === 0 ? "·" : strokeCh)
         );
       }
     }
   }
 
-  // 3. Singularity Gravity-Well Tracking Reticle (only visible in Star-Chart zoom!)
-  if (singularity && typeof singularity.curX === "number") {
-    const scx = Math.round(singularity.curX * z + fgX);
-    const scy = Math.round(singularity.curY * z + fgY);
-    const rad = Math.round(135 * z);
-    if (scx >= -rad - 40 && scx <= vpW + rad + 40 && scy >= -rad - 40 && scy <= vpH + rad + 40) {
-      const corners = [
-        { id: "tl", x: scx - rad, y: scy - Math.round(rad * 0.7), ch: "┌" },
-        { id: "tr", x: scx + rad, y: scy - Math.round(rad * 0.7), ch: "┐" },
-        { id: "bl", x: scx - rad, y: scy + Math.round(rad * 0.7), ch: "└" },
-        { id: "br", x: scx + rad, y: scy + Math.round(rad * 0.7), ch: "┘" },
-      ];
-      for (const c of corners) {
-        els.push(
-          div()
-            .id(`orrery-chart-bh-${c.id}`)
-            .absolute()
-            .left(c.x)
-            .top(c.y)
-            .opacity(Number((op * 0.95).toFixed(3)))
-            .font_family(MONO)
-            .text_size(fChart)
-            .line_height(lhChart)
-            .text_color(pal.voidEmberHi)
-            .bg(CLEAR)
-            .child(c.ch)
-        );
-      }
-    }
-  }
-
-  // 4. Etched Constellation Plates in Surrounding Sectors
-  for (let i = 0; i < ZOOM_CHARTS.length; i++) {
-    const ch = ZOOM_CHARTS[i];
-    const sx = ch.wx * z + fgX;
-    const sy = ch.wy * z + fgY;
-    if (sx < -320 || sx > vpW + 320 || sy < -200 || sy > vpH + 200) continue;
-    const col = ch.colorKey === "voidRim" ? violetCol : pal[ch.colorKey] || slateCol;
-    const art = renderSculpture(
-      `orrery-${ch.id}-art`,
-      ch.rows.map((ln) => [{ text: ln, color: col }]),
-      { fontSize: fChart, lineHeight: lhChart, color: col }
-    );
-    els.push(
-      div()
-        .id(`orrery-${ch.id}`)
-        .absolute()
-        .left(sx)
-        .top(sy)
-        .opacity(Number((op * 0.88).toFixed(3)))
-        .bg(CLEAR)
-        .child(art)
-    );
-  }
   return els;
 }
 
@@ -5444,11 +5398,8 @@ export function renderCosmos({
     children.push(el);
   }
 
-  // LAYER 0.5: Zoom-Revealed Celestial Star Charts (visible below 88% zoom!)
-  for (const el of renderZoomStarChart(width, height, pal, fgX, fgY, z, {
-    basePositions,
-    singularity: singularityState,
-  })) {
+  // LAYER 0.5: Zoom-Revealed Celestial Star Charts (sparse constellation lines across outer sky below 78% zoom)
+  for (const el of renderZoomStarChart(width, height, pal, fgX, fgY, z)) {
     children.push(el);
   }
 
