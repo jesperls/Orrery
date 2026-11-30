@@ -760,6 +760,7 @@ export default class Orrery extends View {
               this.zoom = 1.0;
               this.activeZoomTerm = null;
               tileAllOpenWindows(vp.w, vp.h);
+              this._lastCamSeq = readCamera().seq || this._lastCamSeq || 0;
             }
           } else if (cmd === "toggle-overview") {
             if (role === "universe" && !isFocusMode()) {

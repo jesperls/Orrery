@@ -29,11 +29,13 @@ import {
   statusColor,
   statusGlyph,
   terminalDisplayName,
+  windowToLayout,
   withAlpha,
 } from "../state.js";
 
 const CLOSE_RED = "#c43e2b";
 const FRAME_INSET = 1 + EDGE_PX; // 1px outer border + 4px flush edge strip
+const DRAG_THRESHOLD = 3;
 
 function stopProp(_e, cx) {
   cx.stop_propagation();
@@ -197,29 +199,54 @@ export function renderWinbar(view, _cx) {
     }
   };
 
-  // Launch full-screen resizer immediately on mouse-down so fast touchpad swipes NEVER lose drag capture!
-  const beginDrag = (e, extraLeftOffset = 0) => {
-    const mx = e?.position?.x ?? 0;
-    const my = e?.position?.y ?? 0;
+  // Arm pending move on mouse-down and launch full-screen resizer once dragged >= DRAG_THRESHOLD
+  // so macOS tap-to-click focus & double-click NEVER stick a window to the cursor!
+  const armPendingMove = (e) => {
+    const mx = windowToLayout(e?.position?.x ?? 0);
+    const my = windowToLayout(e?.position?.y ?? 0);
     const stored = getWindowDimensions("terminal", addr, 800, 600);
     const hasBounds = typeof e?.bounds?.x === "number" && typeof e?.bounds?.y === "number";
     const hasLocal =
       typeof e?.local_position?.x === "number" && typeof e?.local_position?.y === "number";
     const winX = hasBounds
-      ? Math.max(0, Math.round(e.bounds.x - FRAME_INSET - extraLeftOffset))
+      ? Math.max(0, Math.round(windowToLayout(e.bounds.x) - FRAME_INSET))
       : hasLocal
-        ? Math.max(0, Math.round(mx - e.local_position.x - FRAME_INSET - extraLeftOffset))
+        ? Math.max(0, Math.round(mx - windowToLayout(e.local_position.x) - FRAME_INSET))
         : typeof stored.rec?.x === "number"
           ? stored.rec.x
           : Math.max(6, Math.round(mx - 120));
     const winY = hasBounds
-      ? Math.max(0, Math.round(e.bounds.y - FRAME_INSET))
+      ? Math.max(0, Math.round(windowToLayout(e.bounds.y) - FRAME_INSET))
       : hasLocal
-        ? Math.max(0, Math.round(my - e.local_position.y - FRAME_INSET))
+        ? Math.max(0, Math.round(my - windowToLayout(e.local_position.y) - FRAME_INSET))
         : typeof stored.rec?.y === "number"
           ? stored.rec.y
           : Math.max(6, Math.round(my - 15));
 
+    view._pendingMove = {
+      winX,
+      winY,
+      startW: stored.width,
+      startH: stored.height,
+      startMouseX: mx,
+      startMouseY: my,
+      startedAt: Date.now(),
+    };
+  };
+
+  const maybeStartDrag = (e) => {
+    const pm = view._pendingMove;
+    if (!pm || !e?.position || !addr) return;
+    if (Date.now() - (pm.startedAt || 0) > 650) {
+      view._pendingMove = null;
+      return;
+    }
+    const mx = windowToLayout(e.position.x);
+    const my = windowToLayout(e.position.y);
+    if (Math.hypot(mx - pm.startMouseX, my - pm.startMouseY) < DRAG_THRESHOLD) {
+      return;
+    }
+    view._pendingMove = null;
     openOverlay({
       kind: "window",
       frame: "none",
@@ -233,12 +260,12 @@ export function renderWinbar(view, _cx) {
         winKind: "terminal",
         targetId: addr,
         targetOverlayId: overlayId,
-        winX,
-        winY,
-        startW: stored.width,
-        startH: stored.height,
-        startMouseX: mx,
-        startMouseY: my,
+        winX: pm.winX,
+        winY: pm.winY,
+        startW: pm.startW,
+        startH: pm.startH,
+        startMouseX: pm.startMouseX,
+        startMouseY: pm.startMouseY,
       },
     });
   };
@@ -315,6 +342,9 @@ export function renderWinbar(view, _cx) {
         .overflow_hidden()
         .cursor_grab()
         .tooltip(`drag: move (edges snap) · double-click: focus mode · ${modKey.toLowerCase()}+scroll: scale · right-click: menu`)
+        .on_mouse_down_out(() => {
+          view._pendingMove = null;
+        })
         .on_mouse_down("left", (e, c) => {
           c.stop_propagation();
           if (!addr) return;
@@ -328,23 +358,29 @@ export function renderWinbar(view, _cx) {
               view.lastTitleClickMs > 0 &&
               now - view.lastTitleClickMs < 340);
           if (isDbl) {
+            view._pendingMove = null;
             view.lastTitleClickMs = 0;
             enterFocusMode(addr);
             return;
           }
           view.lastTitleClickMs = now;
-          beginDrag(e, 0);
+          armPendingMove(e);
+        })
+        .on_mouse_move((e) => maybeStartDrag(e))
+        .on_mouse_up("left", () => {
+          view._pendingMove = null;
         })
         .on_mouse_down("right", (e, c) => {
           c.stop_propagation();
+          view._pendingMove = null;
           if (!addr) return;
           const vp = getViewportDims();
           openContextPopup({
             kind: "taskbar",
             targetKind: "terminal",
             targetId: addr,
-            x: e?.position?.x,
-            y: e?.position?.y,
+            x: typeof e?.position?.x === "number" ? windowToLayout(e.position.x) : undefined,
+            y: typeof e?.position?.y === "number" ? windowToLayout(e.position.y) : undefined,
             vpW: vp.w,
             vpH: vp.h,
           });
@@ -425,11 +461,7 @@ export function renderWinbar(view, _cx) {
               .cursor_grab()
               .tooltip("Drag to move · Double-click name to rename")
               .on_mouse_down("left", (e, c) => {
-                c.stop_propagation();
                 if (!addr) return;
-                if (!isFocused) {
-                  run("pane.focus", { terminal: addr });
-                }
                 const now = Date.now();
                 const isNameDbl =
                   e?.click_count === 2 ||
@@ -437,45 +469,15 @@ export function renderWinbar(view, _cx) {
                     view.lastNameClickMs > 0 &&
                     now - view.lastNameClickMs < 340);
                 if (isNameDbl) {
+                  c.stop_propagation();
+                  view._pendingMove = null;
                   view.lastNameClickMs = 0;
                   view.lastTitleClickMs = 0;
                   startInlineRename(c);
                   return;
                 }
                 view.lastNameClickMs = now;
-                // Dragging from the title text works identically to dragging anywhere on the titlebar!
-                const stored = getWindowDimensions("terminal", addr, 800, 600);
-                const mx = e?.position?.x ?? 0;
-                const my = e?.position?.y ?? 0;
-                const winX =
-                  typeof stored.rec?.x === "number" ? stored.rec.x : Math.max(6, Math.round(mx - 60));
-                const winY =
-                  typeof e?.bounds?.y === "number"
-                    ? Math.max(0, Math.round(e.bounds.y - FRAME_INSET - 6))
-                    : typeof stored.rec?.y === "number"
-                      ? stored.rec.y
-                      : Math.max(6, Math.round(my - 15));
-                openOverlay({
-                  kind: "window",
-                  frame: "none",
-                  width: 1,
-                  height: 1,
-                  at: { x: 0, y: 0 },
-                  mod: "orrery",
-                  props: {
-                    role: "resizer",
-                    mode: "move",
-                    winKind: "terminal",
-                    targetId: addr,
-                    targetOverlayId: overlayId,
-                    winX,
-                    winY,
-                    startW: stored.width,
-                    startH: stored.height,
-                    startMouseX: mx,
-                    startMouseY: my,
-                  },
-                });
+                // Let single-click & drag bubble cleanly to `orrery-wb-title` for exact bounds!
               })
               .child(label)
           )

@@ -30,6 +30,7 @@ import {
   formatClockHHMM,
   getBottomSafeMargin,
   getTopSafeMargin,
+  getUiZoom,
   getWorldBounds,
   groupSubAgents,
   isFocusMode,
@@ -71,6 +72,7 @@ import {
   tileAllOpenWindows,
   TOOL_META,
   TOOL_ORDER,
+  windowToLayout,
   withAlpha,
   writeCamera,
 } from "../state.js";
@@ -819,9 +821,34 @@ function buildWorldWindowsList({
   return list;
 }
 
-export function renderUniverse(view, _cx) {
+export function renderUniverse(view, cx) {
   const t = theme() ?? {};
   const w = win() ?? { platform: "linux", buttons: false, maximized: false };
+  const curUiZoom = getUiZoom();
+  if (
+    view._measured &&
+    view._rawVpW > 120 &&
+    view._rawVpH > 120 &&
+    Math.abs(curUiZoom - (view._lastUiZoom || 1.0)) > 0.002
+  ) {
+    const nextW = Math.max(480, Math.round(view._rawVpW / curUiZoom));
+    const nextH = Math.max(320, Math.round(view._rawVpH / curUiZoom));
+    view._lastUiZoom = curUiZoom;
+    view.vpW = nextW;
+    view.vpH = nextH;
+    setViewportDims(nextW, nextH);
+    if (!isFocusMode()) {
+      reconcileWindowsToViewport(nextW, nextH);
+      const clamped = clampCameraToBounds(view.camX || 0, view.camY || 0, view.zoom || 1.0, nextW, nextH, {
+        snapToOne: false,
+      });
+      view.camX = clamped.camX;
+      view.camY = clamped.camY;
+      view.zoom = clamped.zoom;
+      ensureMenuButtonOnTop(nextW, nextH);
+      scheduleCameraSync(view, cx, 80);
+    }
+  }
   const vpW = Math.max(480, view.vpW || 1600);
   const vpH = Math.max(320, view.vpH || 1000);
 
@@ -934,20 +961,22 @@ export function renderUniverse(view, _cx) {
 
   const handlePointerMove = (e, c) => {
     if (!e?.position) return;
+    const posX = windowToLayout(e.position.x);
+    const posY = windowToLayout(e.position.y);
 
     if (view.winCardDrag) {
       const wd = view.winCardDrag;
-      const dx = e.position.x - wd.startMouseX;
-      const dy = e.position.y - wd.startMouseY;
+      const dx = posX - wd.startMouseX;
+      const dy = posY - wd.startMouseY;
       if (!wd.moved && Math.hypot(dx, dy) >= DRAG_THRESHOLD) {
         wd.moved = true;
-        wd.anchorMouseX = e.position.x;
-        wd.anchorMouseY = e.position.y;
+        wd.anchorMouseX = posX;
+        wd.anchorMouseY = posY;
       }
       if (wd.moved) {
         const z = view.zoom || 1.0;
-        const nextWX = clampWX(wd.origWX + (e.position.x - (wd.anchorMouseX ?? wd.startMouseX)) / z, 220);
-        const nextWY = clampWY(wd.origWY + (e.position.y - (wd.anchorMouseY ?? wd.startMouseY)) / z, 140);
+        const nextWX = clampWX(wd.origWX + (posX - (wd.anchorMouseX ?? wd.startMouseX)) / z, 220);
+        const nextWY = clampWY(wd.origWY + (posY - (wd.anchorMouseY ?? wd.startMouseY)) / z, 140);
         if (nextWX !== wd.curWX || nextWY !== wd.curWY) {
           wd.curWX = nextWX;
           wd.curWY = nextWY;
@@ -959,17 +988,17 @@ export function renderUniverse(view, _cx) {
 
     if (view.noteDrag) {
       const nd = view.noteDrag;
-      const dx = e.position.x - nd.startMouseX;
-      const dy = e.position.y - nd.startMouseY;
+      const dx = posX - nd.startMouseX;
+      const dy = posY - nd.startMouseY;
       if (!nd.moved && Math.hypot(dx, dy) >= DRAG_THRESHOLD) {
         nd.moved = true;
-        nd.anchorMouseX = e.position.x;
-        nd.anchorMouseY = e.position.y;
+        nd.anchorMouseX = posX;
+        nd.anchorMouseY = posY;
       }
       if (nd.moved) {
         const z = view.zoom || 1.0;
-        const nextX = clampWX(nd.origX + (e.position.x - (nd.anchorMouseX ?? nd.startMouseX)) / z, 200);
-        const nextY = clampWY(nd.origY + (e.position.y - (nd.anchorMouseY ?? nd.startMouseY)) / z, 100);
+        const nextX = clampWX(nd.origX + (posX - (nd.anchorMouseX ?? nd.startMouseX)) / z, 200);
+        const nextY = clampWY(nd.origY + (posY - (nd.anchorMouseY ?? nd.startMouseY)) / z, 100);
         if (nextX !== nd.curX || nextY !== nd.curY) {
           nd.curX = nextX;
           nd.curY = nextY;
@@ -981,19 +1010,19 @@ export function renderUniverse(view, _cx) {
 
     if (view.panDrag) {
       const pd = view.panDrag;
-      const dx = e.position.x - pd.startX;
-      const dy = e.position.y - pd.startY;
+      const dx = posX - pd.startX;
+      const dy = posY - pd.startY;
       if (!pd.moved && Math.hypot(dx, dy) >= PAN_THRESHOLD) {
         pd.moved = true;
         // Anchor seamlessly at threshold crossing so panning starts from 0px with zero initial snap!
-        pd.anchorX = e.position.x;
-        pd.anchorY = e.position.y;
+        pd.anchorX = posX;
+        pd.anchorY = posY;
         cancelSettleTimer(view);
         suspendAllLiveOverlays();
       }
       if (pd.moved) {
-        const moveDX = e.position.x - (pd.anchorX ?? pd.startX);
-        const moveDY = e.position.y - (pd.anchorY ?? pd.startY);
+        const moveDX = posX - (pd.anchorX ?? pd.startX);
+        const moveDY = posY - (pd.anchorY ?? pd.startY);
         const clamped = clampCameraToBounds(pd.origCamX + moveDX, pd.origCamY + moveDY, view.zoom || 1.0, vpW, vpH, {
           snapToOne: false,
         });
@@ -1007,12 +1036,15 @@ export function renderUniverse(view, _cx) {
   };
 
   const handlePointerUp = (e, c) => {
+    const posX = e?.position ? windowToLayout(e.position.x) : null;
+    const posY = e?.position ? windowToLayout(e.position.y) : null;
+
     if (view.winCardDrag) {
       const wd = view.winCardDrag;
       const z = view.zoom || 1.0;
-      if (wd.moved && e?.position) {
-        wd.curWX = clampWX(wd.origWX + (e.position.x - (wd.anchorMouseX ?? wd.startMouseX)) / z, 220);
-        wd.curWY = clampWY(wd.origWY + (e.position.y - (wd.anchorMouseY ?? wd.startMouseY)) / z, 140);
+      if (wd.moved && posX !== null && posY !== null) {
+        wd.curWX = clampWX(wd.origWX + (posX - (wd.anchorMouseX ?? wd.startMouseX)) / z, 220);
+        wd.curWY = clampWY(wd.origWY + (posY - (wd.anchorMouseY ?? wd.startMouseY)) / z, 140);
       }
       view.winCardDrag = null;
       if (wd.moved) {
@@ -1048,9 +1080,9 @@ export function renderUniverse(view, _cx) {
     if (view.noteDrag) {
       const nd = view.noteDrag;
       const z = view.zoom || 1.0;
-      if (nd.moved && e?.position) {
-        nd.curX = clampWX(nd.origX + (e.position.x - (nd.anchorMouseX ?? nd.startMouseX)) / z, 200);
-        nd.curY = clampWY(nd.origY + (e.position.y - (nd.anchorMouseY ?? nd.startMouseY)) / z, 100);
+      if (nd.moved && posX !== null && posY !== null) {
+        nd.curX = clampWX(nd.origX + (posX - (nd.anchorMouseX ?? nd.startMouseX)) / z, 200);
+        nd.curY = clampWY(nd.origY + (posY - (nd.anchorMouseY ?? nd.startMouseY)) / z, 100);
       }
       view.noteDrag = null;
       if (nd.moved) {
@@ -1084,11 +1116,14 @@ export function renderUniverse(view, _cx) {
   const cosmosHandlers = {
     onWheel: (e, evCx) => {
       const isTrackpad = !e?.delta_lines;
-      const rawDy = typeof e?.delta?.y === "number" ? e.delta.y : 0;
-      const rawDx = typeof e?.delta?.x === "number" ? e.delta.x : 0;
+      const uz = getUiZoom();
+      const rawDy = typeof e?.delta?.y === "number" ? e.delta.y / uz : 0;
+      const rawDx = typeof e?.delta?.x === "number" ? e.delta.x / uz : 0;
       // Normalize discrete mouse wheel steps across Linux/macOS/Windows via `delta_lines` when present
       const dy = !isTrackpad && typeof e?.delta_lines?.y === "number" ? e.delta_lines.y * 36 : rawDy;
       const dx = !isTrackpad && typeof e?.delta_lines?.x === "number" ? e.delta_lines.x * 36 : rawDx;
+      const anchorX = typeof e?.position?.x === "number" ? e.position.x / uz : Math.round(vpW / 2);
+      const anchorY = typeof e?.position?.y === "number" ? e.position.y / uz : Math.round(vpH / 2);
       const touchPhase = typeof e?.touch_phase === "string" ? e.touch_phase : "";
       const mods = e?.modifiers || {};
       if (Math.abs(dy) < 0.01 && Math.abs(dx) < 0.01 && touchPhase !== "ended" && touchPhase !== "cancelled") {
@@ -1097,7 +1132,7 @@ export function renderUniverse(view, _cx) {
 
       // Pinch-to-zoom (OS-synthesized ctrl+wheel) OR Ctrl/Cmd/Alt + 2-finger scroll -> cursor-anchored zoom
       if (mods.control || mods.platform || mods.alt) {
-        applyCameraZoomAt(view, dy, e?.position?.x, e?.position?.y, evCx, 0, {
+        applyCameraZoomAt(view, dy, anchorX, anchorY, evCx, 0, {
           isTrackpad,
           isPinchLike: Boolean(mods.control && isTrackpad),
           touchPhase,
@@ -1105,21 +1140,21 @@ export function renderUniverse(view, _cx) {
         });
       } else if (!isTrackpad && mods.shift && Math.abs(dx) < 0.01) {
         // Mouse wheel + Shift -> horizontal pan
-        applyCameraZoomAt(view, 0, e?.position?.x, e?.position?.y, evCx, dy, {
+        applyCameraZoomAt(view, 0, anchorX, anchorY, evCx, dy, {
           isTrackpad: false,
           touchPhase,
           forceMode: "pan",
         });
       } else if (isTrackpad) {
         // Laptop trackpad plain 2-finger scroll -> silky 360° 2D pan!
-        applyCameraZoomAt(view, dy, e?.position?.x, e?.position?.y, evCx, dx, {
+        applyCameraZoomAt(view, dy, anchorX, anchorY, evCx, dx, {
           isTrackpad: true,
           touchPhase,
           forceMode: "pan",
         });
       } else {
         // Discrete external mouse wheel -> cursor-anchored zoom
-        applyCameraZoomAt(view, dy, e?.position?.x, e?.position?.y, evCx, 0, {
+        applyCameraZoomAt(view, dy, anchorX, anchorY, evCx, 0, {
           isTrackpad: false,
           touchPhase,
           forceMode: "zoom",
@@ -1144,8 +1179,8 @@ export function renderUniverse(view, _cx) {
       openContextPopup({
         kind: "space",
         spaceId: sp.id,
-        x: e?.position?.x ?? Math.round(vpW / 2),
-        y: e?.position?.y ?? Math.round(vpH / 2),
+        x: typeof e?.position?.x === "number" ? windowToLayout(e.position.x) : Math.round(vpW / 2),
+        y: typeof e?.position?.y === "number" ? windowToLayout(e.position.y) : Math.round(vpH / 2),
         vpW,
         vpH,
       });
@@ -1186,8 +1221,8 @@ export function renderUniverse(view, _cx) {
       openContextPopup({
         kind: "agent",
         targetId: ag.address,
-        x: e?.position?.x ?? Math.round(vpW / 2),
-        y: e?.position?.y ?? Math.round(vpH / 2),
+        x: typeof e?.position?.x === "number" ? windowToLayout(e.position.x) : Math.round(vpW / 2),
+        y: typeof e?.position?.y === "number" ? windowToLayout(e.position.y) : Math.round(vpH / 2),
         vpW,
         vpH,
       });
@@ -1213,8 +1248,8 @@ export function renderUniverse(view, _cx) {
       view.winCardDrag = {
         kind: winObj.kind,
         id: winObj.id,
-        startMouseX: e?.position?.x ?? 0,
-        startMouseY: e?.position?.y ?? 0,
+        startMouseX: windowToLayout(e?.position?.x ?? 0),
+        startMouseY: windowToLayout(e?.position?.y ?? 0),
         origWX: winObj.wx,
         origWY: winObj.wy,
         curWX: winObj.wx,
@@ -1233,8 +1268,8 @@ export function renderUniverse(view, _cx) {
         kind: "taskbar",
         targetKind: winObj.kind,
         targetId: winObj.id,
-        x: e?.position?.x ?? Math.round(vpW / 2),
-        y: e?.position?.y ?? Math.round(vpH / 2),
+        x: typeof e?.position?.x === "number" ? windowToLayout(e.position.x) : Math.round(vpW / 2),
+        y: typeof e?.position?.y === "number" ? windowToLayout(e.position.y) : Math.round(vpH / 2),
         vpW,
         vpH,
       });
@@ -1249,8 +1284,8 @@ export function renderUniverse(view, _cx) {
         view.activeZoomTerm = null;
       }
       const now = Date.now();
-      const px = e?.position?.x ?? 0;
-      const py = e?.position?.y ?? 0;
+      const px = windowToLayout(e?.position?.x ?? 0);
+      const py = windowToLayout(e?.position?.y ?? 0);
       const prevPos = view.lastEmptyClickPos;
       const closeEnough = !prevPos || Math.hypot(px - prevPos.x, py - prevPos.y) <= 12;
       const isDoubleClick =
@@ -1293,8 +1328,8 @@ export function renderUniverse(view, _cx) {
       view.winCardDrag = null;
       view.noteDrag = {
         id: note.id,
-        startMouseX: e?.position?.x ?? 0,
-        startMouseY: e?.position?.y ?? 0,
+        startMouseX: windowToLayout(e?.position?.x ?? 0),
+        startMouseY: windowToLayout(e?.position?.y ?? 0),
         origX: note.x,
         origY: note.y,
         curX: note.x,
@@ -1312,8 +1347,8 @@ export function renderUniverse(view, _cx) {
       openContextPopup({
         kind: "note",
         noteId: note.id,
-        x: e?.position?.x ?? Math.round(vpW / 2),
-        y: e?.position?.y ?? Math.round(vpH / 2),
+        x: typeof e?.position?.x === "number" ? windowToLayout(e.position.x) : Math.round(vpW / 2),
+        y: typeof e?.position?.y === "number" ? windowToLayout(e.position.y) : Math.round(vpH / 2),
         camX,
         camY,
         zoom,
@@ -1331,8 +1366,8 @@ export function renderUniverse(view, _cx) {
       view.winCardDrag = null;
       openContextPopup({
         kind: "desktop",
-        x: e?.position?.x ?? Math.round(vpW / 2),
-        y: e?.position?.y ?? Math.round(vpH / 2),
+        x: typeof e?.position?.x === "number" ? windowToLayout(e.position.x) : Math.round(vpW / 2),
+        y: typeof e?.position?.y === "number" ? windowToLayout(e.position.y) : Math.round(vpH / 2),
         camX,
         camY,
         zoom,
@@ -1354,8 +1389,8 @@ export function renderUniverse(view, _cx) {
       openContextPopup({
         kind: "machine",
         machineName,
-        x: e?.position?.x ?? Math.round(vpW / 2),
-        y: e?.position?.y ?? Math.round(vpH / 2),
+        x: typeof e?.position?.x === "number" ? windowToLayout(e.position.x) : Math.round(vpW / 2),
+        y: typeof e?.position?.y === "number" ? windowToLayout(e.position.y) : Math.round(vpH / 2),
         vpW,
         vpH,
       });
@@ -1429,32 +1464,38 @@ export function renderUniverse(view, _cx) {
     .on_mouse_up("left", (e, c) => handlePointerUp(e, c))
     .on_size_change((sz, sizeCx) => {
       if (!sz || sz.width < 120 || sz.height < 120) return;
+      const uz = getUiZoom();
+      view._rawVpW = sz.width;
+      view._rawVpH = sz.height;
+      view._lastUiZoom = uz;
+      const layW = Math.max(480, Math.round(sz.width / uz));
+      const layH = Math.max(320, Math.round(sz.height / uz));
       const changed =
         !view._measured ||
-        Math.abs(sz.width - (view.vpW || 0)) >= 2 ||
-        Math.abs(sz.height - (view.vpH || 0)) >= 2;
-      view.vpW = sz.width;
-      view.vpH = sz.height;
+        Math.abs(layW - (view.vpW || 0)) >= 2 ||
+        Math.abs(layH - (view.vpH || 0)) >= 2;
+      view.vpW = layW;
+      view.vpH = layH;
       view._measured = true;
-      setViewportDims(sz.width, sz.height);
+      setViewportDims(layW, layH);
 
-      if (!view._didReconcile && !isFocusMode() && sz.width >= 300 && sz.height >= 200) {
+      if (!view._didReconcile && !isFocusMode() && layW >= 300 && layH >= 200) {
         view._didReconcile = true;
-        reconcileWindowsToViewport(sz.width, sz.height);
-        const clamped = clampCameraToBounds(view.camX || 0, view.camY || 0, view.zoom || 1.0, sz.width, sz.height);
+        reconcileWindowsToViewport(layW, layH);
+        const clamped = clampCameraToBounds(view.camX || 0, view.camY || 0, view.zoom || 1.0, layW, layH);
         view.camX = clamped.camX;
         view.camY = clamped.camY;
         view.zoom = clamped.zoom;
-        reconcileOverlaysOnMount(sz.width, sz.height, clamped);
+        reconcileOverlaysOnMount(layW, layH, clamped);
       } else if (changed && !isFocusMode()) {
-        reconcileWindowsToViewport(sz.width, sz.height);
-        const clamped = clampCameraToBounds(view.camX || 0, view.camY || 0, view.zoom || 1.0, sz.width, sz.height, {
+        reconcileWindowsToViewport(layW, layH);
+        const clamped = clampCameraToBounds(view.camX || 0, view.camY || 0, view.zoom || 1.0, layW, layH, {
           snapToOne: false,
         });
         view.camX = clamped.camX;
         view.camY = clamped.camY;
         view.zoom = clamped.zoom;
-        ensureMenuButtonOnTop(sz.width, sz.height);
+        ensureMenuButtonOnTop(layW, layH);
         scheduleCameraSync(view, sizeCx, 100);
       }
 
@@ -1462,8 +1503,8 @@ export function renderUniverse(view, _cx) {
         !view._didAutoOpen &&
         !view._userMinimized &&
         !isFocusMode() &&
-        sz.width >= 300 &&
-        sz.height >= 200
+        layW >= 300 &&
+        layH >= 200
       ) {
         view._didAutoOpen = true;
         if (sizeCx?.timer?.after) {
@@ -1472,16 +1513,16 @@ export function renderUniverse(view, _cx) {
             if (isFocusMode() || view._userMinimized || view._closed) return;
             const liveOpen = pruneOpenWindows();
             if (Object.keys(liveOpen).length > 0) {
-              ensureMenuButtonOnTop(view.vpW || sz.width, view.vpH || sz.height);
+              ensureMenuButtonOnTop(view.vpW || layW, view.vpH || layH);
               return;
             }
             const addr = findDefaultTerminal();
             if (!addr) {
-              ensureMenuButtonOnTop(view.vpW || sz.width, view.vpH || sz.height);
+              ensureMenuButtonOnTop(view.vpW || layW, view.vpH || layH);
               return;
             }
-            const curW = Math.max(480, view.vpW || sz.width);
-            const curH = Math.max(320, view.vpH || sz.height);
+            const curW = Math.max(480, view.vpW || layW);
+            const curH = Math.max(320, view.vpH || layH);
             openTerminalWindow(addr, { vpW: curW, vpH: curH });
             asyncCx.notify();
           });

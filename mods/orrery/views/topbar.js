@@ -24,6 +24,7 @@ import {
   statusGlyph,
   toggleSideDrawer,
   toggleToolSurface,
+  windowToLayout,
 } from "../state.js";
 
 function stopDrag(_e, cx) {
@@ -106,8 +107,10 @@ export function renderTopbar(view, _cx) {
     .border_b_1()
     .border_color(t.border || "#21304a")
     .on_size_change((sz, c) => {
-      if (sz && sz.width > 120 && Math.abs((view.vpW || 0) - sz.width) >= 12) {
-        view.vpW = sz.width;
+      if (!sz || sz.width <= 120) return;
+      const layW = Math.round(windowToLayout(sz.width));
+      if (Math.abs((view.vpW || 0) - layW) >= 12) {
+        view.vpW = layW;
         c?.notify?.();
       }
     })

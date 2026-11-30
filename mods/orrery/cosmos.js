@@ -3684,17 +3684,16 @@ function renderNoteObject(note, idx, fgX, fgY, pal, handlers, draggingNoteId = n
     .child(hit);
 }
 
-// --- Layer 5: True-Scaling Live-Snapshot World Windows (Zero-Blink Backing & Zoomed Overview) ---
-// Always rendered pixel-aligned behind live overlays AND smoothly scaled during zoom/pan so
-// terminals NEVER flash blank — displaying real live `hc read` screen text scaled by `z`!
+// --- Layer 5: True-Scaling Live-Snapshot World Windows (Suspended / Zoomed / Dragging Only) ---
+// Rendered ONLY when a window is suspended (zoomed out, panning, or off-edge) or being dragged
+// in world space — NEVER duplicated behind an already-live native overlay!
 
 function renderWorldWindowCard(win, pal, fgX, fgY, z, handlers, isDragging = false, platform = "linux") {
   const key = `${win.kind}-${sanitizeId(win.id)}`;
-  const useLiveRect = Boolean(win.isLiveMounted) && !isDragging && typeof win.liveX === "number";
-  const sx = useLiveRect ? win.liveX : (win.wx || 0) * z + fgX;
-  const sy = useLiveRect ? win.liveY : (win.wy || 0) * z + fgY;
-  const sw = useLiveRect ? Math.max(84, win.liveW) : Math.max(84, (win.width || 600) * z);
-  const sh = useLiveRect ? Math.max(54, win.liveH) : Math.max(54, (win.height || 400) * z);
+  const sx = (win.wx || 0) * z + fgX;
+  const sy = (win.wy || 0) * z + fgY;
+  const sw = Math.max(84, (win.width || 600) * z);
+  const sh = Math.max(54, (win.height || 400) * z);
 
   // Match `buildFramedWindowLayout` (`1px` border + flush `4px` edge + `30/28px` titlebar +
   // `orrery.json` `"terminal_padding": [12, 10]`) PIXEL FOR PIXEL scaled linearly by `z`!
@@ -4246,16 +4245,18 @@ export function renderCosmos({
     children.push(renderNoteObject(note, nIdx, fgX, fgY, pal, handlers, draggingNoteId, z));
   }
 
-  // LAYER 5 (1.00x * zoom): Scaled World-Space Window Objects (also painted pixel-aligned behind
-  // live overlays so transitioning to pan/zoom NEVER flashes blank for even 1 frame!)
+  // LAYER 5 (1.00x * zoom): Scaled World-Space Window Objects (ONLY when suspended/zoomed/dragging —
+  // NEVER render a duplicate fake canvas card behind an already-live native overlay!)
   for (const winObj of worldWinList) {
     const wKey = `${winObj.kind}:${winObj.id}`;
     const isDragging = draggingWinKey === wKey;
-    const useLive = Boolean(winObj.isLiveMounted) && !isDragging && typeof winObj.liveX === "number";
-    const sx = useLive ? winObj.liveX : (winObj.wx || 0) * z + fgX;
-    const sy = useLive ? winObj.liveY : (winObj.wy || 0) * z + fgY;
-    const sw = useLive ? Math.max(84, winObj.liveW) : Math.max(84, (winObj.width || 600) * z);
-    const sh = useLive ? Math.max(54, winObj.liveH) : Math.max(54, (winObj.height || 400) * z);
+    if (winObj.isLiveMounted && !isDragging) {
+      continue;
+    }
+    const sx = (winObj.wx || 0) * z + fgX;
+    const sy = (winObj.wy || 0) * z + fgY;
+    const sw = Math.max(84, (winObj.width || 600) * z);
+    const sh = Math.max(54, (winObj.height || 400) * z);
     if (!isDragging && (sx + sw < -40 || sx > width + 40 || sy + sh < -40 || sy > height + 40)) {
       continue;
     }

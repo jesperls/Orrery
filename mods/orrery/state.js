@@ -111,7 +111,31 @@ export function statusGlyph(status) {
   return "·";
 }
 
-// --- Viewport Tracking ---
+// --- Herdr App-Zoom Coordinate Normalization (`layoutPx = windowPx / settings().zoom`) ---
+// Herdr scales GPUI element lengths (`div().left/top/w/h`) and `openOverlay({ width, height })`
+// by `settings().zoom`, whereas `on_size_change`, `e.position`, `e.bounds`, `e.local_position`,
+// and `openOverlay({ at: { x, y } })` are in unscaled window logical px.
+// Orrery stores ALL state (`vpW/vpH`, `camX/camY`, `wx/wy`, `x/y`, `width/height`) in canonical
+// layout px so canvas cards, wireframes, tiling, and native overlays align 1:1 at ANY app zoom!
+
+export function getUiZoom() {
+  const z = Number(settings?.()?.zoom);
+  return Number.isFinite(z) && z > 0.2 ? z : 1.0;
+}
+
+export function windowToLayout(v) {
+  return (typeof v === "number" && Number.isFinite(v) ? v : 0) / getUiZoom();
+}
+
+export function layoutToWindowAt(x, y) {
+  const uz = getUiZoom();
+  return {
+    x: Math.round((typeof x === "number" && Number.isFinite(x) ? x : 0) * uz),
+    y: Math.round((typeof y === "number" && Number.isFinite(y) ? y : 0) * uz),
+  };
+}
+
+// --- Viewport Tracking (canonical layout px) ---
 
 export function setViewportDims(w, h) {
   const rw = Math.max(480, Math.round(w || 0));
@@ -203,7 +227,7 @@ export function ensureMenuButtonOnTop(vpW, vpH) {
     keep: false,
     width: MENU_BTN_W,
     height: MENU_BTN_H,
-    at: { x: MENU_BTN_INSET, y: targetY },
+    at: layoutToWindowAt(MENU_BTN_INSET, targetY),
     mod: "orrery",
     props: { role: "menubtn" },
   });
@@ -299,7 +323,7 @@ export function toggleLauncherPopup(vpW, vpH, opts = {}) {
     frame: "none",
     width: popupW,
     height: popupH,
-    at: { x: atX, y: atY },
+    at: layoutToWindowAt(atX, atY),
     mod: "orrery",
     props: { role: "launcher" },
   });
@@ -395,7 +419,7 @@ export function openContextPopup(spec = {}) {
     frame: "none",
     width,
     height: estH,
-    ...(hasCoords ? { at: { x: clampedX, y: clampedY } } : {}),
+    ...(hasCoords ? { at: layoutToWindowAt(clampedX, clampedY) } : {}),
     mod: "orrery",
     props: {
       role: "ctxmenu",
@@ -486,8 +510,7 @@ export function clampZoom(z, snapToOne = true) {
 export function getTopSafeMargin() {
   const w = win?.();
   if (w?.platform === "macos" && w?.titlebar === "none" && !w?.fullscreen) {
-    const uiZoom = Number(settings?.()?.zoom) || 1;
-    return Math.max(30, Math.round(36 / Math.max(0.5, uiZoom)));
+    return Math.max(24, Math.round(36 / getUiZoom()));
   }
   return 10;
 }
@@ -889,6 +912,7 @@ function normalizeOpenWinEntry(val) {
       y,
       wx,
       wy,
+      uiZoom: typeof val.uiZoom === "number" && val.uiZoom > 0.2 ? val.uiZoom : 1.0,
       suspended: Boolean(val.suspended) || !overlayId,
     };
   }
@@ -943,6 +967,7 @@ function normalizeToolEntry(val) {
       y,
       wx,
       wy,
+      uiZoom: typeof val.uiZoom === "number" && val.uiZoom > 0.2 ? val.uiZoom : 1.0,
       minimized,
       suspended: suspended && !minimized,
     };
@@ -1003,6 +1028,7 @@ function normalizeNoteWinEntry(val) {
       y,
       wx,
       wy,
+      uiZoom: typeof val.uiZoom === "number" && val.uiZoom > 0.2 ? val.uiZoom : 1.0,
       minimized,
       suspended: suspended && !minimized,
     };
@@ -1702,7 +1728,7 @@ function openTerminalWindowDirect(addr, opts = {}) {
     keep: false,
     width: winW,
     height: winH,
-    at,
+    at: layoutToWindowAt(at.x, at.y),
     layout: buildFramedWindowLayout({
       borderColor: "border",
       isFocused: isFocusedTerm,
@@ -1734,6 +1760,7 @@ function openTerminalWindowDirect(addr, opts = {}) {
       y: at.y,
       wx,
       wy,
+      uiZoom: getUiZoom(),
       suspended: false,
     };
     setShared(OPEN_WINS_KEY, openWins);
@@ -2324,7 +2351,7 @@ export function openToolWindow(kind, vpW, vpH, opts = {}) {
     keep: false,
     width,
     height,
-    at: { x, y },
+    at: layoutToWindowAt(x, y),
     layout: buildFramedWindowLayout({
       borderColor: "border",
       background: "surface",
@@ -2354,6 +2381,7 @@ export function openToolWindow(kind, vpW, vpH, opts = {}) {
       y,
       wx,
       wy,
+      uiZoom: getUiZoom(),
       minimized: false,
       suspended: false,
     };
@@ -2559,7 +2587,7 @@ export function openNoteWindow(noteId, opts = {}) {
     keep: false,
     width,
     height,
-    at: { x, y },
+    at: layoutToWindowAt(x, y),
     layout: buildFramedWindowLayout({
       borderColor: "border",
       background: "background",
@@ -2589,6 +2617,7 @@ export function openNoteWindow(noteId, opts = {}) {
       y,
       wx,
       wy,
+      uiZoom: getUiZoom(),
       minimized: false,
       suspended: false,
     };
@@ -2986,6 +3015,8 @@ export function reconcileWindowsToViewport(vpW, vpH) {
           ...rec,
           width: nextW,
           height: nextH,
+          screenW: nextW,
+          screenH: nextH,
           baseW: Math.min(rec.baseW || nextW, maxWinW),
           baseH: Math.min(rec.baseH || nextH, maxWinH),
         };
@@ -3027,6 +3058,7 @@ export function syncLiveOverlaysToCamera(cam, vpW, vpH, opts = {}) {
 
   reconcileWindowsToViewport(w, h);
 
+  const curUiZoom = getUiZoom();
   const topM = getTopSafeMargin();
   const maxWinW = Math.max(220, w - 12);
   const maxWinH = Math.max(140, h - topM - 8);
@@ -3049,6 +3081,7 @@ export function syncLiveOverlaysToCamera(cam, vpW, vpH, opts = {}) {
       const alreadySame =
         Boolean(rec.overlayId) &&
         !rec.suspended &&
+        Math.abs((rec.uiZoom ?? 1.0) - curUiZoom) < 0.005 &&
         Math.abs((rec.x ?? -9999) - targetX) <= 1 &&
         Math.abs((rec.y ?? -9999) - targetY) <= 1 &&
         Math.abs((rec.screenW ?? rec.width) - sw) <= 1 &&
@@ -3110,6 +3143,7 @@ export function syncLiveOverlaysToCamera(cam, vpW, vpH, opts = {}) {
       const alreadySame =
         Boolean(rec.overlayId) &&
         !rec.suspended &&
+        Math.abs((rec.uiZoom ?? 1.0) - curUiZoom) < 0.005 &&
         Math.abs((rec.x ?? -9999) - targetX) <= 1 &&
         Math.abs((rec.y ?? -9999) - targetY) <= 1 &&
         Math.abs((rec.screenW ?? rec.width) - sw) <= 1 &&
@@ -3166,6 +3200,7 @@ export function syncLiveOverlaysToCamera(cam, vpW, vpH, opts = {}) {
       const alreadySame =
         Boolean(rec.overlayId) &&
         !rec.suspended &&
+        Math.abs((rec.uiZoom ?? 1.0) - curUiZoom) < 0.005 &&
         Math.abs((rec.x ?? -9999) - targetX) <= 1 &&
         Math.abs((rec.y ?? -9999) - targetY) <= 1 &&
         Math.abs((rec.screenW ?? rec.width) - sw) <= 1 &&

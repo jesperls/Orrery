@@ -13,7 +13,7 @@
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { openOverlay, props, theme } from "herdr";
-import { CLEAR, EDGE_PX, getWindowDimensions, scaleWindowByFactor, withAlpha } from "../state.js";
+import { CLEAR, EDGE_PX, getWindowDimensions, scaleWindowByFactor, windowToLayout, withAlpha } from "../state.js";
 
 const CORNER = 14;
 const SIDE_CORNER = 10;
@@ -49,13 +49,21 @@ export function renderEdge(view, _cx) {
   const startResize = (dir, zone, e, c) => {
     c.stop_propagation();
 
-    const mx = e?.position?.x ?? 0;
-    const my = e?.position?.y ?? 0;
+    const mx = windowToLayout(e?.position?.x ?? 0);
+    const my = windowToLayout(e?.position?.y ?? 0);
     const hasBounds = typeof e?.bounds?.x === "number" && typeof e?.bounds?.y === "number";
     const hasLocal =
       typeof e?.local_position?.x === "number" && typeof e?.local_position?.y === "number";
-    const bx = hasBounds ? e.bounds.x : hasLocal ? mx - e.local_position.x : null;
-    const by = hasBounds ? e.bounds.y : hasLocal ? my - e.local_position.y : null;
+    const bx = hasBounds
+      ? windowToLayout(e.bounds.x)
+      : hasLocal
+        ? mx - windowToLayout(e.local_position.x)
+        : null;
+    const by = hasBounds
+      ? windowToLayout(e.bounds.y)
+      : hasLocal
+        ? my - windowToLayout(e.local_position.y)
+        : null;
 
     const stored = getWindowDimensions(winKind, targetId, p.width, p.height);
     let curW = stored.width;
@@ -133,8 +141,8 @@ export function renderEdge(view, _cx) {
 
   const onSizeChange = (sz) => {
     if (!sz) return;
-    if (sz.width > 0) view.edgeW = sz.width;
-    if (sz.height > 0) view.edgeH = sz.height;
+    if (sz.width > 0) view.edgeW = windowToLayout(sz.width);
+    if (sz.height > 0) view.edgeH = windowToLayout(sz.height);
   };
 
   const onWheel = (e, c) => {

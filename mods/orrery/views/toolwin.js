@@ -22,11 +22,13 @@ import {
   resetWindowScale,
   scaleWindowByFactor,
   TOOL_META,
+  windowToLayout,
   withAlpha,
 } from "../state.js";
 
 const CLOSE_RED = "#c43e2b";
 const FRAME_INSET = 1 + EDGE_PX;
+const DRAG_THRESHOLD = 3;
 
 function stopProp(_e, cx) {
   cx.stop_propagation();
@@ -131,30 +133,56 @@ export function renderToolwin(view, _cx) {
         .overflow_hidden()
         .cursor_grab()
         .tooltip(`drag: move (edges snap) · ${modKey.toLowerCase()}+scroll: scale · right-click: menu`)
+        .on_mouse_down_out(() => {
+          view._pendingMove = null;
+        })
         .on_mouse_down("left", (e, c) => {
           c.stop_propagation();
           if (!targetId) return;
-          const mx = e?.position?.x ?? 0;
-          const my = e?.position?.y ?? 0;
+          const mx = windowToLayout(e?.position?.x ?? 0);
+          const my = windowToLayout(e?.position?.y ?? 0);
           const stored = getWindowDimensions(winKind, targetId, 440, 400);
           const hasBounds = typeof e?.bounds?.x === "number" && typeof e?.bounds?.y === "number";
           const hasLocal =
             typeof e?.local_position?.x === "number" && typeof e?.local_position?.y === "number";
           const winX = hasBounds
-            ? Math.max(0, Math.round(e.bounds.x - FRAME_INSET))
+            ? Math.max(0, Math.round(windowToLayout(e.bounds.x) - FRAME_INSET))
             : hasLocal
-              ? Math.max(0, Math.round(mx - e.local_position.x - FRAME_INSET))
+              ? Math.max(0, Math.round(mx - windowToLayout(e.local_position.x) - FRAME_INSET))
               : typeof stored.rec?.x === "number"
                 ? stored.rec.x
                 : Math.max(6, Math.round(mx - 120));
           const winY = hasBounds
-            ? Math.max(0, Math.round(e.bounds.y - FRAME_INSET))
+            ? Math.max(0, Math.round(windowToLayout(e.bounds.y) - FRAME_INSET))
             : hasLocal
-              ? Math.max(0, Math.round(my - e.local_position.y - FRAME_INSET))
+              ? Math.max(0, Math.round(my - windowToLayout(e.local_position.y) - FRAME_INSET))
               : typeof stored.rec?.y === "number"
                 ? stored.rec.y
                 : Math.max(6, Math.round(my - 14));
 
+          view._pendingMove = {
+            winX,
+            winY,
+            startW: stored.width,
+            startH: stored.height,
+            startMouseX: mx,
+            startMouseY: my,
+            startedAt: Date.now(),
+          };
+        })
+        .on_mouse_move((e) => {
+          const pm = view._pendingMove;
+          if (!pm || !e?.position || !targetId) return;
+          if (Date.now() - (pm.startedAt || 0) > 650) {
+            view._pendingMove = null;
+            return;
+          }
+          const mx = windowToLayout(e.position.x);
+          const my = windowToLayout(e.position.y);
+          if (Math.hypot(mx - pm.startMouseX, my - pm.startMouseY) < DRAG_THRESHOLD) {
+            return;
+          }
+          view._pendingMove = null;
           openOverlay({
             kind: "window",
             frame: "none",
@@ -168,25 +196,29 @@ export function renderToolwin(view, _cx) {
               winKind,
               targetId,
               targetOverlayId: overlayId,
-              winX,
-              winY,
-              startW: stored.width,
-              startH: stored.height,
-              startMouseX: mx,
-              startMouseY: my,
+              winX: pm.winX,
+              winY: pm.winY,
+              startW: pm.startW,
+              startH: pm.startH,
+              startMouseX: pm.startMouseX,
+              startMouseY: pm.startMouseY,
             },
           });
         })
+        .on_mouse_up("left", () => {
+          view._pendingMove = null;
+        })
         .on_mouse_down("right", (e, c) => {
           c.stop_propagation();
+          view._pendingMove = null;
           if (!targetId) return;
           const vp = getViewportDims();
           openContextPopup({
             kind: "taskbar",
             targetKind: winKind,
             targetId,
-            x: e?.position?.x,
-            y: e?.position?.y,
+            x: typeof e?.position?.x === "number" ? windowToLayout(e.position.x) : undefined,
+            y: typeof e?.position?.y === "number" ? windowToLayout(e.position.y) : undefined,
             vpW: vp.w,
             vpH: vp.h,
           });

@@ -13,8 +13,10 @@ import {
   CLEAR,
   computeSnapRect,
   getTopSafeMargin,
+  getUiZoom,
   getViewportDims,
   MONO,
+  windowToLayout,
   withAlpha,
 } from "../state.js";
 
@@ -248,8 +250,9 @@ export function renderResizer(view, _cx) {
     .on_scroll_wheel((_e, c) => c.stop_propagation())
     .on_size_change((sz, c) => {
       if (sz && sz.width > 120 && sz.height > 120) {
-        view.vpW = sz.width;
-        view.vpH = sz.height;
+        const uz = getUiZoom();
+        view.vpW = Math.max(480, Math.round(sz.width / uz));
+        view.vpH = Math.max(320, Math.round(sz.height / uz));
         view._measured = true;
         c?.notify?.();
       }
@@ -266,15 +269,18 @@ export function renderResizer(view, _cx) {
     })
     .on_mouse_move((e, c) => {
       if (e?.position) {
-        view.curMouseX = e.position.x;
-        view.curMouseY = e.position.y;
+        view.curMouseX = windowToLayout(e.position.x);
+        view.curMouseY = windowToLayout(e.position.y);
         view._resizerShift = Boolean(e?.modifiers?.shift);
         c.notify();
       }
     })
     .on_mouse_up("left", (e, c) => {
       c.stop_propagation();
-      commit(e?.position || null, Boolean(e?.modifiers?.shift));
+      const pos = e?.position
+        ? { x: windowToLayout(e.position.x), y: windowToLayout(e.position.y) }
+        : null;
+      commit(pos, Boolean(e?.modifiers?.shift));
     })
     .on_key_down((e, c) => {
       if (e?.key === "escape" || e?.keystroke === "escape") {
