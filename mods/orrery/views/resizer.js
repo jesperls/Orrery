@@ -1,9 +1,9 @@
-// Orrery Full-Screen 60fps Live Wireframe Move & 8-Way Resize Overlay (`role: "resizer"`).
+// Orrery Full-Screen 60fps Live Wireframe Move, Edge-Snap & 8-Way Resize Overlay (`role: "resizer"`).
 // Supports two seamless modes:
-//   - `mode: "move"`   : Titlebar drag — tracks exact screen `(x, y)` and syncs true world `(wx, wy)`
+//   - `mode: "move"`   : Titlebar drag — tracks exact screen `(x, y)` with optional Left/Right/Full
+//                        edge-snap zones (hold Shift to bypass snap) and syncs true world `(wx, wy)`
 //   - `mode: "resize"` : 8-way border/corner resize (`n|s|e|w|ne|nw|se|sw`) anchoring opposite edge
-// Renders a crisp 1px amber wireframe outline + coordinate/size badge across the full viewport
-// (no bottom taskbar reserve!). Commits on left mouse-up; right-click or Escape cancels.
+// Commits on left mouse-up (only if dragged >= 4px); right-click or Escape cancels.
 
 import { div } from "gpui-kit";
 import { closeOverlay, props, theme } from "herdr";
@@ -11,19 +11,21 @@ import {
   applyWindowMove,
   applyWindowResize,
   CLEAR,
+  computeSnapRect,
   getTopSafeMargin,
   getViewportDims,
   MONO,
   withAlpha,
 } from "../state.js";
 
-const EDGE_MARGIN = 8;
+const EDGE_MARGIN = 6;
 const MOVE_THRESHOLD = 4;
+const SNAP_EDGE_PX = 14;
 
 function minDimsForKind(winKind) {
-  if (winKind === "note") return { minW: 260, minH: 180 };
-  if (winKind === "tool") return { minW: 280, minH: 200 };
-  return { minW: 300, minH: 200 };
+  if (winKind === "note") return { minW: 240, minH: 160 };
+  if (winKind === "tool") return { minW: 260, minH: 180 };
+  return { minW: 260, minH: 180 };
 }
 
 function applyCursor(el, mode, dir) {
@@ -34,27 +36,28 @@ function applyCursor(el, mode, dir) {
   return el.cursor_ew_resize();
 }
 
-function computePreviewRect(view, p, overridePos = null) {
+function computePreviewRect(view, p, overridePos = null, shiftHeld = false) {
   const vp = getViewportDims();
-  const vpW = Math.max(480, view.vpW || vp.w || 1600);
-  const vpH = Math.max(320, view.vpH || vp.h || 1000);
+  // ONLY trust `view.vpW` after `on_size_change` has actually measured this resizer overlay!
+  const vpW = Math.max(480, view._measured && view.vpW > 120 ? view.vpW : vp.w || 1600);
+  const vpH = Math.max(320, view._measured && view.vpH > 120 ? view.vpH : vp.h || 1000);
   const { minW, minH } = minDimsForKind(p.winKind);
   const mode = p.mode === "move" ? "move" : "resize";
   const dir = typeof p.dir === "string" && p.dir ? p.dir : "se";
 
   const topM = getTopSafeMargin();
-  const startX =
-    typeof p.winX === "number" && Number.isFinite(p.winX)
-      ? Math.max(EDGE_MARGIN, Math.round(p.winX))
-      : EDGE_MARGIN;
-  const startY =
-    typeof p.winY === "number" && Number.isFinite(p.winY)
-      ? Math.max(topM, Math.round(p.winY))
-      : topM;
   const maxAllowedW = Math.max(minW, vpW - EDGE_MARGIN * 2);
   const maxAllowedH = Math.max(minH, vpH - topM - EDGE_MARGIN);
   const startW = Math.max(minW, Math.min(maxAllowedW, Math.round(p.startW || 600)));
   const startH = Math.max(minH, Math.min(maxAllowedH, Math.round(p.startH || 400)));
+  const startX =
+    typeof p.winX === "number" && Number.isFinite(p.winX)
+      ? Math.max(EDGE_MARGIN, Math.min(Math.max(EDGE_MARGIN, vpW - startW - EDGE_MARGIN), Math.round(p.winX)))
+      : EDGE_MARGIN;
+  const startY =
+    typeof p.winY === "number" && Number.isFinite(p.winY)
+      ? Math.max(topM, Math.min(Math.max(topM, vpH - startH - EDGE_MARGIN), Math.round(p.winY)))
+      : topM;
   const startMX = typeof p.startMouseX === "number" ? p.startMouseX : 0;
   const startMY = typeof p.startMouseY === "number" ? p.startMouseY : 0;
 
@@ -78,9 +81,61 @@ function computePreviewRect(view, p, overridePos = null) {
   const maxBottom = Math.max(topM + minH, vpH - EDGE_MARGIN);
 
   if (mode === "move") {
-    const newX = Math.max(EDGE_MARGIN, Math.min(Math.max(EDGE_MARGIN, vpW - startW - EDGE_MARGIN), Math.round(startX + dx)));
-    const newY = Math.max(topM, Math.min(Math.max(topM, vpH - startH - EDGE_MARGIN), Math.round(startY + dy)));
-    return { newX, newY, newW: startW, newH: startH, mode, dir, movedDist };
+    // Subtle magnetic edge-snap zones when dragging close to screen perimeter (hold Shift to bypass)
+    if (!shiftHeld && movedDist >= 24 && vpW >= 720) {
+      if (curMX <= SNAP_EDGE_PX) {
+        const snap = computeSnapRect("left", vpW, vpH);
+        return {
+          newX: snap.x,
+          newY: snap.y,
+          newW: snap.width,
+          newH: snap.height,
+          mode,
+          dir,
+          movedDist,
+          snapZone: "left",
+          tileMode: snap.tileMode,
+        };
+      }
+      if (curMX >= vpW - SNAP_EDGE_PX) {
+        const snap = computeSnapRect("right", vpW, vpH);
+        return {
+          newX: snap.x,
+          newY: snap.y,
+          newW: snap.width,
+          newH: snap.height,
+          mode,
+          dir,
+          movedDist,
+          snapZone: "right",
+          tileMode: snap.tileMode,
+        };
+      }
+      if (curMY <= Math.max(10, Math.min(topM, 18)) && dy < -18) {
+        const snap = computeSnapRect("full", vpW, vpH);
+        return {
+          newX: snap.x,
+          newY: snap.y,
+          newW: snap.width,
+          newH: snap.height,
+          mode,
+          dir,
+          movedDist,
+          snapZone: "full",
+          tileMode: snap.tileMode,
+        };
+      }
+    }
+
+    const newX = Math.max(
+      EDGE_MARGIN,
+      Math.min(Math.max(EDGE_MARGIN, vpW - startW - EDGE_MARGIN), Math.round(startX + dx))
+    );
+    const newY = Math.max(
+      topM,
+      Math.min(Math.max(topM, vpH - startH - EDGE_MARGIN), Math.round(startY + dy))
+    );
+    return { newX, newY, newW: startW, newH: startH, mode, dir, movedDist, snapZone: "", tileMode: "custom" };
   }
 
   let newX = startX;
@@ -112,16 +167,23 @@ function computePreviewRect(view, p, overridePos = null) {
     newY = Math.max(topM, Math.round(bottomEdge - newH));
   }
 
-  return { newX, newY, newW, newH, mode, dir, movedDist };
+  return { newX, newY, newW, newH, mode, dir, movedDist, snapZone: "", tileMode: "custom" };
 }
 
 export function renderResizer(view, _cx) {
   const t = theme() ?? {};
   const p = props() ?? {};
   const overlayId = p.overlay || "";
-  const accent = t.accent || "#e8a849";
+  const accent = t.accent || "#e8aa4c";
+  const snapColor = t.done || "#5ad6ba";
 
-  const { newX, newY, newW, newH, mode, dir, movedDist } = computePreviewRect(view, p);
+  const shiftHeld = Boolean(view._resizerShift);
+  const { newX, newY, newW, newH, mode, dir, movedDist, snapZone } = computePreviewRect(
+    view,
+    p,
+    null,
+    shiftHeld
+  );
 
   const cancel = () => {
     if (overlayId) {
@@ -133,8 +195,8 @@ export function renderResizer(view, _cx) {
     }
   };
 
-  const commit = (overridePos = null) => {
-    const finalRect = computePreviewRect(view, p, overridePos);
+  const commit = (overridePos = null, modShift = false) => {
+    const finalRect = computePreviewRect(view, p, overridePos, Boolean(modShift || view._resizerShift));
     cancel();
     if (!p.targetId) return;
     if (finalRect.movedDist < MOVE_THRESHOLD) return;
@@ -146,7 +208,11 @@ export function renderResizer(view, _cx) {
         finalRect.newY,
         finalRect.newW,
         finalRect.newH,
-        p.targetOverlayId || null
+        p.targetOverlayId || null,
+        {
+          snapped: Boolean(finalRect.snapZone),
+          tileMode: finalRect.tileMode || "custom",
+        }
       );
     } else {
       applyWindowResize(
@@ -162,7 +228,17 @@ export function renderResizer(view, _cx) {
   };
 
   const showWireframe = movedDist >= MOVE_THRESHOLD;
-  const badgeText = mode === "move" ? `${newX}, ${newY}` : `${newW} × ${newH}`;
+  const isSnap = Boolean(snapZone);
+  const outlineCol = isSnap ? snapColor : accent;
+  const badgeText = isSnap
+    ? snapZone === "left"
+      ? "SNAP LEFT  ·  50%"
+      : snapZone === "right"
+        ? "SNAP RIGHT  ·  50%"
+        : "SNAP FULL"
+    : mode === "move"
+      ? `${newX}, ${newY}`
+      : `${newW} × ${newH}`;
 
   let root = div()
     .id("orrery-resizer-capture")
@@ -170,15 +246,17 @@ export function renderResizer(view, _cx) {
     .size_full()
     .bg(CLEAR)
     .on_scroll_wheel((_e, c) => c.stop_propagation())
-    .on_size_change((sz) => {
+    .on_size_change((sz, c) => {
       if (sz && sz.width > 120 && sz.height > 120) {
         view.vpW = sz.width;
         view.vpH = sz.height;
+        view._measured = true;
+        c?.notify?.();
       }
     })
     .on_mouse_down("left", (_e, c) => {
       c.stop_propagation();
-      if (Date.now() - (view.resizerOpenedAt || 0) > 160) {
+      if (Date.now() - (view.resizerOpenedAt || 0) > 140) {
         cancel();
       }
     })
@@ -190,12 +268,13 @@ export function renderResizer(view, _cx) {
       if (e?.position) {
         view.curMouseX = e.position.x;
         view.curMouseY = e.position.y;
+        view._resizerShift = Boolean(e?.modifiers?.shift);
         c.notify();
       }
     })
     .on_mouse_up("left", (e, c) => {
       c.stop_propagation();
-      commit(e?.position || null);
+      commit(e?.position || null, Boolean(e?.modifiers?.shift));
     })
     .on_key_down((e, c) => {
       if (e?.key === "escape" || e?.keystroke === "escape") {
@@ -216,24 +295,24 @@ export function renderResizer(view, _cx) {
           .w(newW)
           .h(newH)
           .border_1()
-          .border_color(accent)
-          .bg(withAlpha(accent, "12"))
+          .border_color(outlineCol)
+          .bg(withAlpha(outlineCol, isSnap ? "1A" : "10"))
           .child(
             div()
               .id("orrery-resizer-badge")
               .absolute()
-              .right(6)
-              .bottom(6)
-              .px(7)
-              .py(2)
-              .bg(t.popover || "#0e1524")
+              .right(8)
+              .bottom(8)
+              .px(8)
+              .py(3)
+              .bg(t.popover || "#111a2e")
               .border_1()
-              .border_color(accent)
+              .border_color(outlineCol)
               .font_family(MONO)
-              .text_size(11)
-              .line_height("15px")
+              .text_size(10)
+              .line_height("14px")
               .font_bold()
-              .text_color(accent)
+              .text_color(outlineCol)
               .whitespace_nowrap()
               .child(badgeText)
           )

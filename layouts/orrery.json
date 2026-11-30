@@ -3,7 +3,7 @@
   "type": "stack",
   "active": "cosmos",
   "titlebar": "none",
-  "traffic_lights": [12, 8],
+  "traffic_lights": [12, 10],
   "theme": "orrery",
   "font": "JetBrains Mono",
   "font_size": 14,
@@ -33,9 +33,9 @@
         {
           "id": "topbar",
           "type": "block",
-          "size": { "px": 28 },
-          "min": 28,
-          "max": 28,
+          "size": { "px": 34 },
+          "min": 34,
+          "max": 34,
           "window_drag": true,
           "background": "chrome",
           "content": {
@@ -56,7 +56,7 @@
               "content": {
                 "tab": "active",
                 "pane": {
-                  "gap": 4,
+                  "gap": 6,
                   "radius": 0,
                   "background": "background",
                   "lone": true,
@@ -67,7 +67,7 @@
                       "mod": "orrery",
                       "props": { "role": "pane" }
                     },
-                    "height": 22,
+                    "height": 26,
                     "position": "top",
                     "reveal": "always"
                   }

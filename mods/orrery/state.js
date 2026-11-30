@@ -53,7 +53,8 @@ export const MIN_ZOOM = 0.30;
 export const MAX_ZOOM = 1.0;
 export const LIVE_ZOOM_MIN = 0.995; // Native Herdr overlays mount ONLY at 100% so zoomed terminals NEVER SIGWINCH or jump font size!
 
-const EDGE_PX = 5;
+export const EDGE_PX = 4;
+export const BOTTOM_SAFE_PX = 54;
 
 export const TOOL_META = {
   files: { id: "files", title: "Files", short: "Files", glyph: "F" },
@@ -120,8 +121,8 @@ export function setViewportDims(w, h) {
   if (
     !prev ||
     typeof prev !== "object" ||
-    Math.abs((prev.w || 0) - rw) >= 4 ||
-    Math.abs((prev.h || 0) - rh) >= 4
+    Math.abs((prev.w || 0) - rw) >= 1 ||
+    Math.abs((prev.h || 0) - rh) >= 1
   ) {
     setShared(VP_KEY, { w: rw, h: rh });
   }
@@ -135,10 +136,10 @@ export function getViewportDims() {
   return { ...localViewport };
 }
 
-// --- Always-On-Top Bottom-Left `≡` Corner Orb & `kind: "popup"` Overlays ---
+// --- Always-On-Top Bottom-Left Command Dock (`≡ | +`) & `kind: "popup"` Overlays ---
 
-const MENU_BTN_W = 36;
-const MENU_BTN_H = 36;
+const MENU_BTN_W = 68;
+const MENU_BTN_H = 32;
 const MENU_BTN_INSET = 12;
 
 function readMenuBtnState() {
@@ -279,10 +280,19 @@ export function toggleLauncherPopup(vpW, vpH, opts = {}) {
   const vp = getViewportDims();
   const w = Math.max(360, Math.round(vpW || vp.w || 1600));
   const h = Math.max(260, Math.round(vpH || vp.h || 1000));
-  const popupW = Math.min(310, Math.max(220, w - 24));
-  const popupH = Math.min(480, Math.max(180, h - 68));
+  const topM = getTopSafeMargin();
+  const popupW = Math.min(316, Math.max(240, w - 24));
+  // Estimate content height cleanly so launcher never leaves an awkward empty void or clips off-screen
+  const openWinCnt =
+    Object.keys(readOpenWins()).length +
+    Object.values(readOpenTools()).filter((r) => r && !r.minimized).length +
+    Object.values(readOpenNotes()).filter((r) => r && !r.minimized).length;
+  const spCnt = (spaces() || []).length;
+  const estH = 310 + Math.min(5, openWinCnt) * 28 + (openWinCnt > 0 ? 30 : 0) + Math.min(6, spCnt) * 28;
+  const maxPopupH = Math.max(200, h - topM - 60);
+  const popupH = Math.min(Math.max(320, estH), Math.min(540, maxPopupH));
   const atX = 12;
-  const atY = Math.max(12, h - popupH - 56);
+  const atY = Math.max(topM, h - popupH - 52);
 
   const overlayId = openOverlay({
     kind: "popup",
@@ -477,9 +487,13 @@ export function getTopSafeMargin() {
   const w = win?.();
   if (w?.platform === "macos" && w?.titlebar === "none" && !w?.fullscreen) {
     const uiZoom = Number(settings?.()?.zoom) || 1;
-    return Math.max(28, Math.round(34 / Math.max(0.5, uiZoom)));
+    return Math.max(30, Math.round(36 / Math.max(0.5, uiZoom)));
   }
-  return 8;
+  return 10;
+}
+
+export function getBottomSafeMargin() {
+  return BOTTOM_SAFE_PX;
 }
 
 // Vast unified world-space cosmic bounds centered around home `[0..vpW, 0..vpH]`.
@@ -533,19 +547,27 @@ export function readCamera() {
       camX: typeof raw.camX === "number" && Number.isFinite(raw.camX) ? Math.round(raw.camX) : 0,
       camY: typeof raw.camY === "number" && Number.isFinite(raw.camY) ? Math.round(raw.camY) : 0,
       zoom: clampZoom(typeof raw.zoom === "number" ? raw.zoom : 1.0),
+      seq: typeof raw.seq === "number" && Number.isFinite(raw.seq) ? raw.seq : 0,
     };
   }
-  return { camX: 0, camY: 0, zoom: 1.0 };
+  return { camX: 0, camY: 0, zoom: 1.0, seq: 0 };
 }
 
-export function writeCamera(camX, camY, zoom = 1.0) {
+export function writeCamera(camX, camY, zoom = 1.0, opts = {}) {
+  const prev = readCamera();
+  const nextSeq = opts?.external ? (prev.seq || 0) + 1 : prev.seq || 0;
   const next = {
     camX: Math.round(Number.isFinite(camX) ? camX : 0),
     camY: Math.round(Number.isFinite(camY) ? camY : 0),
     zoom: clampZoom(zoom),
+    seq: nextSeq,
   };
-  const prev = readCamera();
-  if (prev.camX !== next.camX || prev.camY !== next.camY || Math.abs(prev.zoom - next.zoom) > 0.001) {
+  if (
+    prev.camX !== next.camX ||
+    prev.camY !== next.camY ||
+    Math.abs(prev.zoom - next.zoom) > 0.001 ||
+    prev.seq !== next.seq
+  ) {
     setShared(CAM_KEY, next);
   }
   return next;
@@ -1063,7 +1085,7 @@ function buildFramedWindowLayout({
   borderColor = "border",
   isFocused = false,
   background = "background",
-  titleH = 28,
+  titleH = 30,
   titleProps,
   bodyContent,
   winKind,
@@ -1072,7 +1094,16 @@ function buildFramedWindowLayout({
   width,
   height,
 }) {
-  const edgeMeta = { winKind, targetId, winKey, width, height };
+  const edgeMeta = {
+    winKind,
+    targetId,
+    winKey,
+    width,
+    height,
+    titleH,
+    bodyBg: background,
+    isFocused: Boolean(isFocused),
+  };
   const resolvedBorder = isFocused ? "accent" : borderColor;
   return {
     type: "column",
@@ -1364,26 +1395,52 @@ export function reconcileOverlaysOnMount(vpW, vpH, cam) {
   ensureMenuButtonOnTop(vpW, vpH);
 }
 
-function clampWindowRect(x, y, width, height, vpW, vpH, minW = 280, minH = 200) {
+function clampWindowRect(x, y, width, height, vpW, vpH, minW = 240, minH = 160, bottomPad = 6) {
   const topM = getTopSafeMargin();
-  const maxW = Math.max(minW, vpW - 16);
-  const maxH = Math.max(minH, vpH - topM - 8);
-  const cw = Math.max(minW, Math.min(maxW, Math.round(width)));
-  const ch = Math.max(minH, Math.min(maxH, Math.round(height)));
-  const maxX = Math.max(8, vpW - cw - 8);
-  const maxY = Math.max(topM, vpH - ch - 8);
-  const cx = Math.max(8, Math.min(maxX, Math.round(x)));
+  const sidePad = 6;
+  const effMinW = Math.min(minW, Math.max(180, vpW - sidePad * 2));
+  const effMinH = Math.min(minH, Math.max(120, vpH - topM - bottomPad));
+  const maxW = Math.max(effMinW, vpW - sidePad * 2);
+  const maxH = Math.max(effMinH, vpH - topM - bottomPad);
+  const cw = Math.max(effMinW, Math.min(maxW, Math.round(width)));
+  const ch = Math.max(effMinH, Math.min(maxH, Math.round(height)));
+  const maxX = Math.max(sidePad, vpW - cw - sidePad);
+  const maxY = Math.max(topM, vpH - ch - bottomPad);
+  const cx = Math.max(sidePad, Math.min(maxX, Math.round(x)));
   const cy = Math.max(topM, Math.min(maxY, Math.round(y)));
   return { x: cx, y: cy, width: cw, height: ch };
 }
 
+export function computeSnapRect(zone, vpW, vpH) {
+  const w = Math.max(480, Math.round(vpW || getViewportDims().w || 1600));
+  const h = Math.max(320, Math.round(vpH || getViewportDims().h || 1000));
+  const marginX = 14;
+  const topM = Math.max(14, getTopSafeMargin());
+  const bottomM = getBottomSafeMargin();
+  const gap = 10;
+  const usableW = Math.max(300, w - marginX * 2);
+  const usableH = Math.max(200, h - topM - bottomM);
+
+  if (zone === "left") {
+    const leftW = Math.floor((usableW - gap) / 2);
+    return { x: marginX, y: topM, width: leftW, height: usableH, tileMode: "left" };
+  }
+  if (zone === "right") {
+    const leftW = Math.floor((usableW - gap) / 2);
+    const rightW = usableW - gap - leftW;
+    return { x: marginX + leftW + gap, y: topM, width: rightW, height: usableH, tileMode: "right-half" };
+  }
+  return { x: marginX, y: topM, width: usableW, height: usableH, tileMode: "full" };
+}
+
 export function computeTileGeometry(tile, vpW, vpH, custom = null) {
-  const w = Math.max(640, Math.round(vpW || getViewportDims().w || 1600));
-  const h = Math.max(420, Math.round(vpH || getViewportDims().h || 1000));
-  const margin = 16;
-  const topM = Math.max(margin, getTopSafeMargin());
-  const gap = 12;
-  const fullH = Math.max(260, h - topM - margin);
+  const w = Math.max(480, Math.round(vpW || getViewportDims().w || 1600));
+  const h = Math.max(320, Math.round(vpH || getViewportDims().h || 1000));
+  const marginX = 14;
+  const topM = Math.max(14, getTopSafeMargin());
+  const bottomM = getBottomSafeMargin();
+  const usableW = Math.max(300, w - marginX * 2);
+  const usableH = Math.max(200, h - topM - bottomM);
 
   if (
     custom &&
@@ -1392,82 +1449,96 @@ export function computeTileGeometry(tile, vpW, vpH, custom = null) {
     typeof custom.x === "number" &&
     typeof custom.y === "number"
   ) {
-    const rect = clampWindowRect(custom.x, custom.y, custom.width, custom.height, w, h, 300, 200);
-    return {
-      tileMode: tile || "custom",
-      ...rect,
-    };
+    const rect = clampWindowRect(custom.x, custom.y, custom.width, custom.height, w, h, 240, 160, 6);
+    return { tileMode: tile || "custom", ...rect };
   }
 
-  if (tile === "left") {
-    const availW = w - margin * 2 - gap;
-    const rect = clampWindowRect(margin, topM, Math.max(360, Math.floor(availW / 2)), fullH, w, h, 300, 200);
-    return { tileMode: "left", ...rect };
-  }
-
-  if (tile === "right-half") {
-    const availW = w - margin * 2 - gap;
-    const leftW = Math.floor(availW / 2);
-    const rect = clampWindowRect(margin + leftW + gap, topM, Math.max(360, availW - leftW), fullH, w, h, 300, 200);
-    return { tileMode: "right-half", ...rect };
-  }
+  if (tile === "left") return computeSnapRect("left", w, h);
+  if (tile === "right-half") return computeSnapRect("right", w, h);
+  if (tile === "full") return computeSnapRect("full", w, h);
 
   if (tile === "center") {
+    const cw = Math.min(1080, Math.max(360, Math.round(usableW * 0.72)));
+    const ch = Math.min(820, Math.max(240, Math.round(usableH * 0.9)));
     const rect = clampWindowRect(
-      Math.round(w * 0.16),
-      Math.max(20, topM),
-      Math.max(440, Math.round(w * 0.68)),
-      Math.max(260, h - topM - 24),
+      Math.round((w - cw) / 2),
+      topM + Math.round((usableH - ch) / 2),
+      cw,
+      ch,
       w,
       h,
-      300,
-      200
+      240,
+      160,
+      bottomM
     );
     return { tileMode: "center", ...rect };
   }
 
-  // Default single-window "right": sleek spacious viewport leaving left cosmos planetoids open.
-  const rect = clampWindowRect(
-    Math.round(w * 0.42),
-    topM,
-    Math.max(400, Math.round(w * 0.565)),
-    fullH,
-    w,
-    h,
-    300,
-    200
-  );
-  return { tileMode: "right", ...rect };
+  // Default single-window "right": sleek spacious stage leaving left cosmos planetoids open on landscape.
+  const isLandscape = w >= 980 && w / Math.max(1, h) >= 1.15;
+  if (!isLandscape) {
+    return { tileMode: "full", x: marginX, y: topM, width: usableW, height: usableH };
+  }
+  const winW = Math.min(1220, Math.max(460, Math.round(usableW * 0.62)));
+  const winX = Math.max(marginX, w - marginX - winW);
+  return { tileMode: "right", x: winX, y: topM, width: winW, height: usableH };
 }
 
 function computeCascadeGeometry(openCount, vpW, vpH) {
-  const w = Math.max(640, Math.round(vpW || getViewportDims().w || 1600));
-  const h = Math.max(420, Math.round(vpH || getViewportDims().h || 1000));
+  const w = Math.max(480, Math.round(vpW || getViewportDims().w || 1600));
+  const h = Math.max(320, Math.round(vpH || getViewportDims().h || 1000));
+  const marginX = 16;
+  const topM = Math.max(14, getTopSafeMargin());
+  const bottomM = getBottomSafeMargin();
+  const usableW = Math.max(300, w - marginX * 2);
+  const usableH = Math.max(200, h - topM - bottomM);
+  const isLandscape = w >= 980 && w / Math.max(1, h) >= 1.15;
 
-  // 1st open terminal: comfortable spacious spot on the right, leaving planetoids wide open on the left.
+  // 1st open terminal: comfortable right-hand stage leaving planetoids visible on landscape,
+  // or clean centered frame on narrow/portrait screens.
   if (openCount === 0) {
-    const winW = Math.min(1240, Math.max(420, Math.round(w * 0.50)));
-    const winH = Math.min(920, Math.max(300, Math.round(h * 0.80)));
+    if (!isLandscape) {
+      const winW = Math.min(840, Math.round(usableW * 0.94));
+      const winH = Math.min(720, Math.round(usableH * 0.78));
+      const rect = clampWindowRect(
+        Math.round((w - winW) / 2),
+        topM + Math.round((usableH - winH) * 0.55),
+        winW,
+        winH,
+        w,
+        h,
+        240,
+        160,
+        bottomM
+      );
+      return { tileMode: "center", ...rect };
+    }
+    const winW = Math.min(1160, Math.max(460, Math.round(usableW * 0.56)));
+    const winH = Math.min(900, Math.max(280, Math.round(usableH * 0.94)));
     const rect = clampWindowRect(
-      Math.max(24, w - winW - 24),
-      Math.max(16, Math.round((h - winH) * 0.35)),
+      w - marginX - winW,
+      topM + Math.round((usableH - winH) * 0.45),
       winW,
       winH,
       w,
       h,
-      300,
-      200
+      240,
+      160,
+      bottomM
     );
     return { tileMode: "right", ...rect };
   }
 
-  // Subsequent terminals: clean, comfortably-sized spatial window without overtaking the whole screen.
-  const offset = (openCount % 6) * 32;
-  const baseW = Math.min(1020, Math.max(420, Math.round(w * 0.44)));
-  const baseH = Math.min(760, Math.max(280, Math.round(h * 0.62)));
-  const rawX = Math.round((w - baseW) * 0.5) + offset;
-  const rawY = Math.max(24, Math.round((h - baseH) * 0.42)) + offset;
-  const rect = clampWindowRect(rawX, rawY, baseW, baseH, w, h, 300, 200);
+  // Subsequent terminals: crisp stepped cascade strictly within safe bounds.
+  const step = Math.min(28, Math.max(16, Math.round(Math.min(usableW, usableH) * 0.032)));
+  const idx = openCount % 6;
+  const baseW = isLandscape
+    ? Math.min(980, Math.max(420, Math.round(usableW * 0.48)))
+    : Math.min(780, Math.round(usableW * 0.88));
+  const baseH = Math.min(740, Math.max(240, Math.round(usableH * 0.72)));
+  const rawX = Math.round(marginX + (usableW - baseW) * 0.36) + idx * step;
+  const rawY = Math.round(topM + (usableH - baseH) * 0.25) + idx * step;
+  const rect = clampWindowRect(rawX, rawY, baseW, baseH, w, h, 240, 160, bottomM);
   return { tileMode: "cascade", ...rect };
 }
 
@@ -1489,14 +1560,15 @@ function openTerminalWindowDirect(addr, opts = {}) {
     (typeof opts.y === "number" || typeof opts.at?.y === "number");
   const hasExplicitWorldPos = typeof opts.wx === "number" && typeof opts.wy === "number";
 
-  const forceMove = Boolean(opts.forceMove || opts.tile || hasExplicitRect || opts.at || prev?.suspended);
   let rawX = 0;
   let rawY = 0;
   let geom;
   if (hasExplicitRect) {
     rawX = typeof opts.x === "number" ? opts.x : opts.at.x;
     rawY = typeof opts.y === "number" ? opts.y : opts.at.y;
-    const rect = clampWindowRect(rawX, rawY, opts.width, opts.height, vpW, vpH, 220, 140);
+    const minW = Math.min(220, Math.round(opts.width));
+    const minH = Math.min(140, Math.round(opts.height));
+    const rect = clampWindowRect(rawX, rawY, opts.width, opts.height, vpW, vpH, minW, minH, 6);
     geom = { tileMode: opts.tile || "custom", ...rect };
   } else if (opts.tile) {
     geom = computeTileGeometry(opts.tile, vpW, vpH, null);
@@ -1506,8 +1578,8 @@ function openTerminalWindowDirect(addr, opts = {}) {
     const topM = getTopSafeMargin();
     const projX = Math.round(prev.wx * z + cam.camX);
     const projY = Math.round(prev.wy * z + cam.camY);
-    const projW = Math.min(Math.max(220, vpW - 16), Math.max(220, Math.round(prev.width * z)));
-    const projH = Math.min(Math.max(140, vpH - topM - 8), Math.max(140, Math.round(prev.height * z)));
+    const projW = Math.min(Math.max(220, vpW - 12), Math.max(220, Math.round(prev.width * z)));
+    const projH = Math.min(Math.max(140, vpH - topM - 6), Math.max(140, Math.round(prev.height * z)));
     // Never teleport an already-placed window out of another sector onto the current screen!
     if (!fitsCleanlyInView(projX, projY, projW, projH, vpW, vpH) && !opts.allowTeleport) {
       if (!opts.skipFocus) {
@@ -1517,7 +1589,7 @@ function openTerminalWindowDirect(addr, opts = {}) {
     }
     rawX = projX;
     rawY = projY;
-    const rect = clampWindowRect(projX, projY, projW, projH, vpW, vpH, 220, 140);
+    const rect = clampWindowRect(projX, projY, projW, projH, vpW, vpH, 220, 140, 6);
     geom = { tileMode: prev.tileMode || "custom", ...rect };
   } else {
     const openCount = Object.keys(openWins).length;
@@ -1526,13 +1598,13 @@ function openTerminalWindowDirect(addr, opts = {}) {
     const projH = Math.max(140, Math.round((opts.worldH || base.height) * z));
     rawX = hasExplicitWorldPos ? Math.round(opts.wx * z + cam.camX) : base.x;
     rawY = hasExplicitWorldPos ? Math.round(opts.wy * z + cam.camY) : base.y;
-    const rect = clampWindowRect(rawX, rawY, projW, projH, vpW, vpH, 220, 140);
+    const rect = clampWindowRect(rawX, rawY, projW, projH, vpW, vpH, 220, 140, 6);
     geom = { tileMode: hasExplicitWorldPos ? "custom" : base.tileMode, ...rect };
   }
 
   const clamped =
     opts.at && !hasExplicitRect
-      ? clampWindowRect(opts.at.x, opts.at.y, geom.width, geom.height, vpW, vpH, 220, 140)
+      ? clampWindowRect(opts.at.x, opts.at.y, geom.width, geom.height, vpW, vpH, 220, 140, 6)
       : geom;
   const at = { x: clamped.x, y: clamped.y };
   const winW = clamped.width;
@@ -1556,13 +1628,13 @@ function openTerminalWindowDirect(addr, opts = {}) {
       ? Math.round(opts.worldW)
       : prev && z < LIVE_ZOOM_MIN
         ? prev.width
-        : Math.max(280, Math.round(winW / z));
+        : Math.max(220, Math.round(winW / z));
   const worldH =
     typeof opts.worldH === "number"
       ? Math.round(opts.worldH)
       : prev && z < LIVE_ZOOM_MIN
         ? prev.height
-        : Math.max(180, Math.round(winH / z));
+        : Math.max(140, Math.round(winH / z));
   const isTileSnap = Boolean(opts.tile && opts.tile !== "custom");
   const scale = clampWinScale(
     isTileSnap ? 1.0 : typeof opts.scale === "number" ? opts.scale : prev?.scale ?? 1.0
@@ -1685,88 +1757,239 @@ export function openTerminalWindow(addr, opts = {}) {
   return openTerminalWindowDirect(addr, opts);
 }
 
+// Compute pixel-exact, overlap-free, aspect-ratio-aware tiling cells for 1..N windows.
+function computeSmartTileCells(count, usableW, usableH, originX, originY, gap) {
+  if (count <= 0) return [];
+  const aspect = usableW / Math.max(1, usableH);
+
+  if (count === 1) {
+    if (usableW >= 960 && aspect >= 1.15) {
+      const winW = Math.min(1220, Math.max(460, Math.round(usableW * 0.62)));
+      return [{ x: originX + usableW - winW, y: originY, w: winW, h: usableH, tileMode: "right" }];
+    }
+    return [{ x: originX, y: originY, w: usableW, h: usableH, tileMode: "full" }];
+  }
+
+  if (count === 2) {
+    if (usableW >= 740 && aspect >= 0.92) {
+      const leftW = Math.floor((usableW - gap) / 2);
+      const rightW = usableW - gap - leftW;
+      return [
+        { x: originX, y: originY, w: leftW, h: usableH, tileMode: "left" },
+        { x: originX + leftW + gap, y: originY, w: rightW, h: usableH, tileMode: "right-half" },
+      ];
+    }
+    const topH = Math.floor((usableH - gap) / 2);
+    const botH = usableH - gap - topH;
+    return [
+      { x: originX, y: originY, w: usableW, h: topH, tileMode: "custom" },
+      { x: originX, y: originY + topH + gap, w: usableW, h: botH, tileMode: "custom" },
+    ];
+  }
+
+  if (count === 3) {
+    // Ultrawide or very short landscape: 3 clean equal columns
+    if ((usableW >= 1650 && aspect >= 1.85) || (usableH < 460 && usableW >= 960)) {
+      const c0 = Math.floor((usableW - gap * 2) / 3);
+      const c1 = Math.floor((usableW - gap * 2 - c0) / 2);
+      const c2 = usableW - gap * 2 - c0 - c1;
+      return [
+        { x: originX, y: originY, w: c0, h: usableH, tileMode: "custom" },
+        { x: originX + c0 + gap, y: originY, w: c1, h: usableH, tileMode: "custom" },
+        { x: originX + c0 + c1 + gap * 2, y: originY, w: c2, h: usableH, tileMode: "custom" },
+      ];
+    }
+    // Standard landscape: 52% master left + 48% 2-stack right
+    if (usableW >= 780 && aspect >= 0.92) {
+      const leftW = Math.round((usableW - gap) * 0.52);
+      const rightW = usableW - gap - leftW;
+      const topH = Math.floor((usableH - gap) / 2);
+      const botH = usableH - gap - topH;
+      return [
+        { x: originX, y: originY, w: leftW, h: usableH, tileMode: "left" },
+        { x: originX + leftW + gap, y: originY, w: rightW, h: topH, tileMode: "custom" },
+        { x: originX + leftW + gap, y: originY + topH + gap, w: rightW, h: botH, tileMode: "custom" },
+      ];
+    }
+    // Portrait / very narrow: 3 equal horizontal rows
+    const r0 = Math.floor((usableH - gap * 2) / 3);
+    const r1 = Math.floor((usableH - gap * 2 - r0) / 2);
+    const r2 = usableH - gap * 2 - r0 - r1;
+    return [
+      { x: originX, y: originY, w: usableW, h: r0, tileMode: "custom" },
+      { x: originX, y: originY + r0 + gap, w: usableW, h: r1, tileMode: "custom" },
+      { x: originX, y: originY + r0 + r1 + gap * 2, w: usableW, h: r2, tileMode: "custom" },
+    ];
+  }
+
+  // 4+ windows: choose (cols, rows) that produces the most readable terminal aspect ratio (~1.25),
+  // AND expand the last row evenly across 100% width so odd counts (5, 7, ...) never leave dead holes!
+  let bestCols = 2;
+  let bestScore = Infinity;
+  const maxCols = Math.min(count, Math.max(2, Math.floor((usableW + gap) / 260)));
+  for (let c = 1; c <= maxCols; c++) {
+    const r = Math.ceil(count / c);
+    const cw = (usableW - gap * (c - 1)) / c;
+    const ch = (usableH - gap * (r - 1)) / r;
+    if (cw < 200 || ch < 130) continue;
+    const cellAspect = cw / Math.max(1, ch);
+    const score = Math.abs(Math.log(cellAspect / 1.25)) + (c * r - count) * 0.08;
+    if (score < bestScore) {
+      bestScore = score;
+      bestCols = c;
+    }
+  }
+
+  const rows = Math.ceil(count / bestCols);
+  const cells = [];
+  let rowY = originY;
+  let remaining = count;
+
+  for (let r = 0; r < rows; r++) {
+    const rowsLeft = rows - r;
+    const rowH =
+      r === rows - 1
+        ? originY + usableH - rowY
+        : Math.floor((originY + usableH - rowY - gap * (rowsLeft - 1)) / rowsLeft);
+    const itemsInRow = r === rows - 1 ? remaining : bestCols;
+    let colX = originX;
+    for (let c = 0; c < itemsInRow; c++) {
+      const colsLeft = itemsInRow - c;
+      const cellW =
+        c === itemsInRow - 1
+          ? originX + usableW - colX
+          : Math.floor((originX + usableW - colX - gap * (colsLeft - 1)) / colsLeft);
+      cells.push({ x: colX, y: rowY, w: cellW, h: rowH, tileMode: "custom" });
+      colX += cellW + gap;
+    }
+    rowY += rowH + gap;
+    remaining -= itemsInRow;
+  }
+
+  return cells;
+}
+
 export function tileAllOpenWindows(vpW, vpH, opts = {}) {
   if (isFocusMode()) return 0;
   const openWins = pruneOpenWindows();
   const liveTerms = new Set((terminals() || []).map((tm) => tm?.address).filter(Boolean));
-  const ordered = Object.keys(openWins).filter((addr) => liveTerms.size === 0 || liveTerms.has(addr));
+  const termAddrs = Object.keys(openWins).filter((addr) => liveTerms.size === 0 || liveTerms.has(addr));
 
   for (const extra of opts.extraAddrs || []) {
-    if (extra && !ordered.includes(extra)) {
-      ordered.push(extra);
+    if (extra && !termAddrs.includes(extra)) {
+      termAddrs.push(extra);
     }
   }
 
-  if (ordered.length === 0) return 0;
+  // Collect visible tools & notes too so tiling NEVER buries open desktop tools underneath terminals
+  const openTools = readOpenTools();
+  const visibleTools = TOOL_ORDER.filter((k) => {
+    const r = openTools[k];
+    return r && !r.minimized && (r.overlayId || r.suspended);
+  });
+  const openNotes = readOpenNotes();
+  const visibleNotes = Object.keys(openNotes).filter((nid) => {
+    const r = openNotes[nid];
+    return r && !r.minimized && (r.overlayId || r.suspended);
+  });
 
-  const vp = getViewportDims();
-  const w = Math.max(640, Math.round(vpW || vp.w || 1600));
-  const h = Math.max(420, Math.round(vpH || vp.h || 1000));
-  const cam = readCamera();
-  const z = cam.zoom || 1.0;
-  const prevFocused = opts.focusAddr || focused()?.terminal || null;
-  const focusAddr = prevFocused && ordered.includes(prevFocused) ? prevFocused : ordered[0];
-
-  const margin = 16;
-  const topM = Math.max(margin, getTopSafeMargin());
-  const gap = 12;
-  const usableH = Math.max(260, h - topM - margin);
-  const placeCell = (addr, x, y, cellW, cellH, tileMode) =>
-    openTerminalWindowDirect(addr, {
-      vpW: w,
-      vpH: h,
-      cam,
-      tile: tileMode,
-      x,
-      y,
-      width: cellW,
-      height: cellH,
-      worldW: Math.max(280, Math.round(cellW / z)),
-      worldH: Math.max(180, Math.round(cellH / z)),
-      scale: 1.0,
-      resetBase: true,
-      forceMove: true,
-      skipFocus: true,
-      skipMenuRaise: true,
-      isFocused: addr === focusAddr,
+  // Sort stably by reading order (terminals first, preserving left-to-right spatial order)
+  const sortBySpot = (items, map) =>
+    [...items].sort((a, b) => {
+      const ra = map[a];
+      const rb = map[b];
+      const ya = Math.round((ra?.wy ?? ra?.y ?? 0) / 120);
+      const yb = Math.round((rb?.wy ?? rb?.y ?? 0) / 120);
+      if (ya !== yb) return ya - yb;
+      const xa = ra?.wx ?? ra?.x ?? 0;
+      const xb = rb?.wx ?? rb?.x ?? 0;
+      if (xa !== xb) return xa - xb;
+      return String(a).localeCompare(String(b));
     });
 
-  if (ordered.length === 1) {
-    const winW = Math.max(400, Math.round(w * 0.56));
-    const winX = Math.max(margin, Math.round(w * 0.42));
-    placeCell(ordered[0], winX, topM, Math.min(winW, w - winX - margin), usableH, "right");
-  } else if (ordered.length === 2) {
-    const availW = w - margin * 2 - gap;
-    const leftW = Math.floor(availW / 2);
-    const rightW = availW - leftW;
-    placeCell(ordered[0], margin, topM, leftW, usableH, "left");
-    placeCell(ordered[1], margin + leftW + gap, topM, rightW, usableH, "right-half");
-  } else if (ordered.length === 3) {
-    const availW = w - margin * 2 - gap;
-    const leftW = Math.round(availW * 0.52);
-    const rightW = availW - leftW;
-    const topH = Math.floor((usableH - gap) / 2);
-    const botH = usableH - gap - topH;
-    placeCell(ordered[0], margin, topM, leftW, usableH, "left");
-    placeCell(ordered[1], margin + leftW + gap, topM, rightW, topH, "custom");
-    placeCell(ordered[2], margin + leftW + gap, topM + topH + gap, rightW, botH, "custom");
-  } else {
-    // 4+ open windows: dynamic NxM balanced grid that never overflows viewport height
-    const totalW = Math.max(480, w - margin * 2);
-    const totalH = Math.max(280, usableH);
-    const cols = Math.max(2, Math.ceil(Math.sqrt(ordered.length)));
-    const rows = Math.ceil(ordered.length / cols);
-    const colW = Math.max(220, Math.floor((totalW - gap * (cols - 1)) / cols));
-    const rowH = Math.max(140, Math.floor((totalH - gap * (rows - 1)) / rows));
+  const orderedItems = [
+    ...sortBySpot(termAddrs, openWins).map((id) => ({ kind: "terminal", id })),
+    ...sortBySpot(visibleTools, openTools).map((id) => ({ kind: "tool", id })),
+    ...sortBySpot(visibleNotes, openNotes).map((id) => ({ kind: "note", id })),
+  ];
 
-    for (let i = 0; i < ordered.length; i++) {
-      const col = i % cols;
-      const row = Math.floor(i / cols);
-      const x = margin + col * (colW + gap);
-      const y = topM + row * (rowH + gap);
-      const cellW = col === cols - 1 ? Math.max(220, totalW - col * (colW + gap)) : colW;
-      const cellH = row === rows - 1 ? Math.max(140, totalH - row * (rowH + gap)) : rowH;
-      placeCell(ordered[i], x, y, cellW, cellH, "custom");
+  if (orderedItems.length === 0) return 0;
+
+  const vp = getViewportDims();
+  const w = Math.max(480, Math.round(vpW || vp.w || 1600));
+  const h = Math.max(320, Math.round(vpH || vp.h || 1000));
+
+  // Normalize camera cleanly to 100% home view and broadcast via external seq so `universe` stays in sync!
+  const cam = writeCamera(0, 0, 1.0, { external: true });
+  const prevFocused = opts.focusAddr || focused()?.terminal || null;
+  const focusAddr = prevFocused && termAddrs.includes(prevFocused) ? prevFocused : termAddrs[0] || null;
+
+  const marginX = 14;
+  const topM = Math.max(14, getTopSafeMargin());
+  const bottomM = getBottomSafeMargin();
+  const gap = 10;
+  const usableW = Math.max(300, w - marginX * 2);
+  const usableH = Math.max(200, h - topM - bottomM);
+
+  const cells = computeSmartTileCells(orderedItems.length, usableW, usableH, marginX, topM, gap);
+
+  for (let i = 0; i < orderedItems.length; i++) {
+    const item = orderedItems[i];
+    const cell = cells[i];
+    if (!cell) continue;
+    if (item.kind === "terminal") {
+      openTerminalWindowDirect(item.id, {
+        vpW: w,
+        vpH: h,
+        cam,
+        tile: cell.tileMode,
+        x: cell.x,
+        y: cell.y,
+        width: cell.w,
+        height: cell.h,
+        wx: cell.x,
+        wy: cell.y,
+        worldW: cell.w,
+        worldH: cell.h,
+        scale: 1.0,
+        resetBase: true,
+        forceMove: true,
+        skipFocus: true,
+        skipMenuRaise: true,
+        isFocused: item.id === focusAddr,
+      });
+    } else if (item.kind === "tool") {
+      openToolWindow(item.id, w, h, {
+        cam,
+        x: cell.x,
+        y: cell.y,
+        width: cell.w,
+        height: cell.h,
+        wx: cell.x,
+        wy: cell.y,
+        worldW: cell.w,
+        worldH: cell.h,
+        scale: 1.0,
+        resetBase: true,
+        skipMenuRaise: true,
+      });
+    } else if (item.kind === "note") {
+      openNoteWindow(item.id, {
+        vpW: w,
+        vpH: h,
+        cam,
+        x: cell.x,
+        y: cell.y,
+        width: cell.w,
+        height: cell.h,
+        wx: cell.x,
+        wy: cell.y,
+        worldW: cell.w,
+        worldH: cell.h,
+        scale: 1.0,
+        resetBase: true,
+        skipMenuRaise: true,
+      });
     }
   }
 
@@ -1774,7 +1997,7 @@ export function tileAllOpenWindows(vpW, vpH, opts = {}) {
     run("pane.focus", { terminal: focusAddr });
   }
   ensureMenuButtonOnTop(w, h);
-  return ordered.length;
+  return orderedItems.length;
 }
 
 export function minimizeTerminalWindow(addr, overlayId = null, _opts = {}) {
@@ -1958,34 +2181,38 @@ export function closeAndEndTerminal(addr, overlayId = null) {
 // --- Desktop App / Tool Floating Windows (`files`, `changes`, `fleet`) ---
 
 function defaultToolRect(tool, w, h) {
+  const topM = Math.max(14, getTopSafeMargin());
+  const bottomM = getBottomSafeMargin();
+  const usableW = Math.max(300, w - 32);
+  const usableH = Math.max(200, h - topM - bottomM);
   if (tool === "fleet") {
-    const width = Math.min(700, Math.max(480, Math.round(w * 0.44)));
-    const height = Math.min(680, Math.max(420, Math.round(h * 0.68)));
+    const width = Math.min(700, Math.min(usableW, Math.max(360, Math.round(w * 0.44))));
+    const height = Math.min(680, Math.min(usableH, Math.max(300, Math.round(usableH * 0.8))));
     return {
       width,
       height,
-      x: Math.max(20, Math.round((w - width) / 2)),
-      y: Math.max(24, Math.round((h - 36 - height) * 0.35)),
+      x: Math.max(16, Math.round((w - width) / 2)),
+      y: topM + Math.max(0, Math.round((usableH - height) * 0.35)),
     };
   }
   if (tool === "changes") {
-    const width = Math.min(500, Math.max(360, Math.round(w * 0.3)));
-    const height = Math.min(680, Math.max(400, Math.round(h * 0.72)));
+    const width = Math.min(500, Math.min(usableW, Math.max(320, Math.round(w * 0.32))));
+    const height = Math.min(680, Math.min(usableH, Math.max(300, Math.round(usableH * 0.86))));
     return {
       width,
       height,
-      x: Math.min(Math.max(24, w - width - 24), 64),
-      y: Math.max(28, Math.round(h * 0.08)),
+      x: Math.min(Math.max(16, w - width - 16), 56),
+      y: topM + Math.max(0, Math.round((usableH - height) * 0.25)),
     };
   }
   // files
-  const width = Math.min(480, Math.max(340, Math.round(w * 0.28)));
-  const height = Math.min(680, Math.max(400, Math.round(h * 0.72)));
+  const width = Math.min(460, Math.min(usableW, Math.max(300, Math.round(w * 0.28))));
+  const height = Math.min(680, Math.min(usableH, Math.max(300, Math.round(usableH * 0.86))));
   return {
     width,
     height,
-    x: 24,
-    y: Math.max(24, Math.round(h * 0.06)),
+    x: 16,
+    y: topM + Math.max(0, Math.round((usableH - height) * 0.18)),
   };
 }
 
@@ -2588,11 +2815,14 @@ export function applyWindowResize(winKind, targetId, winX, winY, width, height, 
   });
 }
 
-export function applyWindowMove(winKind, targetId, screenX, screenY, width, height, targetOverlayId = null) {
+export function applyWindowMove(winKind, targetId, screenX, screenY, width, height, targetOverlayId = null, opts = {}) {
   const vp = getViewportDims();
   const cam = readCamera();
   const z = cam.zoom || 1.0;
   const worldPos = screenToWorld(screenX, screenY, { camX: cam.camX, camY: cam.camY, zoom: z });
+  const snapped = Boolean(opts?.snapped);
+  const snapWorldW = snapped && typeof width === "number" ? Math.max(220, Math.round(width / z)) : null;
+  const snapWorldH = snapped && typeof height === "number" ? Math.max(140, Math.round(height / z)) : null;
 
   if (winKind === "note") {
     const prev = readOpenNotes()[targetId];
@@ -2607,11 +2837,12 @@ export function applyWindowMove(winKind, targetId, screenX, screenY, width, heig
       height: height || Math.max(130, Math.round((prev.height || 340) * z)),
       wx: worldPos.x,
       wy: worldPos.y,
-      worldW: prev.width,
-      worldH: prev.height,
-      baseW: prev.baseW,
-      baseH: prev.baseH,
-      scale: prev.scale,
+      worldW: snapWorldW ?? prev.width,
+      worldH: snapWorldH ?? prev.height,
+      baseW: snapped ? snapWorldW : prev.baseW,
+      baseH: snapped ? snapWorldH : prev.baseH,
+      scale: snapped ? 1.0 : prev.scale,
+      resetBase: snapped,
       overlayId: targetOverlayId,
     });
   }
@@ -2626,11 +2857,12 @@ export function applyWindowMove(winKind, targetId, screenX, screenY, width, heig
       height: height || Math.max(140, Math.round((prev.height || 600) * z)),
       wx: worldPos.x,
       wy: worldPos.y,
-      worldW: prev.width,
-      worldH: prev.height,
-      baseW: prev.baseW,
-      baseH: prev.baseH,
-      scale: prev.scale,
+      worldW: snapWorldW ?? prev.width,
+      worldH: snapWorldH ?? prev.height,
+      baseW: snapped ? snapWorldW : prev.baseW,
+      baseH: snapped ? snapWorldH : prev.baseH,
+      scale: snapped ? 1.0 : prev.scale,
+      resetBase: snapped,
       forceMove: true,
       overlayId: targetOverlayId,
     });
@@ -2641,26 +2873,43 @@ export function applyWindowMove(winKind, targetId, screenX, screenY, width, heig
     vpW: vp.w,
     vpH: vp.h,
     cam,
-    tile: "custom",
+    tile: opts?.tileMode || "custom",
     x: screenX,
     y: screenY,
     width: width || Math.max(220, Math.round((prev.width || 800) * z)),
     height: height || Math.max(140, Math.round((prev.height || 600) * z)),
     wx: worldPos.x,
     wy: worldPos.y,
-    worldW: prev.width,
-    worldH: prev.height,
-    baseW: prev.baseW,
-    baseH: prev.baseH,
-    scale: prev.scale,
+    worldW: snapWorldW ?? prev.width,
+    worldH: snapWorldH ?? prev.height,
+    baseW: snapped ? snapWorldW : prev.baseW,
+    baseH: snapped ? snapWorldH : prev.baseH,
+    scale: snapped ? 1.0 : prev.scale,
+    resetBase: snapped,
     forceMove: true,
     overlayId: targetOverlayId,
   });
 }
 
-// --- Spatial Infinite World: Suspend, Camera Sync, World-Card Drag & Ctrl+Scroll Scaling ---
+// --- Spatial Infinite World: Suspend, Viewport Normalization, Camera Sync, World-Card Drag & Scaling ---
+
+export function hasAnyLiveOverlay() {
+  for (const rec of Object.values(readOpenWins())) {
+    if (rec?.overlayId) return true;
+  }
+  for (const rec of Object.values(readOpenTools())) {
+    if (rec?.overlayId && !rec.minimized) return true;
+  }
+  for (const rec of Object.values(readOpenNotes())) {
+    if (rec?.overlayId && !rec.minimized) return true;
+  }
+  return false;
+}
 
 export function suspendAllLiveOverlays() {
+  if (!hasAnyLiveOverlay()) return false;
+  let anyChanged = false;
+
   const openWins = readOpenWins();
   let winsChanged = false;
   for (const [addr, rec] of Object.entries(openWins)) {
@@ -2674,7 +2923,10 @@ export function suspendAllLiveOverlays() {
       winsChanged = true;
     }
   }
-  if (winsChanged) setShared(OPEN_WINS_KEY, openWins);
+  if (winsChanged) {
+    setShared(OPEN_WINS_KEY, openWins);
+    anyChanged = true;
+  }
 
   const openTools = readOpenTools();
   let toolsChanged = false;
@@ -2689,7 +2941,10 @@ export function suspendAllLiveOverlays() {
       toolsChanged = true;
     }
   }
-  if (toolsChanged) setShared(OPEN_TOOLS_KEY, openTools);
+  if (toolsChanged) {
+    setShared(OPEN_TOOLS_KEY, openTools);
+    anyChanged = true;
+  }
 
   const openNotes = readOpenNotes();
   let notesChanged = false;
@@ -2704,14 +2959,52 @@ export function suspendAllLiveOverlays() {
       notesChanged = true;
     }
   }
-  if (notesChanged) setShared(OPEN_NOTES_KEY, openNotes);
+  if (notesChanged) {
+    setShared(OPEN_NOTES_KEY, openNotes);
+    anyChanged = true;
+  }
+  return anyChanged;
 }
 
-// Strict safe-viewport check (zero slack): live overlays ONLY mount when they fit cleanly
-// at their exact projected `(sx, sy)` without any clamping jump or world-coordinate drift!
+// Normalize oversized persisted windows (e.g. moving from an external monitor to a smaller laptop)
+// so live overlays and canvas cards ALWAYS agree on exact dimensions with zero jump.
+export function reconcileWindowsToViewport(vpW, vpH) {
+  const w = Math.max(480, Math.round(vpW || getViewportDims().w || 1600));
+  const h = Math.max(320, Math.round(vpH || getViewportDims().h || 1000));
+  const topM = getTopSafeMargin();
+  const maxWinW = Math.max(240, w - 12);
+  const maxWinH = Math.max(160, h - topM - 8);
+
+  const normalizeMap = (map, key, minW, minH) => {
+    let changed = false;
+    for (const [id, rec] of Object.entries(map)) {
+      if (!rec) continue;
+      const nextW = Math.max(minW, Math.min(maxWinW, rec.width || minW));
+      const nextH = Math.max(minH, Math.min(maxWinH, rec.height || minH));
+      if (nextW !== rec.width || nextH !== rec.height) {
+        map[id] = {
+          ...rec,
+          width: nextW,
+          height: nextH,
+          baseW: Math.min(rec.baseW || nextW, maxWinW),
+          baseH: Math.min(rec.baseH || nextH, maxWinH),
+        };
+        changed = true;
+      }
+    }
+    if (changed) setShared(key, map);
+  };
+
+  normalizeMap(readOpenWins(), OPEN_WINS_KEY, 220, 140);
+  normalizeMap(readOpenTools(), OPEN_TOOLS_KEY, 220, 140);
+  normalizeMap(readOpenNotes(), OPEN_NOTES_KEY, 200, 130);
+}
+
+// Strict safe-viewport check matching Herdr's overlay bounds so live overlays ONLY mount
+// at their exact projected `(sx, sy)` with zero clamping jump or world-coordinate drift!
 function fitsCleanlyInView(sx, sy, sw, sh, vpW, vpH) {
   const topM = getTopSafeMargin();
-  return sx >= 8 && sy >= topM && sx + sw <= vpW - 8 && sy + sh <= vpH - 8;
+  return sx >= 4 && sy >= topM && sx + sw <= vpW - 4 && sy + sh <= vpH - 4;
 }
 
 export function syncLiveOverlaysToCamera(cam, vpW, vpH, opts = {}) {
@@ -2726,18 +3019,19 @@ export function syncLiveOverlaysToCamera(cam, vpW, vpH, opts = {}) {
 
   // Materialize native 1:1 Herdr overlays ONLY at 100% zoom (z >= LIVE_ZOOM_MIN).
   // Below 100%, windows stay spatially coherent float-scaled World Windows on the canvas
-  // (zero SIGWINCH, zero font explosion, zero reflow) while terminals remain live-interactive
-  // in place via direct keyboard forwarding (`hc keys`) + live `hc read` updates!
+  // (zero SIGWINCH, zero font explosion, zero reflow).
   if (z < LIVE_ZOOM_MIN) {
     suspendAllLiveOverlays();
     return;
   }
 
+  reconcileWindowsToViewport(w, h);
+
   const topM = getTopSafeMargin();
-  const maxWinW = Math.max(220, w - 16);
+  const maxWinW = Math.max(220, w - 12);
   const maxWinH = Math.max(140, h - topM - 8);
 
-  // 1. Terminals (clamp to safe viewport so windows from larger displays never get trapped suspended!)
+  // 1. Terminals
   const openWins = pruneOpenWindows();
   const suspendedTermAddrs = [];
   const winEntries = Object.entries(openWins).sort(([a], [b]) =>
@@ -2750,15 +3044,15 @@ export function syncLiveOverlaysToCamera(cam, vpW, vpH, opts = {}) {
     const sh = Math.min(maxWinH, Math.max(140, Math.round(rec.height * z)));
 
     if (fitsCleanlyInView(sx, sy, sw, sh, w, h)) {
-      const targetX = Math.max(8, Math.min(Math.max(8, w - sw - 8), sx));
-      const targetY = Math.max(topM, Math.min(Math.max(topM, h - sh - 8), sy));
+      const targetX = Math.max(4, Math.min(Math.max(4, w - sw - 4), sx));
+      const targetY = Math.max(topM, Math.min(Math.max(topM, h - sh - 4), sy));
       const alreadySame =
         Boolean(rec.overlayId) &&
         !rec.suspended &&
-        Math.abs((rec.x ?? -9999) - targetX) <= 2 &&
-        Math.abs((rec.y ?? -9999) - targetY) <= 2 &&
-        Math.abs((rec.screenW ?? rec.width) - sw) <= 2 &&
-        Math.abs((rec.screenH ?? rec.height) - sh) <= 2;
+        Math.abs((rec.x ?? -9999) - targetX) <= 1 &&
+        Math.abs((rec.y ?? -9999) - targetY) <= 1 &&
+        Math.abs((rec.screenW ?? rec.width) - sw) <= 1 &&
+        Math.abs((rec.screenH ?? rec.height) - sh) <= 1;
       if (alreadySame) continue;
 
       openTerminalWindowDirect(addr, {
@@ -2811,15 +3105,15 @@ export function syncLiveOverlaysToCamera(cam, vpW, vpH, opts = {}) {
     const sh = Math.min(maxWinH, Math.max(140, Math.round(rec.height * z)));
 
     if (fitsCleanlyInView(sx, sy, sw, sh, w, h)) {
-      const targetX = Math.max(8, Math.min(Math.max(8, w - sw - 8), sx));
-      const targetY = Math.max(topM, Math.min(Math.max(topM, h - sh - 8), sy));
+      const targetX = Math.max(4, Math.min(Math.max(4, w - sw - 4), sx));
+      const targetY = Math.max(topM, Math.min(Math.max(topM, h - sh - 4), sy));
       const alreadySame =
         Boolean(rec.overlayId) &&
         !rec.suspended &&
-        Math.abs((rec.x ?? -9999) - targetX) <= 2 &&
-        Math.abs((rec.y ?? -9999) - targetY) <= 2 &&
-        Math.abs((rec.screenW ?? rec.width) - sw) <= 2 &&
-        Math.abs((rec.screenH ?? rec.height) - sh) <= 2;
+        Math.abs((rec.x ?? -9999) - targetX) <= 1 &&
+        Math.abs((rec.y ?? -9999) - targetY) <= 1 &&
+        Math.abs((rec.screenW ?? rec.width) - sw) <= 1 &&
+        Math.abs((rec.screenH ?? rec.height) - sh) <= 1;
       if (alreadySame) continue;
 
       openToolWindow(kind, w, h, {
@@ -2867,15 +3161,15 @@ export function syncLiveOverlaysToCamera(cam, vpW, vpH, opts = {}) {
     const sh = Math.min(maxWinH, Math.max(130, Math.round(rec.height * z)));
 
     if (fitsCleanlyInView(sx, sy, sw, sh, w, h)) {
-      const targetX = Math.max(8, Math.min(Math.max(8, w - sw - 8), sx));
-      const targetY = Math.max(topM, Math.min(Math.max(topM, h - sh - 8), sy));
+      const targetX = Math.max(4, Math.min(Math.max(4, w - sw - 4), sx));
+      const targetY = Math.max(topM, Math.min(Math.max(topM, h - sh - 4), sy));
       const alreadySame =
         Boolean(rec.overlayId) &&
         !rec.suspended &&
-        Math.abs((rec.x ?? -9999) - targetX) <= 2 &&
-        Math.abs((rec.y ?? -9999) - targetY) <= 2 &&
-        Math.abs((rec.screenW ?? rec.width) - sw) <= 2 &&
-        Math.abs((rec.screenH ?? rec.height) - sh) <= 2;
+        Math.abs((rec.x ?? -9999) - targetX) <= 1 &&
+        Math.abs((rec.y ?? -9999) - targetY) <= 1 &&
+        Math.abs((rec.screenW ?? rec.width) - sw) <= 1 &&
+        Math.abs((rec.screenH ?? rec.height) - sh) <= 1;
       if (alreadySame) continue;
 
       openNoteWindow(noteId, {

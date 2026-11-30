@@ -10,7 +10,7 @@
 
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { agents, focused, props, run, spaces, terminals, theme } from "herdr";
+import { agents, focused, props, run, spaces, terminals, theme, window as win } from "herdr";
 import {
   agentName,
   buildGitBySpace,
@@ -887,16 +887,40 @@ export function renderLauncher(view, _cx) {
         )
         .child(divider())
         .child(
-          menuRow("orrery-ln-tile", "Tile Windows", "Alt+T", {}, () => {
-            dismiss();
-            tileAllOpenWindows(vp.w, vp.h);
-          })
+          menuRow(
+            "orrery-ln-overview",
+            "Cosmos Overview",
+            (win()?.platform || "linux") === "macos" ? "⌘⇧Z" : "Alt+Z",
+            { color: t.done || "#5ad6ba" },
+            () => {
+              dismiss();
+              dispatchCosmosAction({ type: "toggle-overview" });
+            }
+          )
         )
         .child(
-          menuRow("orrery-ln-focus", "Full-Screen Splits", "Alt+O", {}, () => {
-            dismiss();
-            enterFocusMode(focusedTerminal);
-          })
+          menuRow(
+            "orrery-ln-tile",
+            "Tile Windows",
+            (win()?.platform || "linux") === "macos" ? "⌘⇧T" : "Alt+T",
+            {},
+            () => {
+              dismiss();
+              tileAllOpenWindows(vp.w, vp.h);
+            }
+          )
+        )
+        .child(
+          menuRow(
+            "orrery-ln-focus",
+            "Full-Screen Splits",
+            (win()?.platform || "linux") === "macos" ? "⌘⇧U" : "Alt+O",
+            {},
+            () => {
+              dismiss();
+              enterFocusMode(focusedTerminal);
+            }
+          )
         )
         .child(
           menuRow("orrery-ln-settings", "Settings", "", {}, () => {

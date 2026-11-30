@@ -188,12 +188,12 @@ export function createCosmicDirector() {
   const events = [];
 
   const now0 = Date.now();
-  let nextMajorAt = now0 + randInt(1100, 1900); // First anomaly appears shortly after load
-  let nextStarAt = now0 + randInt(2800, 5600);
+  let nextMajorAt = now0 + randInt(5500, 9500);
+  let nextStarAt = now0 + randInt(5000, 9500);
 
   // Wandering Singularity state in pure world coordinates
   let singularity = null;
-  let nextBhMoveAt = now0 + randInt(14000, 22000);
+  let nextBhMoveAt = now0 + randInt(18000, 28000);
 
   function spawnEvent(kind, now, ctx) {
     const { vpW, vpH, camX, camY, z = 1.0, planetCenters, hasBlocked } = ctx;
@@ -530,17 +530,17 @@ export function createCosmicDirector() {
       }
     }
 
-    // 3. Spawn major cosmic-horror anomalies (Eye, Tear, Tendril, Wraith) unpredictably
+    // 3. Spawn subtle atmospheric deep-space anomalies (restrained cadence so workspace stays serene)
     const majorActive = events.filter((e) => e.kind !== "starburst");
-    const maxMajor = hasBlocked ? 3 : 2;
+    const maxMajor = hasBlocked ? 2 : 1;
     if (now >= nextMajorAt) {
       if (majorActive.length < maxMajor) {
         const activeKinds = new Set(majorActive.map((e) => e.kind));
         const pool = [
-          { value: "tear", weight: activeKinds.has("tear") ? 0 : lastMajorKind === "tear" ? 1.4 : 3.4 },
-          { value: "eye", weight: activeKinds.has("eye") ? 0 : lastMajorKind === "eye" ? 1.0 : 2.8 },
-          { value: "tendril", weight: activeKinds.has("tendril") ? 0 : lastMajorKind === "tendril" ? 1.1 : 2.5 },
-          { value: "wraith", weight: activeKinds.has("wraith") ? 0 : lastMajorKind === "wraith" ? 0.8 : 2.1 },
+          { value: "tear", weight: activeKinds.has("tear") ? 0 : lastMajorKind === "tear" ? 1.0 : 2.6 },
+          { value: "eye", weight: activeKinds.has("eye") ? 0 : lastMajorKind === "eye" ? 0.8 : 2.0 },
+          { value: "tendril", weight: activeKinds.has("tendril") ? 0 : lastMajorKind === "tendril" ? 0.9 : 2.0 },
+          { value: "wraith", weight: activeKinds.has("wraith") ? 0 : lastMajorKind === "wraith" ? 0.8 : 2.6 },
         ].filter((item) => item.weight > 0);
 
         if (pool.length > 0) {
@@ -550,17 +550,17 @@ export function createCosmicDirector() {
           changed = true;
         }
       }
-      nextMajorAt = now + randInt(hasBlocked ? 3200 : 5200, hasBlocked ? 7200 : 12200);
+      nextMajorAt = now + randInt(hasBlocked ? 7500 : 12000, hasBlocked ? 13000 : 22000);
     }
 
     // 4. Spawn subtle spontaneous corrupted star bursts in random spots
     const starActive = events.filter((e) => e.kind === "starburst");
     if (now >= nextStarAt) {
-      if (starActive.length < (hasBlocked ? 2 : 1)) {
+      if (starActive.length < 1) {
         spawnEvent("starburst", now, { vpW, vpH, camX, camY, z, planetCenters, hasBlocked });
         changed = true;
       }
-      nextStarAt = now + randInt(hasBlocked ? 3000 : 4800, hasBlocked ? 6500 : 10800);
+      nextStarAt = now + randInt(hasBlocked ? 6000 : 9500, hasBlocked ? 11500 : 18000);
     }
 
     return changed;

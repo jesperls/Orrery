@@ -1284,27 +1284,42 @@ export function renderCtxmenu(view, _cx) {
     section("DESKTOP"),
   ];
 
+  const isMac = (win()?.platform || "linux") === "macos";
+
   if (isMoved) {
     desktopItems.push(
       row(
         "orrery-ctx-reset-view",
         "Reset View (100%)",
         `${Math.round(zoom * 100)}%`,
-        { color: t.done || "#5fd4b8" },
+        { color: t.done || "#5ad6ba" },
         () => {
           dismiss();
           requestResetView();
         }
       )
     );
+  } else {
+    desktopItems.push(
+      row(
+        "orrery-ctx-overview",
+        "Cosmos Overview",
+        isMac ? "⌘⇧Z" : "Alt+Z",
+        { color: t.done || "#5ad6ba" },
+        () => {
+          dismiss();
+          dispatchCosmosAction({ type: "toggle-overview" });
+        }
+      )
+    );
   }
 
   desktopItems.push(
-    row("orrery-ctx-tile", "Tile Windows", "Alt+T", {}, () => {
+    row("orrery-ctx-tile", "Tile Windows", isMac ? "⌘⇧T" : "Alt+T", {}, () => {
       dismiss();
       tileAllOpenWindows(vp.w, vp.h);
     }),
-    row("orrery-ctx-desktop", "Show Desktop", "Alt+M", {}, () => {
+    row("orrery-ctx-desktop", "Show Desktop", isMac ? "⌘⇧M" : "Alt+M", {}, () => {
       dismiss();
       toggleShowDesktop(vp.w, vp.h);
     }),

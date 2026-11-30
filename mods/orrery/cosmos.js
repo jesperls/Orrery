@@ -25,7 +25,7 @@ const TINY_LINE_H = "13px";
 // --- Cohesive Deep-Space Palettes ---
 
 const DARK_PAL = {
-  canvas: "#06080f",
+  canvas: "#050810",
   orbitDot: "#334769",
   orbitActive: "#7d6338",
   orbitBlocked: "#8c3a2d",
@@ -54,7 +54,7 @@ const DARK_PAL = {
   rockMid: "#8f7154",
   rockShade: "#544130",
   // Planetoid 2: The Observatory Moon
-  dish: "#5fd4b8",
+  dish: "#5ad6ba",
   brassHi: "#f2c672",
   brassMid: "#b88a44",
   lunarHi: "#cfd8e6",
@@ -68,35 +68,35 @@ const DARK_PAL = {
   facetMid: "#4a5975",
   facetShade: "#273347",
   // Collar & UI
-  accent: "#e8a849",
-  title: "#e4dfd3",
-  titleActive: "#f2be63",
-  branch: "#5fd4b8",
-  dirty: "#e8a849",
-  tabActive: "#f2be63",
-  tabInactive: "#7d889e",
-  tabAdd: "#53627a",
+  accent: "#e8aa4c",
+  title: "#ebe6dc",
+  titleActive: "#f4c574",
+  branch: "#5ad6ba",
+  dirty: "#e8aa4c",
+  tabActive: "#f4c574",
+  tabInactive: "#828fa8",
+  tabAdd: "#566680",
   remote: "#82add4",
-  collarBg: "#06080fe0",
-  collarBorder: "#1f2b40",
-  collarHover: "#131d30",
+  collarBg: "#050810e6",
+  collarBorder: "#21304a",
+  collarHover: "#152038",
   // Agent Spacecraft
-  working: "#e8a849",
+  working: "#e8aa4c",
   workingHi: "#ffe296",
   workingBg: "#171209e6",
-  blocked: "#f06449",
+  blocked: "#f06850",
   blockedHi: "#ff9b87",
   blockedBg: "#26100ce8",
-  done: "#5fd4b8",
+  done: "#5ad6ba",
   doneHi: "#94f2db",
   doneBg: "#0a1f1be6",
-  idle: "#8b96ab",
+  idle: "#8f9bb3",
   idleHi: "#c2cbdb",
-  idleBg: "#0c121fe0",
-  openTag: "#5fd4b8",
+  idleBg: "#0c1220e0",
+  openTag: "#5ad6ba",
   subProbe: "#8fb7d9",
-  muted: "#8b93a6",
-  dim: "#4d5870",
+  muted: "#8f9bb3",
+  dim: "#54627d",
   // Cosmic-Horror Anomalies (deep obsidian, muted violet-indigo, eerie crimson-ember, cold eldritch teal)
   voidShadow: "#1b162e",
   voidTendril: "#251e3b",
@@ -409,6 +409,9 @@ function hashTileInt(a, b, c) {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
+const SKY_REF_W = 1600;
+const SKY_REF_H = 1000;
+
 function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entropy = {}) {
   const els = [];
   const hasBlocked = Boolean(entropy?.hasBlocked);
@@ -417,11 +420,11 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
   const fSmall = Math.max(3, SMALL_FONT * z);
   const lhSmall = `${Math.max(4, 13 * z).toFixed(2)}px`;
 
-  // Wordless pure-ASCII distant star-clusters & miniature spiral wisps (world-space locked)
+  // Wordless pure-ASCII distant star-clusters & miniature spiral wisps (anchored to fixed world coordinates)
   for (let wIdx = 0; wIdx < DISTANT_WISPS.length; wIdx++) {
     const wisp = DISTANT_WISPS[wIdx];
-    const wx = vpW * wisp.fx + (wisp.ox || 0);
-    const wy = vpH * wisp.fy + (wisp.oy || 0);
+    const wx = SKY_REF_W * wisp.fx + (wisp.ox || 0);
+    const wy = SKY_REF_H * wisp.fy + (wisp.oy || 0);
     const sx = wx * z + fgX;
     const sy = wy * z + fgY;
     if (sx < -120 || sx > vpW + 120 || sy < -80 || sy > vpH + 80) continue;
@@ -442,7 +445,7 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
     );
   }
 
-  // Multi-depth starfield in unified world coordinates (100% coherent with zoom & pan)
+  // Multi-depth starfield in fixed world coordinates (never stretches on window resize!)
   const tierColor = (tier) => {
     if (tier === "warm") return pal.starWarm;
     if (tier === "cool") return pal.starCool;
@@ -452,8 +455,8 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
 
   for (let i = 0; i < STAR_CATALOG.length; i++) {
     const st = STAR_CATALOG[i];
-    const wx = vpW * st.fx + (st.ox || 0);
-    const wy = vpH * st.fy + (st.oy || 0);
+    const wx = SKY_REF_W * st.fx + (st.ox || 0);
+    const wy = SKY_REF_H * st.fy + (st.oy || 0);
     const x = wx * z + fgX;
     const y = wy * z + fgY;
     if (x < -20 || x > vpW + 20 || y < -20 || y > vpH + 20) continue;
@@ -515,9 +518,8 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
     els.push(node.child(st.ch));
   }
 
-  // Multi-LOD tiled outer-space starfield covering the entire cosmic world evenly at every zoom
-  // (no top-row cap starvation, zero empty black regions even at 30% zoom far from home!)
-  if (z < 0.99 || Math.abs(fgX) > 120 || Math.abs(fgY) > 120) {
+  // Multi-LOD tiled outer-space starfield covering ultrawide monitors & the entire cosmic world evenly
+  if (z < 0.99 || vpW > SKY_REF_W - 80 || vpH > SKY_REF_H - 80 || Math.abs(fgX) > 120 || Math.abs(fgY) > 120) {
     const invZ = 1 / Math.max(0.25, z);
     const wLeft = -fgX * invZ;
     const wTop = -fgY * invZ;
@@ -538,7 +540,7 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
             const wx = tx * tileSize + (h1 % tileSize);
             const wy = ty * tileSize + (h2 % tileSize);
             // Skip home region already populated by handcrafted STAR_CATALOG
-            if (wx >= -180 && wx <= vpW + 180 && wy >= -160 && wy <= vpH + 160) continue;
+            if (wx >= -180 && wx <= SKY_REF_W + 180 && wy >= -160 && wy <= SKY_REF_H + 160) continue;
             const sx = wx * z + fgX;
             const sy = wy * z + fgY;
             if (sx < -16 || sx > vpW + 16 || sy < -16 || sy > vpH + 16) continue;
@@ -587,7 +589,7 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
         const h2 = hashTileInt(tx * 29 + 3, ty * 47 + 13, 17);
         const wx = tx * WISP_TILE + 180 + (h1 % (WISP_TILE - 360));
         const wy = ty * WISP_TILE + 180 + (h2 % (WISP_TILE - 360));
-        if (wx >= -220 && wx <= vpW + 220 && wy >= -200 && wy <= vpH + 200) continue;
+        if (wx >= -220 && wx <= SKY_REF_W + 220 && wy >= -200 && wy <= SKY_REF_H + 200) continue;
         const sx = wx * z + fgX;
         const sy = wy * z + fgY;
         if (sx < -120 || sx > vpW + 120 || sy < -80 || sy > vpH + 80) continue;
@@ -617,8 +619,8 @@ function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entro
 // --- Layer 1 (Unified World Space): Deep-Space Phenomena & Cosmic-Horror Anomalies ---
 
 function renderBinaryStarPair(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
-  const cx = vpW * 0.54 * z + fgX;
-  const cy = vpH * 0.11 * z + fgY;
+  const cx = SKY_REF_W * 0.54 * z + fgX;
+  const cy = SKY_REF_H * 0.11 * z + fgY;
   if (cx < -80 || cx > vpW + 80 || cy < -60 || cy > vpH + 60) return [];
   const fSmall = Math.max(3.5, SMALL_FONT * z);
   const lhSmall = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
@@ -656,8 +658,8 @@ function renderBinaryStarPair(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
 }
 
 function renderPulsarBeacon(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
-  const px = vpW * 0.48 * z + fgX;
-  const py = vpH * 0.82 * z + fgY;
+  const px = SKY_REF_W * 0.48 * z + fgX;
+  const py = SKY_REF_H * 0.82 * z + fgY;
   if (px < -80 || px > vpW + 80 || py < -60 || py > vpH + 60) return null;
   const fSmall = Math.max(3.5, SMALL_FONT * z);
   const lhSmall = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
@@ -2355,113 +2357,126 @@ function buildPlanetoidRows(variant, spId, pal) {
   };
 }
 
-// --- Spacious Celestial Planetoid Placement (with Multi-Machine Star-System Grouping) ---
+// --- Responsive Celestial Planetoid Placement (Smooth Across All Resolutions & Aspect Ratios) ---
 
 function computeRawPlanetSlots(n, vpW, vpH) {
-  const topPad = 56;
-  const bottomPad = 52; // Breathing room for bottom orbital collar
-  const usableH = Math.max(220, vpH - topPad - bottomPad);
-  const wide = vpW >= 1120;
-
   if (n === 0) return [];
 
-  // 1 Space: generously & heroically centered in the open left hemisphere (or center on narrow screens)
+  // Generous safe pads clear macOS traffic lights + SSH relay badges at top,
+  // and orbital collars + bottom Command Dock / Spatial HUD at bottom.
+  const topPad = 86;
+  const bottomPad = 104;
+  const usableH = Math.max(220, vpH - topPad - bottomPad);
+  const aspect = vpW / Math.max(1, vpH);
+
+  // Smooth continuous transition between landscape (constellation in open left zone beside right terminal)
+  // and narrow/portrait (constellation centered horizontally) — ZERO jarring cliffs on resize!
+  const widthT = Math.max(0, Math.min(1, (vpW - 880) / 260));
+  const aspectT = Math.max(0, Math.min(1, (aspect - 0.95) / 0.25));
+  const landscapeT = widthT * aspectT;
+  // Bounded left-zone anchor so ultrawide 21:9/32:9 monitors keep the constellation taut & balanced
+  const leftZoneCenterX = Math.min(340, Math.max(185, Math.round(vpW * 0.21)));
+  const heroX = Math.round(vpW * 0.5 * (1 - landscapeT) + leftZoneCenterX * landscapeT);
+
+  const clampRx = (x, desired) => Math.max(78, Math.min(desired, Math.max(78, x - 52)));
+  const clampRy = (desired) => Math.max(58, Math.min(desired, Math.round(usableH * 0.24)));
+
+  // 1 Space: heroically centered in left hemisphere on landscape, centered on narrow/portrait
   if (n === 1) {
+    const rx = clampRx(heroX, Math.round(Math.min(176, vpW * 0.14 + 30)));
+    const ry = clampRy(Math.round(Math.min(120, usableH * 0.23)));
     return [
       {
-        x: Math.round(wide ? vpW * 0.21 : vpW * 0.50),
-        y: Math.round(topPad + usableH * 0.45),
-        orbitRx: Math.round(Math.min(182, wide ? vpW * 0.145 : vpW * 0.34)),
-        orbitRy: Math.round(Math.min(126, usableH * 0.25)),
+        x: heroX,
+        y: Math.round(topPad + usableH * 0.47),
+        orbitRx: rx,
+        orbitRy: ry,
       },
     ];
   }
 
-  // 2 Spaces: stacked diagonally inside the open left ~42% hemisphere (100% visible beside terminal!)
+  // 2 Spaces: graceful vertical/diagonal pair guaranteed never to overlap collars or clip screen edges
   if (n === 2) {
-    return [
-      {
-        x: Math.round(wide ? vpW * 0.20 : vpW * 0.34),
-        y: Math.round(topPad + usableH * 0.28),
-        orbitRx: Math.round(Math.min(148, wide ? vpW * 0.12 : vpW * 0.26)),
-        orbitRy: Math.round(Math.min(96, usableH * 0.17)),
-      },
-      {
-        x: Math.round(wide ? vpW * 0.23 : vpW * 0.66),
-        y: Math.round(topPad + usableH * 0.70),
-        orbitRx: Math.round(Math.min(144, wide ? vpW * 0.115 : vpW * 0.26)),
-        orbitRy: Math.round(Math.min(94, usableH * 0.17)),
-      },
-    ];
-  }
-
-  // 3 Spaces: graceful crescent arc with guaranteed non-overlapping vertical & horizontal spacing
-  if (n === 3) {
-    const stepY = Math.max(230, Math.round(usableH * 0.28));
-    const midY = Math.round(topPad + usableH * 0.48);
-    if (wide) {
+    if (landscapeT >= 0.4) {
+      const y0 = Math.round(topPad + usableH * 0.25);
+      const y1 = Math.round(topPad + usableH * 0.75);
+      const tightY = y1 - y0 < 230;
+      const x0 = Math.max(175, heroX - (tightY ? 42 : 14));
+      const x1 = Math.max(195, heroX + (tightY ? 72 : 20));
+      const rx = clampRx(x0, Math.round(Math.min(140, vpW * 0.115)));
+      const ry = Math.max(58, Math.min(92, Math.round((y1 - y0) * 0.28)));
       return [
-        {
-          x: Math.round(Math.max(165, vpW * 0.22)),
-          y: Math.round(midY - stepY),
-          orbitRx: Math.round(Math.min(132, vpW * 0.105)),
-          orbitRy: Math.round(Math.min(82, usableH * 0.14)),
-        },
-        {
-          x: Math.round(Math.max(150, vpW * 0.14)),
-          y: midY,
-          orbitRx: Math.round(Math.min(132, vpW * 0.105)),
-          orbitRy: Math.round(Math.min(82, usableH * 0.14)),
-        },
-        {
-          x: Math.round(Math.max(175, vpW * 0.24)),
-          y: Math.round(midY + stepY),
-          orbitRx: Math.round(Math.min(132, vpW * 0.105)),
-          orbitRy: Math.round(Math.min(82, usableH * 0.14)),
-        },
+        { x: x0, y: y0, orbitRx: rx, orbitRy: ry },
+        { x: x1, y: y1, orbitRx: rx, orbitRy: ry },
       ];
     }
-    const stepX = Math.max(280, Math.round(vpW * 0.28));
-    const cx = Math.round(vpW * 0.5);
+    // Narrow or portrait: side-by-side if wide enough, else stacked cleanly
+    if (vpW >= 660) {
+      const rx = Math.min(126, Math.round(vpW * 0.17));
+      const ry = Math.min(88, Math.round(usableH * 0.18));
+      return [
+        { x: Math.round(vpW * 0.30), y: Math.round(topPad + usableH * 0.38), orbitRx: rx, orbitRy: ry },
+        { x: Math.round(vpW * 0.70), y: Math.round(topPad + usableH * 0.56), orbitRx: rx, orbitRy: ry },
+      ];
+    }
     return [
-      {
-        x: Math.round(cx - stepX),
-        y: Math.round(topPad + usableH * 0.28),
-        orbitRx: Math.round(Math.min(120, vpW * 0.18)),
-        orbitRy: Math.round(Math.min(78, usableH * 0.14)),
-      },
-      {
-        x: cx,
-        y: Math.round(topPad + usableH * 0.56),
-        orbitRx: Math.round(Math.min(120, vpW * 0.18)),
-        orbitRy: Math.round(Math.min(78, usableH * 0.14)),
-      },
-      {
-        x: Math.round(cx + stepX),
-        y: Math.round(topPad + usableH * 0.28),
-        orbitRx: Math.round(Math.min(120, vpW * 0.18)),
-        orbitRy: Math.round(Math.min(78, usableH * 0.14)),
-      },
+      { x: Math.round(vpW * 0.5), y: Math.round(topPad + usableH * 0.26), orbitRx: 112, orbitRy: 74 },
+      { x: Math.round(vpW * 0.5), y: Math.round(topPad + usableH * 0.74), orbitRx: 112, orbitRy: 74 },
     ];
   }
 
-  // 4+ Spaces: prime left column (wide) or clean world-space grid with strict minDx >= 290, minDy >= 235
-  // so 4–12+ spaces never overlap even on 1280×720 laptops and smoothly expand into the pannable arena.
-  const stepX = Math.max(295, Math.round(vpW * 0.22));
-  const stepY = Math.max(235, Math.round(usableH * 0.34));
-  const rx = Math.round(Math.min(122, Math.max(96, vpW * 0.088)));
-  const ry = Math.round(Math.min(76, Math.max(62, usableH * 0.12)));
+  // 3 Spaces: tall landscape = clean vertical crescent; short laptop (`usableH < 560`) = staggered triangle
+  // so Planet 0 / Planet 2 NEVER clip off the top or bottom of a 1280×720 laptop!
+  if (n === 3) {
+    if (landscapeT >= 0.4) {
+      if (usableH >= 580) {
+        const span = Math.min(250, Math.round(usableH * 0.36));
+        const midY = Math.round(topPad + usableH * 0.49);
+        const rx = clampRx(Math.max(165, heroX - 24), 124);
+        const ry = Math.max(58, Math.min(78, Math.round(span * 0.32)));
+        return [
+          { x: Math.max(175, heroX + 12), y: Math.round(midY - span), orbitRx: rx, orbitRy: ry },
+          { x: Math.max(160, heroX - 28), y: midY, orbitRx: rx, orbitRy: ry },
+          { x: Math.max(185, heroX + 24), y: Math.round(midY + span), orbitRx: rx, orbitRy: ry },
+        ];
+      }
+      // Short laptop screen (e.g. 1280×720): staggered 2-left + 1-mid-right triangle stays 100% inside viewport!
+      const rx = 110;
+      const ry = 66;
+      return [
+        { x: Math.max(165, heroX - 30), y: Math.round(topPad + usableH * 0.24), orbitRx: rx, orbitRy: ry },
+        { x: Math.max(175, heroX - 18), y: Math.round(topPad + usableH * 0.76), orbitRx: rx, orbitRy: ry },
+        { x: Math.max(410, heroX + 215), y: Math.round(topPad + usableH * 0.50), orbitRx: rx, orbitRy: ry },
+      ];
+    }
+    const stepX = Math.max(220, Math.min(310, Math.round(vpW * 0.28)));
+    const cx = Math.round(vpW * 0.5);
+    const rx = Math.min(114, Math.round(stepX * 0.44));
+    const ry = Math.min(74, Math.round(usableH * 0.16));
+    return [
+      { x: Math.max(140, cx - stepX), y: Math.round(topPad + usableH * 0.28), orbitRx: rx, orbitRy: ry },
+      { x: cx, y: Math.round(topPad + usableH * 0.66), orbitRx: rx, orbitRy: ry },
+      { x: Math.min(vpW - 140, cx + stepX), y: Math.round(topPad + usableH * 0.28), orbitRx: rx, orbitRy: ry },
+    ];
+  }
 
-  if (!wide) {
-    const cols = Math.max(2, Math.min(4, Math.ceil(Math.sqrt(n))));
-    const startX = Math.round(vpW * 0.5 - ((cols - 1) * stepX) / 2);
-    const startY = Math.round(topPad + 120);
+  // 4+ Spaces: clean world-space staggered orbital grid with guaranteed clearance (`minDx >= 285, minDy >= 235`),
+  // starting safely below `topPad` so Planet 0 NEVER clips on short screens!
+  const stepX = Math.max(288, Math.min(360, Math.round(vpW * 0.21)));
+  const stepY = Math.max(235, Math.min(290, Math.round(usableH * 0.38)));
+  const rx = Math.round(Math.min(118, Math.max(92, vpW * 0.082)));
+  const ry = Math.round(Math.min(72, Math.max(58, usableH * 0.115)));
+
+  if (landscapeT < 0.4) {
+    const cols = Math.max(2, Math.min(4, Math.floor((vpW - 80) / stepX) || 2));
+    const startX = Math.max(160, Math.round(vpW * 0.5 - ((cols - 1) * stepX) / 2));
+    const startY = Math.round(topPad + 95);
     const out = [];
     for (let i = 0; i < n; i++) {
       const col = i % cols;
       const row = Math.floor(i / cols);
       out.push({
-        x: Math.round(startX + col * stepX + (row % 2 === 1 ? 36 : 0)),
+        x: Math.round(startX + col * stepX + (row % 2 === 1 ? 32 : 0)),
         y: Math.round(startY + row * stepY),
         orbitRx: rx,
         orbitRy: ry,
@@ -2470,25 +2485,35 @@ function computeRawPlanetSlots(n, vpW, vpH) {
     return out;
   }
 
-  const leftBaseY = Math.round(topPad + usableH * 0.48);
-  const positions = [
-    { x: Math.round(Math.max(165, vpW * 0.21)), y: Math.round(leftBaseY - stepY), orbitRx: rx, orbitRy: ry },
-    { x: Math.round(Math.max(150, vpW * 0.14)), y: leftBaseY, orbitRx: rx, orbitRy: ry },
-    { x: Math.round(Math.max(175, vpW * 0.23)), y: Math.round(leftBaseY + stepY), orbitRx: rx, orbitRy: ry },
-  ];
+  const leftSlots = usableH >= 580 ? 3 : 2;
+  const positions = [];
+  if (leftSlots === 3) {
+    const span = Math.min(245, Math.round(usableH * 0.35));
+    const midY = Math.round(topPad + usableH * 0.49);
+    positions.push(
+      { x: Math.max(175, heroX + 8), y: Math.round(midY - span), orbitRx: rx, orbitRy: ry },
+      { x: Math.max(160, heroX - 24), y: midY, orbitRx: rx, orbitRy: ry },
+      { x: Math.max(185, heroX + 18), y: Math.round(midY + span), orbitRx: rx, orbitRy: ry }
+    );
+  } else {
+    positions.push(
+      { x: Math.max(170, heroX - 10), y: Math.round(topPad + usableH * 0.25), orbitRx: rx, orbitRy: ry },
+      { x: Math.max(185, heroX + 14), y: Math.round(topPad + usableH * 0.75), orbitRx: rx, orbitRy: ry }
+    );
+  }
 
-  const rest = n - 3;
-  const rightStartX = Math.round(Math.max(positions[2].x + stepX, vpW * 0.50));
+  const rest = n - leftSlots;
+  const rightStartX = Math.round(Math.max(heroX + stepX, vpW * 0.46));
   const rightCols = Math.max(2, Math.min(4, Math.ceil(Math.sqrt(rest))));
-  const rightStartY = Math.round(topPad + Math.max(125, usableH * 0.24));
+  const rightStartY = Math.round(topPad + 96);
   for (let i = 0; i < rest; i++) {
     const col = i % rightCols;
     const row = Math.floor(i / rightCols);
     positions.push({
-      x: Math.round(rightStartX + col * stepX + (row % 2 === 1 ? 42 : 0)),
+      x: Math.round(rightStartX + col * stepX + (row % 2 === 1 ? 36 : 0)),
       y: Math.round(rightStartY + row * stepY),
-      orbitRx: Math.round(Math.min(116, rx)),
-      orbitRy: Math.round(Math.min(72, ry)),
+      orbitRx: Math.round(Math.min(112, rx)),
+      orbitRy: Math.round(Math.min(68, ry)),
     });
   }
 
@@ -2935,8 +2960,8 @@ function renderPlanetoid(sp, idx, pos, { isActive, hasBlocked, spAgents = [], gi
           .font_bold()
           .text_color(pal.blockedHi)
           .whitespace_nowrap()
-          .loop("opacity", { from: 0.35, to: 1.0, period: 650, easing: "ease-in-out" })
-          .child("! SOS !")
+          .loop("opacity", { from: 0.4, to: 1.0, period: 750, easing: "ease-in-out" })
+          .child("! INPUT")
       )
     )
     .when(Boolean(sp.machine), (el) =>
@@ -3237,8 +3262,8 @@ function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers, z = 1.
       [
         {
           id: `orrery-ag-sos-${aid}`,
-          frames: ["! SOS !", "!  *  !", "! SOS !", "!  +  !"],
-          framesMs: 420,
+          frames: ["<!>", "(!)", "<!>", "(+)"],
+          framesMs: 480,
           color: pal.blockedHi,
           bg: spanBg,
           bold: true,
@@ -3671,15 +3696,16 @@ function renderWorldWindowCard(win, pal, fgX, fgY, z, handlers, isDragging = fal
   const sw = useLiveRect ? Math.max(84, win.liveW) : Math.max(84, (win.width || 600) * z);
   const sh = useLiveRect ? Math.max(54, win.liveH) : Math.max(54, (win.height || 400) * z);
 
-  // Match `buildFramedWindowLayout` (`1px` border + `5px` edge handles + `30/28px` titlebar +
+  // Match `buildFramedWindowLayout` (`1px` border + flush `4px` edge + `30/28px` titlebar +
   // `orrery.json` `"terminal_padding": [12, 10]`) PIXEL FOR PIXEL scaled linearly by `z`!
-  const edge = 5 * z;
+  const edge = 4 * z;
   const titleH = (win.kind === "terminal" ? 30 : 28) * z;
+  const flushTitleH = edge + titleH;
   const padX = 10 * z;
   const padY = 12 * z;
-  const innerW = Math.max(20, sw - 2 - edge * 2);
+  const innerW = Math.max(20, sw - 2);
   const gridLeft = edge + padX;
-  const gridTop = edge + titleH + padY;
+  const gridTop = flushTitleH + padY;
   const gridW = Math.max(16, sw - 2 - 2 * (edge + padX));
   const gridH = Math.max(12, sh - 2 - gridTop - (edge + padY));
 
@@ -3718,21 +3744,20 @@ function renderWorldWindowCard(win, pal, fgX, fgY, z, handlers, isDragging = fal
             ? withAlpha(pal.done, "99")
             : withAlpha(pal.collarBorder, "EE");
 
-  // Match real Herdr terminal obsidian background (`#070a12`) so live<->scaled handoff is seamless!
-  const bodyBg = isDragging ? "#0b111ff6" : "#070a12f6";
-  const titleBg = isFocused || isDragging ? "#090d17f8" : "#0b101cf2";
+  // Match real Herdr terminal background (`#080c16`) & flush titlebar (`#0c1220` / `#0e1526`)
+  const bodyBg = isDragging ? "#0c1324f8" : "#080c16f8";
+  const titleBg = isFocused || isDragging ? "#0c1220fa" : "#0e1526f6";
   const glyph = isTerm ? (isBlocked ? "!" : isWorking ? "*" : isDone ? "o" : "·") : win.glyph || "□";
   const scalePct = Math.round((win.scale || 1.0) * 100);
   const showScale = Math.abs(scalePct - 100) >= 3 && z >= 0.45;
 
-  const modKey = platform === "macos" ? "cmd" : "ctrl";
   const tip = [
     win.title || "Window",
     win.subtitle || "",
     win.preview || "",
     isTerm
-      ? `${z < 0.995 ? "click: zoom & interact" : "click: focus"} · drag: move in space · ${modKey}+scroll: scale · right-click: menu`
-      : `${z < 0.995 ? "click: zoom & open" : "click: open"} · drag: move in space · ${modKey}+scroll: scale · right-click: menu`,
+      ? `${z < 0.995 ? "click: zoom & focus" : "click: focus"} · drag: move in space · right-click: menu`
+      : `${z < 0.995 ? "click: zoom & open" : "click: open"} · drag: move in space · right-click: menu`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -3740,17 +3765,18 @@ function renderWorldWindowCard(win, pal, fgX, fgY, z, handlers, isDragging = fal
   const titleBar = h_flex()
     .id(`orrery-wwin-bar-${key}`)
     .absolute()
-    .left(edge)
-    .top(edge)
+    .left(0)
+    .top(0)
     .w(innerW)
-    .h(titleH)
-    .px(Math.max(3, 10 * z))
+    .h(flushTitleH)
+    .pt(edge)
+    .px(Math.max(4, (edge + 8) * z))
     .gap(Math.max(2, 6 * z))
     .items_center()
     .justify_between()
     .bg(titleBg)
     .border_b_1()
-    .border_color(withAlpha(borderCol, "AA"))
+    .border_color(isFocused ? withAlpha(pal.accent, "55") : withAlpha(pal.collarBorder, "CC"))
     .overflow_hidden()
     .child(
       h_flex()
@@ -3977,12 +4003,6 @@ function renderWorldWindowCard(win, pal, fgX, fgY, z, handlers, isDragging = fal
     .on_mouse_down("right", (e, cx) => {
       cx.stop_propagation();
       handlers?.onWorldWindowRightClick?.(win, e, cx);
-    })
-    .on_scroll_wheel((e, cx) => {
-      if (e?.modifiers?.control || e?.modifiers?.platform) {
-        cx.stop_propagation();
-        handlers?.onWorldWindowScale?.(win, e, cx);
-      }
     })
     .child(titleBar)
     .child(body);
@@ -4226,18 +4246,16 @@ export function renderCosmos({
     children.push(renderNoteObject(note, nIdx, fgX, fgY, pal, handlers, draggingNoteId, z));
   }
 
-  // LAYER 5 (1.00x * zoom): Scaled World-Space Window Objects (only when suspended/zoomed/dragging —
-  // never duplicate a fake canvas card behind an already-live native overlay!)
+  // LAYER 5 (1.00x * zoom): Scaled World-Space Window Objects (also painted pixel-aligned behind
+  // live overlays so transitioning to pan/zoom NEVER flashes blank for even 1 frame!)
   for (const winObj of worldWinList) {
     const wKey = `${winObj.kind}:${winObj.id}`;
     const isDragging = draggingWinKey === wKey;
-    if (winObj.isLiveMounted && !isDragging) {
-      continue;
-    }
-    const sx = (winObj.wx || 0) * z + fgX;
-    const sy = (winObj.wy || 0) * z + fgY;
-    const sw = Math.max(84, (winObj.width || 600) * z);
-    const sh = Math.max(54, (winObj.height || 400) * z);
+    const useLive = Boolean(winObj.isLiveMounted) && !isDragging && typeof winObj.liveX === "number";
+    const sx = useLive ? winObj.liveX : (winObj.wx || 0) * z + fgX;
+    const sy = useLive ? winObj.liveY : (winObj.wy || 0) * z + fgY;
+    const sw = useLive ? Math.max(84, winObj.liveW) : Math.max(84, (winObj.width || 600) * z);
+    const sh = useLive ? Math.max(54, winObj.liveH) : Math.max(54, (winObj.height || 400) * z);
     if (!isDragging && (sx + sw < -40 || sx > width + 40 || sy + sh < -40 || sy > height + 40)) {
       continue;
     }

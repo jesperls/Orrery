@@ -87,31 +87,37 @@ export function renderTopbar(view, _cx) {
   const sep = () =>
     div()
       .flex_none()
-      .px(2)
-      .font_family(MONO)
-      .text_size(11)
-      .line_height("15px")
-      .text_color(t.dim || "#4d5870")
-      .child("|");
+      .w(1)
+      .h(14)
+      .mx(2)
+      .bg(t.border || "#21304a");
+
+  const compactBar = (view.vpW || 1200) < 920;
 
   return h_flex()
     .id("orrery-topbar")
     .size_full()
     .pl(leftPad)
     .pr(w.buttons ? 0 : 10)
-    .gap(8)
+    .gap(6)
     .items_center()
     .justify_between()
-    .bg(t.chrome || "#090d17")
+    .bg(t.chrome || "#0c1220")
     .border_b_1()
-    .border_color(t.border || "#1f2b40")
+    .border_color(t.border || "#21304a")
+    .on_size_change((sz, c) => {
+      if (sz && sz.width > 120 && Math.abs((view.vpW || 0) - sz.width) >= 12) {
+        view.vpW = sz.width;
+        c?.notify?.();
+      }
+    })
     // Left cluster: cosmos · space switcher + branch · tabs
     .child(
       h_flex()
         .id("orrery-topbar-left")
         .flex_1()
         .min_w(0)
-        .gap(6)
+        .gap(5)
         .items_center()
         .overflow_x_scroll()
         .child(
@@ -119,24 +125,25 @@ export function renderTopbar(view, _cx) {
             .id("orrery-tb-cosmos")
             .flex_none()
             .px(8)
-            .py(2)
+            .py(3)
+            .bg("#e8aa4c18")
             .border_1()
-            .border_color(t.accent || "#e8a849")
+            .border_color(t.accent || "#e8aa4c")
             .font_family(MONO)
-            .text_size(11)
+            .text_size(10.5)
             .line_height("14px")
             .font_bold()
-            .text_color(t.accent || "#e8a849")
+            .text_color(t.accent || "#e8aa4c")
             .cursor_pointer()
-            .hover((st) => st.bg(t.hover || "#172236").text_color(t.foreground || "#e4dfd3"))
-            .tooltip("return to cosmos star-chart (Alt+O)")
+            .hover((st) => st.bg("#e8aa4c30").text_color(t.foreground || "#ebe6dc"))
+            .tooltip(`Return to cosmos (${isMac ? "Cmd+Shift+U" : "Alt+O"})`)
             .on_mouse_down("left", stopDrag)
             .on_click((_e, c) => {
               view.showSpaceSwitcher = false;
               enterCosmosMode();
               c.notify();
             })
-            .child("cosmos")
+            .child(compactBar ? "←" : "← cosmos")
         )
         .child(sep())
         .when(Boolean(activeSpace), (el) =>

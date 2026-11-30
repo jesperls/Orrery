@@ -66,10 +66,12 @@ import {
   writeNotes,
 } from "./state.js";
 import {
+  animateCameraTo,
   animateCameraToWindow,
   applyCameraZoomAt,
   cancelCameraAnim,
   renderUniverse,
+  toggleOverview,
 } from "./views/universe.js";
 import { computePlanetPositions } from "./cosmos.js";
 import { createCosmicDirector } from "./director.js";
@@ -93,17 +95,17 @@ import {
 
 const DEFAULT_DIMS = {
   universe: { w: 1600, h: 1000 },
-  menubtn: { w: 36, h: 36 },
-  launcher: { w: 310, h: 430 },
+  menubtn: { w: 68, h: 32 },
+  launcher: { w: 316, h: 430 },
   ctxmenu: { w: 260, h: 320 },
   winbar: { w: 800, h: 30 },
   toolwin: { w: 460, h: 28 },
-  edge: { w: 600, h: 5 },
-  resizer: { w: 1600, h: 1000 },
+  edge: { w: 600, h: 4 },
+  resizer: { w: 0, h: 0 },
   fleet: { w: 620, h: 560 },
   notes: { w: 440, h: 340 },
-  topbar: { w: 1200, h: 28 },
-  pane: { w: 960, h: 22 },
+  topbar: { w: 1200, h: 34 },
+  pane: { w: 960, h: 26 },
   "launch-agent": { w: 456, h: 340 },
   "rename-agent": { w: 404, h: 194 },
 };
@@ -165,10 +167,13 @@ export default class Orrery extends View {
     this.clockText = formatClockHHMM();
 
     // Restore persisted camera on universe init (clamped on first on_size_change)
-    const savedCam = role === "universe" ? readCamera() : { camX: 0, camY: 0, zoom: 1.0 };
+    const savedCam = role === "universe" ? readCamera() : { camX: 0, camY: 0, zoom: 1.0, seq: 0 };
     this.camX = savedCam.camX;
     this.camY = savedCam.camY;
     this.zoom = savedCam.zoom;
+    this._lastCamSeq = savedCam.seq || 0;
+    this.lastNameClickMs = 0;
+    this._resizerShift = false;
     this.panDrag = null;
     this.noteDrag = null;
     this.winCardDrag = null;
@@ -609,21 +614,9 @@ export default class Orrery extends View {
       } else if (action.type === "world-zoom" && this.role === "universe" && !focusMode) {
         applyCameraZoomAt(this, action.deltaY || 0, action.x, action.y, asyncCx, action.deltaX || 0);
       } else if (action.type === "reset-view" && this.role === "universe" && !focusMode) {
-        cancelCameraAnim(this);
-        if (this._camSyncTimer) {
-          try {
-            this._camSyncTimer.cancel();
-          } catch (_err) {
-            // ignore
-          }
-          this._camSyncTimer = null;
-        }
-        this.camX = 0;
-        this.camY = 0;
-        this.zoom = 1.0;
-        this.activeZoomTerm = null;
-        writeCamera(0, 0, 1.0);
-        syncLiveOverlaysToCamera({ camX: 0, camY: 0, zoom: 1.0 }, vpW, vpH);
+        animateCameraTo(this, { camX: 0, camY: 0, zoom: 1.0 }, asyncCx);
+      } else if (action.type === "toggle-overview" && this.role === "universe" && !focusMode) {
+        toggleOverview(this, asyncCx);
       } else if (action.type === "focus-world-window" && this.role === "universe" && !focusMode) {
         // Controlled smooth pan+zoom glide from Launcher / Fleet / ! blocked badge to an off-screen or zoomed window
         animateCameraToWindow(this, action.kind || "terminal", action.id || "", asyncCx);
@@ -753,7 +746,24 @@ export default class Orrery extends View {
             this._handlePendingActions(asyncCx);
           } else if (cmd === "tile-all") {
             if (!isFocusMode()) {
+              cancelCameraAnim(this);
+              if (this._camSyncTimer) {
+                try {
+                  this._camSyncTimer.cancel();
+                } catch (_err) {
+                  // ignore
+                }
+                this._camSyncTimer = null;
+              }
+              this.camX = 0;
+              this.camY = 0;
+              this.zoom = 1.0;
+              this.activeZoomTerm = null;
               tileAllOpenWindows(vp.w, vp.h);
+            }
+          } else if (cmd === "toggle-overview") {
+            if (role === "universe" && !isFocusMode()) {
+              toggleOverview(this, asyncCx);
             }
           } else if (cmd === "minimize-all") {
             if (!isFocusMode()) {
@@ -805,21 +815,7 @@ export default class Orrery extends View {
             }
           } else if (cmd === "zoom-reset") {
             if (role === "universe" && !isFocusMode()) {
-              cancelCameraAnim(this);
-              if (this._camSyncTimer) {
-                try {
-                  this._camSyncTimer.cancel();
-                } catch (_err) {
-                  // ignore
-                }
-                this._camSyncTimer = null;
-              }
-              this.camX = 0;
-              this.camY = 0;
-              this.zoom = 1.0;
-              this.activeZoomTerm = null;
-              writeCamera(0, 0, 1.0);
-              syncLiveOverlaysToCamera({ camX: 0, camY: 0, zoom: 1.0 }, vp.w, vp.h);
+              animateCameraTo(this, { camX: 0, camY: 0, zoom: 1.0 }, asyncCx);
             }
           }
         } catch (_err) {

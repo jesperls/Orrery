@@ -1,6 +1,6 @@
-// Orrery Windows-Lookalike Desktop App & Note Titlebar (`role: "toolwin"`, 28px).
-// World-synced move drag via `resizer` (`mode: "move"`), Ctrl/Cmd+Scroll window scaling,
-// and ─ / × controls.
+// Orrery Architectural Desktop App & Note Titlebar (`role: "toolwin"`, 28px).
+// Flush with outer 1px window frame via `edge.js`. Immediate 60fps move + edge-snap via
+// `resizer` (`mode: "move"`), Ctrl/Cmd+Scroll window scaling, and ─ / × controls.
 
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
@@ -8,6 +8,7 @@ import { agents, openOverlay, props, spaces, theme, window as win } from "herdr"
 import {
   closeNoteWindow,
   closeToolWindow,
+  EDGE_PX,
   getNoteById,
   getViewportDims,
   getWindowDimensions,
@@ -25,8 +26,7 @@ import {
 } from "../state.js";
 
 const CLOSE_RED = "#c43e2b";
-const FRAME_INSET = 6;
-const DRAG_THRESHOLD = 4;
+const FRAME_INSET = 1 + EDGE_PX;
 
 function stopProp(_e, cx) {
   cx.stop_propagation();
@@ -70,6 +70,7 @@ export function renderToolwin(view, _cx) {
   const showScaleBadge = Math.abs(scalePct - 100) >= 3;
   const keySuffix = isNote ? `note-${noteId || "n"}` : tool;
   const modKey = (win()?.platform || "linux") === "macos" ? "Cmd" : "Ctrl";
+  const accent = t.accent || "#e8aa4c";
 
   const scheduleScale = (deltaY, c) => {
     const clampedDy = Math.max(-160, Math.min(160, deltaY));
@@ -100,14 +101,12 @@ export function renderToolwin(view, _cx) {
   return h_flex()
     .id(`orrery-toolwin-${keySuffix}`)
     .size_full()
-    .pl(10)
-    .pr(0)
-    .gap(8)
+    .gap(6)
     .items_center()
     .justify_between()
-    .bg(t.chrome || "#090d17")
+    .bg(t.surface || "#0e1526")
     .border_b_1()
-    .border_color(withAlpha(t.border || "#1f2b40", "CC"))
+    .border_color(withAlpha(t.border || "#21304a", "CC"))
     .on_mouse_down("left", stopProp)
     .on_mouse_down("right", stopProp)
     .on_mouse_down("middle", stopProp)
@@ -121,62 +120,41 @@ export function renderToolwin(view, _cx) {
     })
     .child(
       h_flex()
+        .id(`orrery-toolwin-drag-${keySuffix}`)
         .flex_1()
         .min_w(0)
         .h_full()
+        .pl(8)
+        .pr(4)
         .gap(6)
         .items_center()
         .overflow_hidden()
         .cursor_grab()
-        .tooltip(`drag: move · ${modKey.toLowerCase()}+scroll: scale window · right-click: menu`)
-        .on_hover((hovered) => {
-          if (!hovered) view._pendingMove = null;
-        })
-        .on_mouse_down_out(() => {
-          view._pendingMove = null;
-        })
+        .tooltip(`drag: move (edges snap) · ${modKey.toLowerCase()}+scroll: scale · right-click: menu`)
         .on_mouse_down("left", (e, c) => {
           c.stop_propagation();
           if (!targetId) return;
           const mx = e?.position?.x ?? 0;
           const my = e?.position?.y ?? 0;
+          const stored = getWindowDimensions(winKind, targetId, 440, 400);
+          const hasBounds = typeof e?.bounds?.x === "number" && typeof e?.bounds?.y === "number";
           const hasLocal =
             typeof e?.local_position?.x === "number" && typeof e?.local_position?.y === "number";
-          const stored = getWindowDimensions(winKind, targetId, 440, 400);
-          const winX =
-            typeof stored.rec?.x === "number"
-              ? stored.rec.x
-              : hasLocal
-                ? Math.max(0, Math.round(mx - e.local_position.x - FRAME_INSET - 10))
-                : Math.max(8, Math.round(mx - 120));
-          const winY =
-            typeof stored.rec?.y === "number"
-              ? stored.rec.y
-              : hasLocal
-                ? Math.max(0, Math.round(my - e.local_position.y - FRAME_INSET))
-                : Math.max(8, Math.round(my - 14));
+          const winX = hasBounds
+            ? Math.max(0, Math.round(e.bounds.x - FRAME_INSET))
+            : hasLocal
+              ? Math.max(0, Math.round(mx - e.local_position.x - FRAME_INSET))
+              : typeof stored.rec?.x === "number"
+                ? stored.rec.x
+                : Math.max(6, Math.round(mx - 120));
+          const winY = hasBounds
+            ? Math.max(0, Math.round(e.bounds.y - FRAME_INSET))
+            : hasLocal
+              ? Math.max(0, Math.round(my - e.local_position.y - FRAME_INSET))
+              : typeof stored.rec?.y === "number"
+                ? stored.rec.y
+                : Math.max(6, Math.round(my - 14));
 
-          view._pendingMove = {
-            winX,
-            winY,
-            startW: stored.width,
-            startH: stored.height,
-            startMouseX: mx,
-            startMouseY: my,
-            startedAt: Date.now(),
-          };
-        })
-        .on_mouse_move((e) => {
-          const pm = view._pendingMove;
-          if (!pm || !e?.position || !targetId) return;
-          if (Date.now() - (pm.startedAt || 0) > 900) {
-            view._pendingMove = null;
-            return;
-          }
-          if (Math.hypot(e.position.x - pm.startMouseX, e.position.y - pm.startMouseY) < DRAG_THRESHOLD) {
-            return;
-          }
-          view._pendingMove = null;
           openOverlay({
             kind: "window",
             frame: "none",
@@ -190,21 +168,17 @@ export function renderToolwin(view, _cx) {
               winKind,
               targetId,
               targetOverlayId: overlayId,
-              winX: pm.winX,
-              winY: pm.winY,
-              startW: pm.startW,
-              startH: pm.startH,
-              startMouseX: pm.startMouseX,
-              startMouseY: pm.startMouseY,
+              winX,
+              winY,
+              startW: stored.width,
+              startH: stored.height,
+              startMouseX: mx,
+              startMouseY: my,
             },
           });
         })
-        .on_mouse_up("left", () => {
-          view._pendingMove = null;
-        })
         .on_mouse_down("right", (e, c) => {
           c.stop_propagation();
-          view._pendingMove = null;
           if (!targetId) return;
           const vp = getViewportDims();
           openContextPopup({
@@ -224,7 +198,7 @@ export function renderToolwin(view, _cx) {
             .text_size(11)
             .line_height("15px")
             .font_bold()
-            .text_color(isNote ? t.done || "#5fd4b8" : t.accent || "#e8a849")
+            .text_color(isNote ? t.done || "#5ad6ba" : accent)
             .child(title)
         )
         .when(Boolean(subtitle), (sEl) =>
@@ -233,18 +207,18 @@ export function renderToolwin(view, _cx) {
               div()
                 .flex_none()
                 .font_family(MONO)
-                .text_size(11)
+                .text_size(10)
                 .line_height("15px")
-                .text_color(t.dim || "#4d5870")
+                .text_color(t.dim || "#54627d")
                 .child("·")
             )
             .child(
               div()
                 .min_w(0)
                 .font_family(MONO)
-                .text_size(11)
+                .text_size(10.5)
                 .line_height("15px")
-                .text_color(t.muted || "#8b93a6")
+                .text_color(t.muted || "#8f9bb3")
                 .truncate()
                 .child(subtitle)
             )
@@ -264,15 +238,15 @@ export function renderToolwin(view, _cx) {
               .h(18)
               .mr(4)
               .items_center()
-              .bg(withAlpha(t.accent || "#e8a849", "20"))
+              .bg(withAlpha(accent, "20"))
               .border_1()
-              .border_color(withAlpha(t.accent || "#e8a849", "55"))
+              .border_color(withAlpha(accent, "55"))
               .font_family(MONO)
               .text_size(9)
               .line_height("13px")
-              .text_color(t.accent || "#e8a849")
+              .text_color(accent)
               .cursor_pointer()
-              .hover((st) => st.bg(withAlpha(t.accent || "#e8a849", "38")))
+              .hover((st) => st.bg(withAlpha(accent, "38")))
               .tooltip(`Window scale ${scalePct}% · ${modKey}+Scroll to adjust · Click to reset to 100%`)
               .on_mouse_down("left", stopProp)
               .on_mouse_down("right", stopProp)
@@ -288,16 +262,16 @@ export function renderToolwin(view, _cx) {
           h_flex()
             .id(`orrery-toolwin-min-${keySuffix}`)
             .flex_none()
-            .w(32)
+            .w(30)
             .h_full()
             .items_center()
             .justify_center()
             .font_family(MONO)
-            .text_size(11)
+            .text_size(10)
             .line_height("15px")
-            .text_color(t.muted || "#8b93a6")
+            .text_color(t.muted || "#8f9bb3")
             .cursor_pointer()
-            .hover((st) => st.bg(t.hover || "#172236").text_color(t.foreground || "#e4dfd3"))
+            .hover((st) => st.bg(t.hover || "#1c2b47").text_color(t.foreground || "#ebe6dc"))
             .tooltip(isNote ? "Minimize Note" : `Minimize ${title}`)
             .on_mouse_down("left", stopProp)
             .on_mouse_down("right", stopProp)
@@ -316,14 +290,14 @@ export function renderToolwin(view, _cx) {
           h_flex()
             .id(`orrery-toolwin-x-${keySuffix}`)
             .flex_none()
-            .w(32)
+            .w(30)
             .h_full()
             .items_center()
             .justify_center()
             .font_family(MONO)
             .text_size(13)
             .line_height("15px")
-            .text_color(t.muted || "#8b93a6")
+            .text_color(t.muted || "#8f9bb3")
             .cursor_pointer()
             .hover((st) => st.bg(CLOSE_RED).text_color("#ffffff"))
             .tooltip(isNote ? "Close editor (keeps note in space)" : `Close ${title}`)

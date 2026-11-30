@@ -1,20 +1,19 @@
 // Orrery Full-Bleed Infinite Spatial Cosmic Canvas (`role: "universe"`).
 // Zero bottom taskbar — 100% edge-to-edge living deep space where Spaces, orbiting
 // Agents, Note Slates, AND open Terminal / App / Note windows all share ONE continuous
-// pannable & scroll-zoomable cosmic world:
-//   - Scroll wheel / pinch / trackpad : Smooth proportional zoom (`30%`–`100%`) around cursor;
-//     horizontal trackpad swipe or Shift+Scroll pans smoothly across the cosmic arena.
-//     Live native overlays mount at 100% zoom; below 100% windows stay spatially coherent
-//     pixel-matched cards with direct zoomed-out terminal typing (`hc keys` + live `hc read`).
-//   - Click + drag empty space        : Unified world-space pan clamped to cosmic bounds
-//   - Double-click empty space        : Reset camera & zoom to 100% home
-//   - Bottom-left `≡` orb             : Always-on-top corner trigger (`menubtn.js`, Alt+Space)
-//   - Bottom-right whisper HUD        : Minimal transparent status (blocked !, zoom/reset, ssh, tile, clock)
+// pannable & zoomable cosmic world:
+//   - Laptop Trackpad 2-finger scroll : Silky 360° 2D panning (zero vertical/horizontal mode flipping!)
+//   - Pinch / Ctrl+Scroll / Cmd+Scroll / Alt+Scroll / Mouse Wheel : Smooth cursor-anchored zoom (30%–100%)
+//   - Overview Toggle (Alt+Z / Cmd+Shift+Z / HUD button) : Smooth animated Fit-All overview <-> 100%
+//   - Click + drag empty space        : Unified world-space pan clamped to cosmic bounds (zero start jump)
+//   - Double-click empty space        : Smooth animated glide back to 100% home
+//   - Bottom-left Command Dock        : Always-on-top `≡ | +` (`menubtn.js`)
+//   - Bottom-right Spatial Instrument : Unified translucent HUD (blocked, overview, zoom, tile, ssh, clock)
 
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { agents, focused, hc, panes, run, settings, spaces, terminals, theme, window as win } from "herdr";
-import { renderCosmos } from "../cosmos.js";
+import { computePlanetPositions, renderCosmos } from "../cosmos.js";
 import {
   agentActivity,
   agentName,
@@ -22,7 +21,6 @@ import {
   buildGitBySpace,
   clampCameraToBounds,
   clampZoom,
-  cleanAgentName,
   CLEAR,
   closeContextPopup,
   closeLauncherPopup,
@@ -30,6 +28,7 @@ import {
   findDefaultTerminal,
   focusNextBlocked,
   formatClockHHMM,
+  getBottomSafeMargin,
   getTopSafeMargin,
   getWorldBounds,
   groupSubAgents,
@@ -49,6 +48,7 @@ import {
   openTerminalWindow,
   openToolWindow,
   pruneOpenWindows,
+  readCamera,
   readGitInfo,
   readMachinesList,
   readNotesList,
@@ -57,7 +57,7 @@ import {
   readOpenWins,
   readSpacePositions,
   reconcileOverlaysOnMount,
-  scaleWindowByFactor,
+  reconcileWindowsToViewport,
   setViewportDims,
   shortFolder,
   sortAgentsByUrgency,
@@ -110,6 +110,151 @@ export function cancelCameraAnim(view) {
   }
 }
 
+// Smooth cubic ease-out camera glide between any two `(camX, camY, zoom)` states.
+export function animateCameraTo(view, targetCam, c, onLand = null) {
+  const vpW = Math.max(480, view.vpW || 1600);
+  const vpH = Math.max(320, view.vpH || 1000);
+  const startZoom = typeof view.zoom === "number" && Number.isFinite(view.zoom) ? view.zoom : 1.0;
+  const startCamX = view.camX || 0;
+  const startCamY = view.camY || 0;
+  const target = clampCameraToBounds(
+    targetCam.camX ?? 0,
+    targetCam.camY ?? 0,
+    targetCam.zoom ?? 1.0,
+    vpW,
+    vpH,
+    { snapToOne: (targetCam.zoom ?? 1.0) >= LIVE_ZOOM_MIN }
+  );
+
+  const zoomDelta = Math.abs(target.zoom - startZoom);
+  const panDist = Math.hypot(target.camX - startCamX, target.camY - startCamY);
+
+  const finish = (landCx) => {
+    view.camX = target.camX;
+    view.camY = target.camY;
+    view.zoom = target.zoom;
+    if (target.zoom >= LIVE_ZOOM_MIN) {
+      view.activeZoomTerm = null;
+    }
+    const saved = writeCamera(target.camX, target.camY, target.zoom);
+    view._lastCamSeq = saved.seq || view._lastCamSeq || 0;
+    syncLiveOverlaysToCamera(target, vpW, vpH);
+    if (typeof onLand === "function") {
+      onLand(landCx, target);
+    }
+    landCx?.notify?.();
+  };
+
+  cancelSettleTimer(view);
+  cancelCameraAnim(view);
+
+  if ((zoomDelta < 0.004 && panDist < 3) || !c?.timer?.every) {
+    finish(c);
+    return;
+  }
+
+  dismissPopups();
+  suspendAllLiveOverlays();
+  view.activeZoomTerm = null;
+
+  // Interpolate world viewport center linearly while zooming geometrically (zero curved wobble!)
+  const startWcx = (vpW / 2 - startCamX) / Math.max(0.1, startZoom);
+  const startWcy = (vpH / 2 - startCamY) / Math.max(0.1, startZoom);
+  const endWcx = (vpW / 2 - target.camX) / Math.max(0.1, target.zoom);
+  const endWcy = (vpH / 2 - target.camY) / Math.max(0.1, target.zoom);
+
+  const durationMs = Math.round(Math.max(180, Math.min(310, 165 + panDist * 0.1 + zoomDelta * 200)));
+  const startedAt = Date.now();
+
+  view._camAnimTimer = c.timer.every(16, (tickCx) => {
+    if (view._closed || isFocusMode()) {
+      cancelCameraAnim(view);
+      return;
+    }
+    const elapsed = Date.now() - startedAt;
+    const t = Math.min(1, elapsed / durationMs);
+    if (t >= 1) {
+      cancelCameraAnim(view);
+      finish(tickCx);
+      return;
+    }
+    const ease = 1 - Math.pow(1 - t, 3);
+    const curZ = startZoom * Math.pow(target.zoom / Math.max(0.1, startZoom), ease);
+    const curWcx = startWcx + (endWcx - startWcx) * ease;
+    const curWcy = startWcy + (endWcy - startWcy) * ease;
+    const clamped = clampCameraToBounds(vpW / 2 - curWcx * curZ, vpH / 2 - curWcy * curZ, curZ, vpW, vpH, {
+      snapToOne: false,
+    });
+    view.camX = clamped.camX;
+    view.camY = clamped.camY;
+    view.zoom = clamped.zoom;
+    tickCx.notify();
+  });
+}
+
+// One-click / Alt+Z Mission-Control Overview toggle: fits all spaces, notes & windows cleanly in view,
+// or smoothly glides back to 100% home when already zoomed out.
+export function toggleOverview(view, c) {
+  if (!view || isFocusMode()) return;
+  const vpW = Math.max(480, view.vpW || 1600);
+  const vpH = Math.max(320, view.vpH || 1000);
+  const curZ = typeof view.zoom === "number" && Number.isFinite(view.zoom) ? view.zoom : 1.0;
+
+  if (curZ < 0.94) {
+    animateCameraTo(view, { camX: 0, camY: 0, zoom: 1.0 }, c);
+    return;
+  }
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const include = (x0, y0, x1, y1) => {
+    if (x0 < minX) minX = x0;
+    if (y0 < minY) minY = y0;
+    if (x1 > maxX) maxX = x1;
+    if (y1 > maxY) maxY = y1;
+  };
+
+  const spList = spaces() || [];
+  const planetPos = computePlanetPositions(spList, vpW, vpH, readSpacePositions());
+  for (const pos of planetPos) {
+    include(pos.x - (pos.orbitRx || 140) - 40, pos.y - (pos.orbitRy || 90) - 40, pos.x + (pos.orbitRx || 140) + 40, pos.y + (pos.orbitRy || 90) + 70);
+  }
+  for (const n of readNotesList()) {
+    include(n.x - 12, n.y - 12, n.x + 190, n.y + 100);
+  }
+  for (const rec of Object.values(readOpenWins())) {
+    if (rec) include(rec.wx, rec.wy, rec.wx + (rec.width || 600), rec.wy + (rec.height || 400));
+  }
+  for (const rec of Object.values(readOpenTools())) {
+    if (rec && !rec.minimized) include(rec.wx, rec.wy, rec.wx + (rec.width || 440), rec.wy + (rec.height || 520));
+  }
+  for (const rec of Object.values(readOpenNotes())) {
+    if (rec && !rec.minimized) include(rec.wx, rec.wy, rec.wx + (rec.width || 440), rec.wy + (rec.height || 340));
+  }
+
+  if (!Number.isFinite(minX) || !Number.isFinite(maxX)) {
+    animateCameraTo(view, { camX: Math.round(vpW * 0.2), camY: Math.round(vpH * 0.2), zoom: 0.6 }, c);
+    return;
+  }
+
+  const pad = 72;
+  const topSafe = getTopSafeMargin() + 24;
+  const botSafe = getBottomSafeMargin() + 24;
+  const boxW = Math.max(360, maxX - minX + pad * 2);
+  const boxH = Math.max(260, maxY - minY + pad * 2);
+  const availW = Math.max(320, vpW - 48);
+  const availH = Math.max(200, vpH - topSafe - botSafe);
+  const fitZ = clampZoom(Math.min(0.68, Math.max(MIN_ZOOM, Math.min(availW / boxW, availH / boxH))), false);
+  const cxW = (minX + maxX) / 2;
+  const cyW = (minY + maxY) / 2;
+  const targetCamX = Math.round(vpW / 2 - cxW * fitZ);
+  const targetCamY = Math.round(topSafe + availH / 2 - cyW * fitZ);
+
+  animateCameraTo(view, { camX: targetCamX, camY: targetCamY, zoom: fitZ }, c);
+}
+
 // Compute the minimum camera shift at 100% zoom so a world-space window fits comfortably
 // inside the viewport — expands around where the user clicked instead of teleporting to center.
 function computeControlledWindowTarget(view, rec, vpW, vpH) {
@@ -119,20 +264,19 @@ function computeControlledWindowTarget(view, rec, vpW, vpH) {
   const topSafe = getTopSafeMargin();
   const wx = rec.wx || 0;
   const wy = rec.wy || 0;
-  const ww = Math.min(Math.max(220, vpW - 16), Math.max(220, rec.width || 600));
+  const ww = Math.min(Math.max(220, vpW - 12), Math.max(220, rec.width || 600));
   const wh = Math.min(Math.max(140, vpH - topSafe - 8), Math.max(140, rec.height || 400));
   const twx = wx + ww / 2;
   const twy = wy + wh / 2;
 
-  // Keep the window's current screen center anchored as it grows to 1.0x, then minimally nudge inside margins
   const scx0 = twx * startZoom + startCamX;
   const scy0 = twy * startZoom + startCamY;
   let idealCamX = scx0 - twx;
   let idealCamY = scy0 - twy;
 
-  const marginX = Math.max(16, Math.min(36, Math.floor((vpW - ww) / 4)));
+  const marginX = Math.max(12, Math.min(32, Math.floor((vpW - ww) / 4)));
   const marginTop = Math.max(topSafe, Math.min(36, Math.floor((vpH - wh) / 4)));
-  const marginBot = Math.max(16, Math.min(36, Math.floor((vpH - wh) / 4)));
+  const marginBot = Math.max(12, Math.min(36, Math.floor((vpH - wh) / 4)));
 
   if (ww <= vpW - marginX * 2) {
     const left = idealCamX + wx;
@@ -183,7 +327,8 @@ export function animateCameraToWindow(view, kind, id, c) {
     view.camY = target.camY;
     view.zoom = target.zoom;
     view.activeZoomTerm = null;
-    writeCamera(target.camX, target.camY, target.zoom);
+    const saved = writeCamera(target.camX, target.camY, target.zoom);
+    view._lastCamSeq = saved.seq || view._lastCamSeq || 0;
     syncLiveOverlaysToCamera(target, vpW, vpH, {
       focusTerminal: kind === "terminal" ? id : null,
     });
@@ -215,7 +360,7 @@ export function animateCameraToWindow(view, kind, id, c) {
 
   const endScx = twx * target.zoom + target.camX;
   const endScy = twy * target.zoom + target.camY;
-  const durationMs = Math.round(Math.max(190, Math.min(340, 175 + panDist * 0.14 + zoomDelta * 210)));
+  const durationMs = Math.round(Math.max(180, Math.min(320, 170 + panDist * 0.12 + zoomDelta * 200)));
   const startedAt = Date.now();
 
   view._camAnimTimer = c.timer.every(16, (tickCx) => {
@@ -230,7 +375,6 @@ export function animateCameraToWindow(view, kind, id, c) {
       landInteractive(tickCx);
       return;
     }
-    // Cubic ease-out + geometric zoom + straight-line target-window screen glide (zero wobble!)
     const ease = 1 - Math.pow(1 - t, 3);
     const curZ = startZoom * Math.pow(target.zoom / Math.max(0.1, startZoom), ease);
     const curScx = scx0 + (endScx - scx0) * ease;
@@ -247,7 +391,7 @@ export function animateCameraToWindow(view, kind, id, c) {
   return true;
 }
 
-function scheduleCameraSync(view, c, delayMs = 180) {
+function scheduleCameraSync(view, c, delayMs = 160) {
   cancelSettleTimer(view);
   const vpW = Math.max(480, view.vpW || 1600);
   const vpH = Math.max(320, view.vpH || 1000);
@@ -255,13 +399,15 @@ function scheduleCameraSync(view, c, delayMs = 180) {
     view._camSyncTimer = c.timer.after(delayMs, (asyncCx) => {
       view._camSyncTimer = null;
       const cam = { camX: view.camX || 0, camY: view.camY || 0, zoom: view.zoom || 1.0 };
-      writeCamera(cam.camX, cam.camY, cam.zoom);
+      const saved = writeCamera(cam.camX, cam.camY, cam.zoom);
+      view._lastCamSeq = saved.seq || view._lastCamSeq || 0;
       syncLiveOverlaysToCamera(cam, vpW, vpH);
       asyncCx.notify();
     });
   } else {
     const cam = { camX: view.camX || 0, camY: view.camY || 0, zoom: view.zoom || 1.0 };
-    writeCamera(cam.camX, cam.camY, cam.zoom);
+    const saved = writeCamera(cam.camX, cam.camY, cam.zoom);
+    view._lastCamSeq = saved.seq || view._lastCamSeq || 0;
     syncLiveOverlaysToCamera(cam, vpW, vpH);
   }
 }
@@ -273,50 +419,33 @@ export function applyCameraZoomAt(view, deltaY, anchorX, anchorY, c, deltaX = 0,
   const touchPhase = typeof opts?.touchPhase === "string" ? opts.touchPhase : "";
   const forceMode = opts?.forceMode === "zoom" || opts?.forceMode === "pan" ? opts.forceMode : null;
 
-  // Track smooth trackpad gesture sequences: axis-lock per gesture so diagonal two-finger
-  // swipes on macOS never flip mid-stroke between zoom and pan, and filter post-lift inertia tails.
-  let gestureMode = forceMode;
-  let fastSettle = false;
-  if (isTrackpad) {
-    const now = Date.now();
-    if (!view._wheelGesture) {
-      view._wheelGesture = { mode: null, lastAt: 0, accX: 0, accY: 0, endedAt: 0 };
-    }
-    const g = view._wheelGesture;
-    if (touchPhase === "started" || now - g.lastAt > 200) {
-      g.mode = null;
-      g.accX = 0;
-      g.accY = 0;
-      g.endedAt = 0;
-    }
-    g.lastAt = now;
-
-    if (touchPhase === "ended" || touchPhase === "cancelled") {
-      g.endedAt = now;
-      fastSettle = true;
-      if (Math.abs(dy) < 1.5 && Math.abs(dx) < 1.5) {
-        if (view._camSyncTimer) scheduleCameraSync(view, c, 90);
-        return;
-      }
-    } else if (g.endedAt > 0 && now - g.endedAt > 0) {
-      // macOS post-lift momentum tail: drop tiny decaying ticks so live terminals remount promptly
-      fastSettle = true;
-      if (Math.abs(dy) < 1.5 && Math.abs(dx) < 1.5) return;
-    }
-
-    if (forceMode) {
-      g.mode = forceMode;
-    } else if (!g.mode) {
-      g.accX += Math.abs(dx);
-      g.accY += Math.abs(dy);
-      if (g.accX + g.accY >= 5) {
-        g.mode = g.accX > g.accY * 1.45 ? "pan" : "zoom";
-      }
-    }
-    gestureMode = g.mode || (Math.abs(dx) > Math.abs(dy) * 1.45 ? "pan" : "zoom");
-  } else if (!gestureMode) {
-    gestureMode = Math.abs(dx) > Math.abs(dy) * 1.25 && Math.abs(dx) >= 0.01 ? "pan" : "zoom";
+  // Track gesture lifecycle cleanly so trackpad momentum never remounts/unmounts overlays mid-glide!
+  const now = Date.now();
+  if (!view._wheelGesture) {
+    view._wheelGesture = { endedAt: 0, lastAt: 0 };
   }
+  const g = view._wheelGesture;
+  if (touchPhase === "started" || now - g.lastAt > 260) {
+    g.endedAt = 0;
+  }
+  g.lastAt = now;
+
+  if (touchPhase === "ended" || touchPhase === "cancelled") {
+    g.endedAt = now;
+    if (Math.abs(dy) < 0.25 && Math.abs(dx) < 0.25) {
+      if (view._camSyncTimer) scheduleCameraSync(view, c, 120);
+      return;
+    }
+  } else if (g.endedAt > 0 && Math.abs(dy) < 0.35 && Math.abs(dx) < 0.35) {
+    // Sub-pixel tail of macOS/Linux momentum — let settle timer finish cleanly
+    return;
+  }
+
+  // Natural spatial desktop mapping:
+  //   - Explicit forceMode ("zoom" from Pinch/Ctrl/Cmd/Alt+scroll or buttons, "pan" from Shift+wheel)
+  //   - Trackpad plain 2-finger scroll -> silky 360° 2D panning (like Figma / Miro / Freeform!)
+  //   - Discrete mouse wheel -> cursor-anchored zoom
+  const gestureMode = forceMode || (isTrackpad ? "pan" : "zoom");
 
   if (Math.abs(dy) < 0.01 && Math.abs(dx) < 0.01) return;
 
@@ -326,11 +455,9 @@ export function applyCameraZoomAt(view, deltaY, anchorX, anchorY, c, deltaX = 0,
   const vpW = Math.max(480, view.vpW || 1600);
   const vpH = Math.max(320, view.vpH || 1000);
 
-  // Horizontal pan mode (trackpad two-finger horizontal swipe or Shift+Scroll)
   if (gestureMode === "pan") {
-    if (Math.abs(dx) < 0.01 && (!isTrackpad || Math.abs(dy) < 0.01)) return;
-    const panDX = Math.max(-240, Math.min(240, dx)) * 1.15;
-    const panDY = isTrackpad ? Math.max(-240, Math.min(240, dy)) * 1.15 : 0;
+    const panDX = Math.max(-280, Math.min(280, dx));
+    const panDY = isTrackpad ? Math.max(-280, Math.min(280, dy)) : 0;
     const clamped = clampCameraToBounds(oldCamX + panDX, oldCamY + panDY, oldZoom, vpW, vpH, {
       snapToOne: false,
     });
@@ -341,16 +468,16 @@ export function applyCameraZoomAt(view, deltaY, anchorX, anchorY, c, deltaX = 0,
     suspendAllLiveOverlays();
     view.camX = clamped.camX;
     view.camY = clamped.camY;
-    scheduleCameraSync(view, c, fastSettle ? 100 : 160);
+    scheduleCameraSync(view, c, g.endedAt > 0 ? 130 : 170);
     c?.notify?.();
     return;
   }
 
   if (Math.abs(dy) < 0.01) return;
 
-  // Continuous proportional zoom tuned for both discrete mouse wheels and 120Hz smooth trackpads
+  // Continuous exponential zoom tuned for both pinch/trackpad (smooth pixel delta) and discrete mouse wheel
   const clampedDy = Math.max(-240, Math.min(240, dy));
-  const sensitivity = isTrackpad ? 0.0032 : 0.0022;
+  const sensitivity = opts?.isPinchLike ? 0.0042 : isTrackpad ? 0.0034 : 0.0024;
   const factor = Math.exp(clampedDy * sensitivity);
   const zoomingIn = dy > 0;
   const newZoom = clampZoom(oldZoom * factor, zoomingIn);
@@ -359,7 +486,7 @@ export function applyCameraZoomAt(view, deltaY, anchorX, anchorY, c, deltaX = 0,
   const mx = typeof anchorX === "number" ? anchorX : Math.round(vpW / 2);
   const my = typeof anchorY === "number" ? anchorY : Math.round(vpH / 2);
 
-  // Pin the world coordinate under the cursor, clamped strictly to cosmic world bounds
+  // Pin exact world coordinate under pointer, clamped strictly to cosmic world bounds
   const worldX = (mx - oldCamX) / oldZoom;
   const worldY = (my - oldCamY) / oldZoom;
   const clamped = clampCameraToBounds(mx - worldX * newZoom, my - worldY * newZoom, newZoom, vpW, vpH, {
@@ -371,7 +498,7 @@ export function applyCameraZoomAt(view, deltaY, anchorX, anchorY, c, deltaX = 0,
   cancelCameraAnim(view);
   suspendAllLiveOverlays();
 
-  // Keep camera purely in-memory during active wheel ticks (zero cross-overlay setShared storm)
+  // Keep camera purely in-memory during active wheel/pinch ticks (zero cross-overlay setShared storm)
   view.zoom = clamped.zoom;
   view.camX = clamped.camX;
   view.camY = clamped.camY;
@@ -379,12 +506,12 @@ export function applyCameraZoomAt(view, deltaY, anchorX, anchorY, c, deltaX = 0,
     view.activeZoomTerm = null;
   }
 
-  const settleDelay = fastSettle ? 110 : clamped.zoom >= LIVE_ZOOM_MIN ? 180 : 150;
+  const settleDelay = g.endedAt > 0 ? 120 : clamped.zoom >= LIVE_ZOOM_MIN ? 170 : 150;
   scheduleCameraSync(view, c, settleDelay);
   c?.notify?.();
 }
 
-const ORRERY_ALT_KEYS = new Set(["space", "a", "r", "o", "t", "m", "f", "e", "g", "n", "-", "=", "0", "up", "down"]);
+const ORRERY_ALT_KEYS = new Set(["space", "a", "r", "o", "t", "m", "z", "f", "e", "g", "n", "-", "=", "0", "up", "down"]);
 const ORRERY_CTRL_SHIFT_KEYS = new Set(["f", "g", "c"]);
 
 function mapKeyEventToHcKey(e) {
@@ -392,12 +519,10 @@ function mapKeyEventToHcKey(e) {
   const k = typeof e.key === "string" ? e.key.toLowerCase() : "";
   const mods = e.modifiers || {};
 
-  // Never intercept OS/platform shortcuts (Cmd+Q/W/C/H/M on macOS) or Orrery keys.json bindings
   if (mods.platform) return null;
   if (mods.alt && !mods.control && ORRERY_ALT_KEYS.has(k)) return null;
   if (mods.control && mods.shift && !mods.alt && ORRERY_CTRL_SHIFT_KEYS.has(k)) return null;
 
-  // International AltGr (Ctrl+Alt producing a printable character like @, {, }, [, ], \)
   if (mods.control && mods.alt && typeof e.key_char === "string" && e.key_char.length === 1) {
     return e.key_char === " " ? "space" : e.key_char;
   }
@@ -463,7 +588,6 @@ function enqueueZoomTermKeys(view, addr, keys, c) {
       while (view._keyQueue.length > 0 && !view._closed) {
         const next = view._keyQueue.shift();
         if (!next || !next.addr || !next.keys?.length) continue;
-        // Batch in safe chunks of 64 keys with `--` separator so leading `-` characters never parse as flags
         for (let i = 0; i < next.keys.length && !view._closed; i += 64) {
           const chunk = next.keys.slice(i, i + 64);
           try {
@@ -486,7 +610,6 @@ function sendZoomTermKey(view, addr, e, c) {
   if (!addr || !e) return false;
   const mods = e.modifiers || {};
   const k = typeof e.key === "string" ? e.key.toLowerCase() : "";
-  // Support Cmd+V / Ctrl+Shift+V clipboard paste directly into zoomed-out terminal
   if ((mods.platform || (mods.control && mods.shift)) && k === "v") {
     const clip = c?.read_from_clipboard?.();
     if (typeof clip === "string" && clip.length > 0) {
@@ -510,15 +633,7 @@ function sendZoomTermKey(view, addr, e, c) {
 }
 
 function resetCameraHome(view, c) {
-  cancelSettleTimer(view);
-  cancelCameraAnim(view);
-  view.camX = 0;
-  view.camY = 0;
-  view.zoom = 1.0;
-  view.activeZoomTerm = null;
-  writeCamera(0, 0, 1.0);
-  syncLiveOverlaysToCamera({ camX: 0, camY: 0, zoom: 1.0 }, view.vpW || 1600, view.vpH || 1000);
-  c?.notify?.();
+  animateCameraTo(view, { camX: 0, camY: 0, zoom: 1.0 }, c);
 }
 
 function cancelActiveDrag(view, c) {
@@ -564,15 +679,13 @@ function buildWorldWindowsList({
   const paneMap = new Map((allPanes || []).filter((p) => p.terminal).map((p) => [p.terminal, p]));
   const spaceMap = new Map((allSpaces || []).map((s) => [s.id, s]));
 
-  // Render ALL open non-minimized windows on the cosmos canvas as a pixel-aligned live backing layer!
-  // When live overlays close on zoom-out or pan, the exact terminal text is ALREADY painted underneath (ZERO blink!).
   for (const [addr, rec] of Object.entries(openWins || {})) {
     if (!rec) continue;
     const isLiveMounted = Boolean(rec.overlayId) && !rec.suspended;
     const ag = agentMap.get(addr) || null;
     const tm = termMap.get(addr) || null;
     const pn = paneMap.get(addr) || null;
-    const sp = (ag?.space || tm?.space) ? spaceMap.get(ag?.space || tm?.space) || null : null;
+    const sp = ag?.space || tm?.space ? spaceMap.get(ag?.space || tm?.space) || null : null;
     const title = terminalDisplayName(addr, { ag, term: tm, pane: pn, allSpaces });
     const subtitle = sp ? spaceDisplayName(sp) : ag?.space_name || "";
     const branch = pn?.branch || sp?.branch || "";
@@ -635,11 +748,11 @@ function buildWorldWindowsList({
             ...allSpaces.slice(0, 5).map((s) => `  ◆ ${spaceDisplayName(s)}  ${s.branch || ""}`),
             "",
             `AGENTS (${allAgents.length})`,
-            ...allAgents.slice(0, 6).map((a) => `  ${a.status === "blocked" ? "!" : "*"} ${agentName(a)}  [${a.status || "idle"}]`),
+            ...allAgents
+              .slice(0, 6)
+              .map((a) => `  ${a.status === "blocked" ? "!" : "*"} ${agentName(a)}  [${a.status || "idle"}]`),
           ]
-        : [
-            kind === "changes" ? "live git diff & changes" : "workspace file explorer",
-          ];
+        : [kind === "changes" ? "live git diff & changes" : "workspace file explorer"];
     list.push({
       kind: "tool",
       id: kind,
@@ -712,10 +825,28 @@ export function renderUniverse(view, _cx) {
   const vpW = Math.max(480, view.vpW || 1600);
   const vpH = Math.max(320, view.vpH || 1000);
 
+  // Sync in-memory camera whenever an external command (`Alt+T` tile, reset view) bumped `CAM_KEY.seq`
+  const sharedCam = readCamera();
+  if (
+    sharedCam.seq &&
+    sharedCam.seq !== (view._lastCamSeq || 0) &&
+    !view.panDrag &&
+    !view._camAnimTimer
+  ) {
+    view._lastCamSeq = sharedCam.seq;
+    view.camX = sharedCam.camX;
+    view.camY = sharedCam.camY;
+    view.zoom = sharedCam.zoom;
+    if (sharedCam.zoom >= LIVE_ZOOM_MIN) {
+      view.activeZoomTerm = null;
+    }
+  }
+
   const camX = view.camX || 0;
   const camY = view.camY || 0;
   const zoom = typeof view.zoom === "number" && Number.isFinite(view.zoom) ? view.zoom : 1.0;
   const isMoved = camX !== 0 || camY !== 0 || Math.abs(zoom - 1.0) >= 0.01;
+  const isOverview = zoom < 0.94;
   const isPanning = Boolean(view.panDrag);
   const isDraggingAny = Boolean(view.noteDrag || view.panDrag || view.winCardDrag);
   const draggingNoteId = view.noteDrag?.moved ? view.noteDrag.id : null;
@@ -748,22 +879,24 @@ export function renderUniverse(view, _cx) {
   const anyNeedsLogin = remoteMachines.some((m) => machineStatusInfo(m, t).needsLogin);
   const anyLoadingRemote = remoteMachines.some((m) => machineStatusInfo(m, t).loading);
   const remoteStatusColor = anyNeedsLogin
-    ? t.blocked || "#f06449"
+    ? t.blocked || "#f06850"
     : anyLoadingRemote
-      ? t.working || "#e8a849"
+      ? t.working || "#e8aa4c"
       : connectedRemotes > 0
-        ? t.done || "#5fd4b8"
-        : t.dim || "#4d5870";
+        ? t.done || "#5ad6ba"
+        : t.dim || "#54627d";
   const remoteTooltip = remoteMachines
     .map((m) => `${m.name}: ${machineStatusInfo(m, t).label}`)
     .concat("Click to open Fleet Monitor")
     .join("\n");
 
   const blockedCount = allAgents.filter((a) => a.status === "blocked").length;
-  const openWinCount = Object.keys(openWins).length;
+  const visibleWinCount =
+    Object.keys(openWins).length +
+    Object.values(openTools).filter((r) => r && !r.minimized && (r.overlayId || r.suspended)).length +
+    Object.values(openNotes).filter((r) => r && !r.minimized && (r.overlayId || r.suspended)).length;
   const clockStr = view.clockText || formatClockHHMM();
 
-  // Build live Note Objects array for cosmos.js (reflecting 60fps in-memory drag coordinates!)
   const cosmosNotes = rawNotes.map((n) => {
     const draggingThis = Boolean(view.noteDrag && view.noteDrag.id === n.id && view.noteDrag.moved);
     return {
@@ -776,7 +909,6 @@ export function renderUniverse(view, _cx) {
     };
   });
 
-  // Build live World-Space Window Cards (always backing every open window for zero-blink zoom/pan!)
   const appSettings = settings?.() ?? {};
   const baseTermFont = Number(appSettings?.font_size) || 14.0;
   const worldWindows = buildWorldWindowsList({
@@ -809,11 +941,13 @@ export function renderUniverse(view, _cx) {
       const dy = e.position.y - wd.startMouseY;
       if (!wd.moved && Math.hypot(dx, dy) >= DRAG_THRESHOLD) {
         wd.moved = true;
+        wd.anchorMouseX = e.position.x;
+        wd.anchorMouseY = e.position.y;
       }
       if (wd.moved) {
         const z = view.zoom || 1.0;
-        const nextWX = clampWX(wd.origWX + dx / z, 220);
-        const nextWY = clampWY(wd.origWY + dy / z, 140);
+        const nextWX = clampWX(wd.origWX + (e.position.x - (wd.anchorMouseX ?? wd.startMouseX)) / z, 220);
+        const nextWY = clampWY(wd.origWY + (e.position.y - (wd.anchorMouseY ?? wd.startMouseY)) / z, 140);
         if (nextWX !== wd.curWX || nextWY !== wd.curWY) {
           wd.curWX = nextWX;
           wd.curWY = nextWY;
@@ -829,11 +963,13 @@ export function renderUniverse(view, _cx) {
       const dy = e.position.y - nd.startMouseY;
       if (!nd.moved && Math.hypot(dx, dy) >= DRAG_THRESHOLD) {
         nd.moved = true;
+        nd.anchorMouseX = e.position.x;
+        nd.anchorMouseY = e.position.y;
       }
       if (nd.moved) {
         const z = view.zoom || 1.0;
-        const nextX = clampWX(nd.origX + dx / z, 200);
-        const nextY = clampWY(nd.origY + dy / z, 100);
+        const nextX = clampWX(nd.origX + (e.position.x - (nd.anchorMouseX ?? nd.startMouseX)) / z, 200);
+        const nextY = clampWY(nd.origY + (e.position.y - (nd.anchorMouseY ?? nd.startMouseY)) / z, 100);
         if (nextX !== nd.curX || nextY !== nd.curY) {
           nd.curX = nextX;
           nd.curY = nextY;
@@ -849,18 +985,21 @@ export function renderUniverse(view, _cx) {
       const dy = e.position.y - pd.startY;
       if (!pd.moved && Math.hypot(dx, dy) >= PAN_THRESHOLD) {
         pd.moved = true;
+        // Anchor seamlessly at threshold crossing so panning starts from 0px with zero initial snap!
+        pd.anchorX = e.position.x;
+        pd.anchorY = e.position.y;
         cancelSettleTimer(view);
         suspendAllLiveOverlays();
       }
       if (pd.moved) {
-        const clamped = clampCameraToBounds(pd.origCamX + dx, pd.origCamY + dy, view.zoom || 1.0, vpW, vpH, {
+        const moveDX = e.position.x - (pd.anchorX ?? pd.startX);
+        const moveDY = e.position.y - (pd.anchorY ?? pd.startY);
+        const clamped = clampCameraToBounds(pd.origCamX + moveDX, pd.origCamY + moveDY, view.zoom || 1.0, vpW, vpH, {
           snapToOne: false,
         });
-        const nextCamX = clamped.camX;
-        const nextCamY = clamped.camY;
-        if (nextCamX !== view.camX || nextCamY !== view.camY) {
-          view.camX = nextCamX;
-          view.camY = nextCamY;
+        if (clamped.camX !== view.camX || clamped.camY !== view.camY) {
+          view.camX = clamped.camX;
+          view.camY = clamped.camY;
           c?.notify?.();
         }
       }
@@ -872,15 +1011,14 @@ export function renderUniverse(view, _cx) {
       const wd = view.winCardDrag;
       const z = view.zoom || 1.0;
       if (wd.moved && e?.position) {
-        wd.curWX = clampWX(wd.origWX + (e.position.x - wd.startMouseX) / z, 220);
-        wd.curWY = clampWY(wd.origWY + (e.position.y - wd.startMouseY) / z, 140);
+        wd.curWX = clampWX(wd.origWX + (e.position.x - (wd.anchorMouseX ?? wd.startMouseX)) / z, 220);
+        wd.curWY = clampWY(wd.origWY + (e.position.y - (wd.anchorMouseY ?? wd.startMouseY)) / z, 140);
       }
       view.winCardDrag = null;
       if (wd.moved) {
         moveWorldWindowCoords(wd.kind, wd.id, wd.curWX, wd.curWY);
         scheduleCameraSync(view, c, 40);
       } else {
-        // Controlled minimal zoom+pan onto the window if zoomed out or clipped, triggering full live interactive mode
         const rec =
           wd.kind === "terminal"
             ? openWins[wd.id]
@@ -892,7 +1030,7 @@ export function renderUniverse(view, _cx) {
         const sw = rec ? Math.round((rec.width || 600) * z) : 0;
         const sh = rec ? Math.round((rec.height || 400) * z) : 0;
         const topSafe = getTopSafeMargin();
-        const isClipped = Boolean(rec) && (sx < 8 || sy < topSafe || sx + sw > vpW - 8 || sy + sh > vpH - 8);
+        const isClipped = Boolean(rec) && (sx < 4 || sy < topSafe || sx + sw > vpW - 4 || sy + sh > vpH - 4);
         if (rec && (z < LIVE_ZOOM_MIN || isClipped || rec.suspended || !rec.overlayId)) {
           animateCameraToWindow(view, wd.kind, wd.id, c);
         } else if (wd.kind === "terminal") {
@@ -911,8 +1049,8 @@ export function renderUniverse(view, _cx) {
       const nd = view.noteDrag;
       const z = view.zoom || 1.0;
       if (nd.moved && e?.position) {
-        nd.curX = clampWX(nd.origX + (e.position.x - nd.startMouseX) / z, 200);
-        nd.curY = clampWY(nd.origY + (e.position.y - nd.startMouseY) / z, 100);
+        nd.curX = clampWX(nd.origX + (e.position.x - (nd.anchorMouseX ?? nd.startMouseX)) / z, 200);
+        nd.curY = clampWY(nd.origY + (e.position.y - (nd.anchorMouseY ?? nd.startMouseY)) / z, 100);
       }
       view.noteDrag = null;
       if (nd.moved) {
@@ -933,8 +1071,9 @@ export function renderUniverse(view, _cx) {
         view.lastEmptyClickMs = 0;
         view.lastEmptyClickPos = null;
         const z = view.zoom || 1.0;
-        writeCamera(view.camX || 0, view.camY || 0, z);
-        scheduleCameraSync(view, c, 120);
+        const saved = writeCamera(view.camX || 0, view.camY || 0, z);
+        view._lastCamSeq = saved.seq || view._lastCamSeq || 0;
+        scheduleCameraSync(view, c, 100);
       } else {
         dismissPopups();
       }
@@ -944,30 +1083,46 @@ export function renderUniverse(view, _cx) {
 
   const cosmosHandlers = {
     onWheel: (e, evCx) => {
-      const dy = typeof e?.delta?.y === "number" ? e.delta.y : 0;
-      const dx = typeof e?.delta?.x === "number" ? e.delta.x : 0;
       const isTrackpad = !e?.delta_lines;
+      const rawDy = typeof e?.delta?.y === "number" ? e.delta.y : 0;
+      const rawDx = typeof e?.delta?.x === "number" ? e.delta.x : 0;
+      // Normalize discrete mouse wheel steps across Linux/macOS/Windows via `delta_lines` when present
+      const dy = !isTrackpad && typeof e?.delta_lines?.y === "number" ? e.delta_lines.y * 36 : rawDy;
+      const dx = !isTrackpad && typeof e?.delta_lines?.x === "number" ? e.delta_lines.x * 36 : rawDx;
       const touchPhase = typeof e?.touch_phase === "string" ? e.touch_phase : "";
       const mods = e?.modifiers || {};
       if (Math.abs(dy) < 0.01 && Math.abs(dx) < 0.01 && touchPhase !== "ended" && touchPhase !== "cancelled") {
         return;
       }
-      if (mods.control || mods.platform) {
+
+      // Pinch-to-zoom (OS-synthesized ctrl+wheel) OR Ctrl/Cmd/Alt + 2-finger scroll -> cursor-anchored zoom
+      if (mods.control || mods.platform || mods.alt) {
         applyCameraZoomAt(view, dy, e?.position?.x, e?.position?.y, evCx, 0, {
           isTrackpad,
+          isPinchLike: Boolean(mods.control && isTrackpad),
           touchPhase,
           forceMode: "zoom",
         });
-      } else if (mods.shift && Math.abs(dx) < 0.01) {
+      } else if (!isTrackpad && mods.shift && Math.abs(dx) < 0.01) {
+        // Mouse wheel + Shift -> horizontal pan
         applyCameraZoomAt(view, 0, e?.position?.x, e?.position?.y, evCx, dy, {
-          isTrackpad,
+          isTrackpad: false,
+          touchPhase,
+          forceMode: "pan",
+        });
+      } else if (isTrackpad) {
+        // Laptop trackpad plain 2-finger scroll -> silky 360° 2D pan!
+        applyCameraZoomAt(view, dy, e?.position?.x, e?.position?.y, evCx, dx, {
+          isTrackpad: true,
           touchPhase,
           forceMode: "pan",
         });
       } else {
-        applyCameraZoomAt(view, dy, e?.position?.x, e?.position?.y, evCx, dx, {
-          isTrackpad,
+        // Discrete external mouse wheel -> cursor-anchored zoom
+        applyCameraZoomAt(view, dy, e?.position?.x, e?.position?.y, evCx, 0, {
+          isTrackpad: false,
           touchPhase,
+          forceMode: "zoom",
         });
       }
     },
@@ -1016,7 +1171,7 @@ export function renderUniverse(view, _cx) {
       const sw = rec ? Math.round((rec.width || 600) * curZ) : 0;
       const sh = rec ? Math.round((rec.height || 400) * curZ) : 0;
       const topSafe = getTopSafeMargin();
-      const clipped = Boolean(rec) && (sx < 8 || sy < topSafe || sx + sw > vpW - 8 || sy + sh > vpH - 8);
+      const clipped = Boolean(rec) && (sx < 4 || sy < topSafe || sx + sw > vpW - 4 || sy + sh > vpH - 4);
       if (rec && (curZ < LIVE_ZOOM_MIN || clipped || rec.suspended || !rec.overlayId)) {
         animateCameraToWindow(view, "terminal", ag.address, evCx);
       }
@@ -1083,14 +1238,6 @@ export function renderUniverse(view, _cx) {
         vpW,
         vpH,
       });
-    },
-    onWorldWindowScale: (winObj, e, evCx) => {
-      const dy = typeof e?.delta?.y === "number" ? e.delta.y : 0;
-      if (!winObj?.id || Math.abs(dy) < 0.01) return;
-      const clampedDy = Math.max(-160, Math.min(160, dy));
-      const factor = Math.exp(clampedDy * 0.0018);
-      scaleWindowByFactor(winObj.kind, winObj.id, factor, { materialize: false });
-      evCx?.notify?.();
     },
     onPanStart: (e, evCx) => {
       cancelSettleTimer(view);
@@ -1218,26 +1365,37 @@ export function renderUniverse(view, _cx) {
     tabTooltip: (sp, tab) => tabTooltip(sp, tab, allAgents, allTerms),
   };
 
-  const hudBtn = (id, label, tip, onClick, opts = {}) =>
+  const isMac = (w.platform || "linux") === "macos";
+  const compactHud = vpW < 700;
+  const zoomPct = Math.round(zoom * 100);
+  const accent = t.accent || "#e8aa4c";
+
+  const segDiv = () =>
+    div()
+      .flex_none()
+      .w(1)
+      .h(16)
+      .bg(withAlpha(t.border || "#21304a", "CC"));
+
+  const hudItem = (id, label, tip, onClick, opts = {}) =>
     h_flex()
       .id(id)
       .flex_none()
-      .px(opts.px ?? 7)
-      .py(3)
+      .h_full()
+      .px(opts.px ?? 8)
       .items_center()
       .justify_center()
-      .bg(opts.bg || withAlpha(t.chrome || "#090d17", "A8"))
-      .when(Boolean(opts.borderColor), (el) => el.border_1().border_color(opts.borderColor))
+      .bg(opts.bg || CLEAR)
       .font_family(MONO)
-      .text_size(opts.size ?? 10)
+      .text_size(opts.size ?? 10.5)
       .line_height("14px")
       .when(Boolean(opts.bold), (el) => el.font_bold())
-      .text_color(opts.color || t.muted || "#8b93a6")
+      .text_color(opts.color || t.muted || "#8f9bb3")
       .cursor_pointer()
       .hover((st) =>
         st
-          .bg(opts.hoverBg || withAlpha(t.hover || "#172236", "E6"))
-          .text_color(opts.hoverColor || t.foreground || "#e4dfd3")
+          .bg(opts.hoverBg || withAlpha(t.hover || "#1c2b47", "EE"))
+          .text_color(opts.hoverColor || t.foreground || "#ebe6dc")
       )
       .tooltip(tip)
       .on_mouse_down("left", stopProp)
@@ -1247,14 +1405,12 @@ export function renderUniverse(view, _cx) {
       })
       .child(label);
 
-  const zoomPct = Math.round(zoom * 100);
-
   return div()
     .id("orrery-universe")
     .relative()
     .size_full()
     .overflow_hidden()
-    .bg(t.canvas || "#06080f")
+    .bg(t.canvas || "#050810")
     .when(Boolean(view.canvasFocus), (el) => el.track_focus(view.canvasFocus))
     .on_key_down((e, c) => {
       if ((isDraggingAny || view._camAnimTimer) && (e?.key === "escape" || e?.keystroke === "escape")) {
@@ -1282,15 +1438,16 @@ export function renderUniverse(view, _cx) {
       view._measured = true;
       setViewportDims(sz.width, sz.height);
 
-      // Reconcile persisted overlay records & restored camera ONCE on startup mount
       if (!view._didReconcile && !isFocusMode() && sz.width >= 300 && sz.height >= 200) {
         view._didReconcile = true;
+        reconcileWindowsToViewport(sz.width, sz.height);
         const clamped = clampCameraToBounds(view.camX || 0, view.camY || 0, view.zoom || 1.0, sz.width, sz.height);
         view.camX = clamped.camX;
         view.camY = clamped.camY;
         view.zoom = clamped.zoom;
         reconcileOverlaysOnMount(sz.width, sz.height, clamped);
       } else if (changed && !isFocusMode()) {
+        reconcileWindowsToViewport(sz.width, sz.height);
         const clamped = clampCameraToBounds(view.camX || 0, view.camY || 0, view.zoom || 1.0, sz.width, sz.height, {
           snapToOne: false,
         });
@@ -1298,10 +1455,9 @@ export function renderUniverse(view, _cx) {
         view.camY = clamped.camY;
         view.zoom = clamped.zoom;
         ensureMenuButtonOnTop(sz.width, sz.height);
-        scheduleCameraSync(view, sizeCx, 120);
+        scheduleCameraSync(view, sizeCx, 100);
       }
 
-      // Smart 1-shot auto-open on first real measure ONLY when zero persisted windows exist
       if (
         !view._didAutoOpen &&
         !view._userMinimized &&
@@ -1336,7 +1492,7 @@ export function renderUniverse(view, _cx) {
         sizeCx.notify();
       }
     })
-    // Full-bleed edge-to-edge infinite spatial cosmic desktop (ZERO bottom taskbar!)
+    // Full-bleed infinite spatial cosmos canvas
     .child(
       div()
         .id("orrery-cosmos-stage")
@@ -1374,171 +1530,196 @@ export function renderUniverse(view, _cx) {
           })
         )
     )
-    // Minimal floating bottom-right corner whisper HUD (no full-width bar chrome!)
+    // Unified Architectural Bottom-Right Spatial Instrument Bar
     .child(
       h_flex()
         .id("orrery-corner-hud")
         .absolute()
         .right(12)
-        .bottom(10)
-        .gap(5)
+        .bottom(12)
+        .h(32)
         .items_center()
-        .bg(CLEAR)
+        .bg(withAlpha(t.chrome || "#0c1220", "EB"))
+        .border_1()
+        .border_color(
+          blockedCount > 0
+            ? withAlpha(t.blocked || "#f06850", "99")
+            : isMoved
+              ? withAlpha(t.done || "#5ad6ba", "77")
+              : withAlpha(t.border || "#21304a", "DD")
+        )
         .when(blockedCount > 0, (bEl) =>
-          bEl.child(
-            h_flex()
-              .id("orrery-hud-blocked")
-              .flex_none()
-              .px(8)
-              .py(3)
-              .items_center()
-              .bg(withAlpha(t.blocked || "#f06449", "28"))
-              .border_1()
-              .border_color(withAlpha(t.blocked || "#f06449", "99"))
-              .font_family(MONO)
-              .text_size(10)
-              .line_height("14px")
-              .font_bold()
-              .text_color(t.blocked || "#f06449")
-              .cursor_pointer()
-              .hover((st) => st.bg(withAlpha(t.blocked || "#f06449", "44")))
-              .tooltip("Blocked agent needs attention — click to jump")
-              .loop("opacity", { from: 0.45, to: 1.0, period: 750 })
-              .on_mouse_down("left", stopProp)
-              .on_click((_e, c) => {
-                dismissPopups();
-                focusNextBlocked(view);
-                c.notify();
-              })
-              .child(`! ${blockedCount}`)
+          bEl
+            .child(
+              h_flex()
+                .id("orrery-hud-blocked")
+                .flex_none()
+                .h_full()
+                .px(9)
+                .items_center()
+                .bg(withAlpha(t.blocked || "#f06850", "24"))
+                .font_family(MONO)
+                .text_size(10.5)
+                .line_height("14px")
+                .font_bold()
+                .text_color(t.blocked || "#f06850")
+                .cursor_pointer()
+                .hover((st) => st.bg(withAlpha(t.blocked || "#f06850", "40")))
+                .tooltip("Blocked agent needs input — click to jump")
+                .loop("opacity", { from: 0.45, to: 1.0, period: 750 })
+                .on_mouse_down("left", stopProp)
+                .on_click((_e, c) => {
+                  dismissPopups();
+                  focusNextBlocked(view);
+                  c.notify();
+                })
+                .child(`! ${blockedCount}`)
+            )
+            .child(segDiv())
+        )
+        .child(
+          hudItem(
+            "orrery-hud-overview",
+            isOverview ? "100%" : "overview",
+            isOverview
+              ? `Return to 100% live workspace (${isMac ? "Cmd+Shift+Z" : "Alt+Z"})`
+              : `Fit entire cosmos & windows in view (${isMac ? "Cmd+Shift+Z" : "Alt+Z"})`,
+            (_e, c) => {
+              dismissPopups();
+              toggleOverview(view, c);
+            },
+            {
+              px: 8,
+              color: isOverview ? t.done || "#5ad6ba" : t.muted || "#8f9bb3",
+              bold: isOverview,
+            }
+          )
+        )
+        .child(segDiv())
+        .child(
+          hudItem(
+            "orrery-hud-zoom-out",
+            "−",
+            `Zoom out (${isMac ? "Cmd/Ctrl/Opt+Scroll or Cmd+Shift+-" : "Ctrl+Scroll, pinch, or Alt+-"})`,
+            (_e, c) => {
+              dismissPopups();
+              applyCameraZoomAt(view, -96, Math.round(vpW / 2), Math.round(vpH / 2), c, 0, {
+                forceMode: "zoom",
+              });
+            },
+            {
+              px: 7,
+              color: zoom <= MIN_ZOOM + 0.005 ? t.dim || "#54627d" : t.muted || "#8f9bb3",
+            }
           )
         )
         .child(
-          h_flex()
-            .id("orrery-hud-zoom-group")
-            .flex_none()
-            .items_center()
-            .bg(withAlpha(t.chrome || "#090d17", "A8"))
-            .border_1()
-            .border_color(
-              isMoved
-                ? withAlpha(t.done || "#5fd4b8", "66")
-                : withAlpha(t.border || "#1f2b40", "AA")
-            )
-            .child(
-              hudBtn(
-                "orrery-hud-zoom-out",
-                "−",
-                `Zoom out cosmos (${w.platform === "macos" ? "Cmd+Shift+-" : "Alt+-"} or scroll)`,
-                (_e, c) => {
-                  dismissPopups();
-                  applyCameraZoomAt(view, -96, Math.round(vpW / 2), Math.round(vpH / 2), c, 0, {
-                    forceMode: "zoom",
-                  });
-                },
-                {
-                  px: 6,
-                  bg: CLEAR,
-                  color: zoom <= MIN_ZOOM + 0.005 ? t.dim || "#4d5870" : t.muted || "#8b93a6",
-                }
-              )
-            )
-            .child(
-              hudBtn(
-                "orrery-hud-zoom-reset",
-                isMoved ? `${zoomPct}% · reset` : `${zoomPct}%`,
-                isMoved
-                  ? `Reset cosmos zoom & pan to 100% home (${w.platform === "macos" ? "Cmd+Shift+0" : "Alt+0"} or double-click space)`
-                  : `Cosmos zoom 100% · click − / + or two-finger scroll empty space`,
-                (_e, c) => {
-                  dismissPopups();
-                  if (isMoved) {
-                    resetCameraHome(view, c);
-                  }
-                },
-                {
-                  px: 6,
-                  bg: CLEAR,
-                  color: isMoved ? t.done || "#5fd4b8" : t.dim || "#4d5870",
-                }
-              )
-            )
-            .child(
-              hudBtn(
-                "orrery-hud-zoom-in",
-                "+",
-                `Zoom in cosmos (${w.platform === "macos" ? "Cmd+Shift+=" : "Alt+="} or scroll)`,
-                (_e, c) => {
-                  dismissPopups();
-                  applyCameraZoomAt(view, 96, Math.round(vpW / 2), Math.round(vpH / 2), c, 0, {
-                    forceMode: "zoom",
-                  });
-                },
-                {
-                  px: 6,
-                  bg: CLEAR,
-                  color: zoom >= LIVE_ZOOM_MIN ? t.dim || "#4d5870" : t.muted || "#8b93a6",
-                }
-              )
-            )
-        )
-        .when(remoteMachines.length > 0, (mEl) =>
-          mEl.child(
-            hudBtn(
-              "orrery-hud-machines",
-              `● ${connectedRemotes}/${remoteMachines.length} ssh`,
-              remoteTooltip,
-              (_e, c) => {
-                dismissPopups();
-                openToolWindow("fleet", vpW, vpH);
-                c.notify();
-              },
-              { color: remoteStatusColor }
-            )
-          )
-        )
-        .when(openWinCount >= 2, (tEl) =>
-          tEl.child(
-            hudBtn(
-              "orrery-hud-tile",
-              "tile",
-              "Tile open windows in view (Alt+T)",
-              (_e, c) => {
-                dismissPopups();
-                tileAllOpenWindows(vpW, vpH);
-                c.notify();
+          hudItem(
+            "orrery-hud-zoom-reset",
+            `${zoomPct}%`,
+            isMoved
+              ? `Reset view to 100% home (${isMac ? "Cmd+Shift+0" : "Alt+0"} or double-click space)`
+              : "2-finger scroll: pan · pinch or Ctrl/Cmd/Alt+scroll: zoom",
+            (_e, c) => {
+              dismissPopups();
+              if (isMoved) {
+                resetCameraHome(view, c);
+              } else {
+                toggleOverview(view, c);
               }
-            )
+            },
+            {
+              px: 6,
+              color: isMoved ? t.done || "#5ad6ba" : t.foreground || "#ebe6dc",
+            }
           )
         )
         .child(
-          div()
-            .id("orrery-hud-clock")
-            .flex_none()
-            .px(6)
-            .py(3)
-            .bg(withAlpha(t.chrome || "#090d17", "88"))
-            .font_family(MONO)
-            .text_size(10)
-            .line_height("14px")
-            .text_color(t.dim || "#4d5870")
-            .whitespace_nowrap()
-            .child(clockStr)
+          hudItem(
+            "orrery-hud-zoom-in",
+            "+",
+            `Zoom in (${isMac ? "Cmd/Ctrl/Opt+Scroll or Cmd+Shift+=" : "Ctrl+Scroll, pinch, or Alt+="})`,
+            (_e, c) => {
+              dismissPopups();
+              applyCameraZoomAt(view, 96, Math.round(vpW / 2), Math.round(vpH / 2), c, 0, {
+                forceMode: "zoom",
+              });
+            },
+            {
+              px: 7,
+              color: zoom >= LIVE_ZOOM_MIN ? t.dim || "#54627d" : t.muted || "#8f9bb3",
+            }
+          )
+        )
+        .when(visibleWinCount >= 2, (tEl) =>
+          tEl
+            .child(segDiv())
+            .child(
+              hudItem(
+                "orrery-hud-tile",
+                "tile",
+                `Tile open windows cleanly side-by-side (${isMac ? "Cmd+Shift+T / Opt+T" : "Alt+T"})`,
+                (_e, c) => {
+                  dismissPopups();
+                  cancelCameraAnim(view);
+                  cancelSettleTimer(view);
+                  tileAllOpenWindows(vpW, vpH);
+                  c.notify();
+                },
+                { color: accent }
+              )
+            )
+        )
+        .when(remoteMachines.length > 0 && !compactHud, (mEl) =>
+          mEl
+            .child(segDiv())
+            .child(
+              hudItem(
+                "orrery-hud-machines",
+                `● ${connectedRemotes}/${remoteMachines.length} ssh`,
+                remoteTooltip,
+                (_e, c) => {
+                  dismissPopups();
+                  openToolWindow("fleet", vpW, vpH);
+                  c.notify();
+                },
+                { color: remoteStatusColor }
+              )
+            )
+        )
+        .when(!compactHud, (cEl) =>
+          cEl
+            .child(segDiv())
+            .child(
+              div()
+                .id("orrery-hud-clock")
+                .flex_none()
+                .px(8)
+                .font_family(MONO)
+                .text_size(10.5)
+                .line_height("14px")
+                .text_color(t.dim || "#54627d")
+                .whitespace_nowrap()
+                .child(clockStr)
+            )
         )
         .when(Boolean(w.buttons), (wEl) =>
           wEl
-            .child(hudBtn("orrery-win-min", "─", "Minimize app window", () => run("window.minimize")))
+            .child(segDiv())
+            .child(hudItem("orrery-win-min", "─", "Minimize app window", () => run("window.minimize"), { px: 8 }))
             .child(
-              hudBtn(
+              hudItem(
                 "orrery-win-max",
                 w.maximized ? "❐" : "□",
                 w.maximized ? "Restore app window" : "Maximize app window",
-                () => run("window.maximize")
+                () => run("window.maximize"),
+                { px: 8 }
               )
             )
             .child(
-              hudBtn("orrery-win-close", "×", "Close app window", () => run("window.close"), {
-                size: 12,
+              hudItem("orrery-win-close", "×", "Close app window", () => run("window.close"), {
+                px: 9,
+                size: 13,
                 hoverBg: CLOSE_RED,
                 hoverColor: "#ffffff",
               })
