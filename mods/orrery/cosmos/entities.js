@@ -2,7 +2,7 @@
 // All timestamps read from the unified director clock (`simNow`) so rendering stays deterministic and battery-friendly.
 import { div } from "gpui-kit";
 import { CLEAR, MONO, renderSculpture } from "../ascii.js";
-import { SMALL_FONT } from "./palette.js";
+import { SMALL_FONT, TINY_FONT } from "./palette.js";
 
 // Anomaly 1: The Wandering Singularity (Heavy Gravitational Predator — Accretion Flare, Hidden Eye, Clickable!)
 export function renderBlackHole(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entropy = {}, singularity = null, handlers = null, simNow = Date.now()) {
@@ -1379,7 +1379,7 @@ function renderDynamicTear(ev, pal, fgX, fgY, z, entropy, handlers = null) {
 }
 
 // Dynamic Event: Creeping Abyssal Tendril (reaches in from a random edge, writhes, recoils if hovered!)
-function renderDynamicTendril(ev, pal, fgX, fgY, z, entropy, handlers = null) {
+function renderDynamicTendril(ev, pal, fgX, fgY, z, entropy, handlers = null, simNow = Date.now()) {
   const hasBlocked = Boolean(entropy?.hasBlocked);
   const speedScale = hasBlocked ? 0.80 : 1.0;
   const edge = ev.variant || "left";
@@ -1890,7 +1890,7 @@ export function renderDynamicAnomalies(events, pal, fgX = 0, fgY = 0, z = 1.0, e
     } else if (ev.kind === "tear") {
       els.push(renderDynamicTear(ev, pal, fgX, fgY, z, entropy, handlers));
     } else if (ev.kind === "tendril") {
-      els.push(renderDynamicTendril(ev, pal, fgX, fgY, z, entropy, handlers));
+      els.push(renderDynamicTendril(ev, pal, fgX, fgY, z, entropy, handlers, simNow));
     } else if (ev.kind === "phantom") {
       els.push(renderDynamicPhantom(ev, pal, fgX, fgY, z, entropy, handlers));
     } else if (ev.kind === "wraith") {
@@ -2386,11 +2386,11 @@ export function renderAbyssalLeviathan(leviathan, pal, fgX = 0, fgY = 0, z = 1.0
   const bg = pal.canvas;
   const now = simNow;
   const shudder = now < (leviathan.shudderUntil || 0);
-  const fadeIn = Math.min(1, (now - leviathan.spawnedAt) / 2400);
-  const fadeOut = Math.min(1, Math.max(0, (leviathan.endsAt - now) / 2400));
+  const fadeIn = Math.min(1, Math.max(0, (now - (leviathan.spawnedAt ?? now)) / 2400));
+  const fadeOut = Math.min(1, Math.max(0, ((leviathan.endsAt ?? now + 10000) - now) / 2400));
   const peakOp = shudder ? 0.78 : 0.58;
   const baseOp = Math.min(peakOp, fadeIn * fadeOut * peakOp);
-  if (baseOp < 0.04) return [];
+  if (!Number.isFinite(baseOp) || baseOp < 0.04) return [];
 
   const fLev = Math.max(4, 12.5 * z);
   const lhLevNum = Math.max(5, 15 * z);
@@ -2567,8 +2567,9 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
     const sx = sc.x * z + fgX;
     const sy = sc.y * z + fgY;
     if (sx < -pad || sx > vpW + pad || sy < -pad || sy > vpH + pad) continue;
-    const total = Math.max(1, sc.endsAt - sc.createdAt);
-    const prog = Math.max(0, Math.min(1, (now - sc.createdAt) / total));
+    const startAt = sc.createdAt ?? sc.spawnedAt ?? now;
+    const total = Math.max(1, (sc.endsAt ?? startAt + 1000) - startAt);
+    const prog = Math.max(0, Math.min(1, (now - startAt) / total));
     const pfx = `orrery-scar-${sc.id}`;
 
     if (sc.kind === "dust-wake") {

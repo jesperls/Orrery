@@ -795,8 +795,8 @@ export function renderUniverse(view, cx) {
   const zoom = typeof view.zoom === "number" && Number.isFinite(view.zoom) ? view.zoom : 1.0;
   const isMoved = camX !== 0 || camY !== 0 || Math.abs(zoom - 1.0) >= 0.01;
   const isOverview = zoom < 0.94;
-  const isPanning = Boolean(view.panDrag);
-  const isDraggingAny = Boolean(view.noteDrag || view.spaceDrag || view.panDrag || view.winCardDrag);
+  const isPanning = Boolean(view.panDrag?.moved);
+  const isDraggingAny = Boolean(view.noteDrag || view.spaceDrag || view.panDrag?.moved || view.winCardDrag);
   const draggingNoteId = view.noteDrag?.moved ? view.noteDrag.id : null;
   const draggingSpaceId = view.spaceDrag?.moved ? view.spaceDrag.id : null;
   const draggingWinKey = view.winCardDrag?.moved
@@ -966,6 +966,7 @@ export function renderUniverse(view, cx) {
         pd.anchorY = posY;
         cancelSettleTimer(view);
         suspendAllLiveOverlays();
+        c?.notify?.();
       }
       if (pd.moved) {
         const moveDX = posX - (pd.anchorX ?? pd.startX);
@@ -1335,7 +1336,6 @@ export function renderUniverse(view, cx) {
         origCamY: view.camY || 0,
         moved: false,
       };
-      evCx?.notify?.();
     },
     onPanMove: (e, evCx) => handlePointerMove(e, evCx),
     onPanEnd: (e, evCx) => handlePointerUp(e, evCx),

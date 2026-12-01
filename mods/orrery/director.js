@@ -239,6 +239,7 @@ export function createCosmicDirector() {
   let bodiesSeeded = false;
 
   function addScar(kind, x, y, now, opts = {}) {
+    if (typeof now === "number" && now > simNow) simNow = now;
     if (scars.length >= 6) scars.shift();
     scars.push({
       id: seq++,
@@ -868,6 +869,7 @@ export function createCosmicDirector() {
     const ev = events.find((e) => e.id === evId);
     if (!ev || ev.phase === "exit" || ev.scared) return false;
     if (ev.kind !== "eye" && ev.kind !== "tear" && ev.kind !== "tendril" && ev.kind !== "phantom") return false;
+    if (typeof now === "number" && now > simNow) simNow = now;
     ev.scared = true;
     if (ev.kind === "eye") {
       // Brief 180ms wide flinch ("it knows you saw it"), then snaps shut into ash!
