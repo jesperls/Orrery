@@ -1379,6 +1379,7 @@ export function renderUniverse(view, cx) {
       });
     },
     onDesktopClick: (_e, _evCx) => {
+      view.panDrag = null;
       dismissPopups();
     },
     onDesktopRightClick: (e, evCx) => {
@@ -1425,25 +1426,45 @@ export function renderUniverse(view, cx) {
       }
     },
     onBodyClick: (bodyId, evCx) => {
-      if (view._lastPanWasDrag) return;
+      const wasDrag = Boolean(view.panDrag?.moved || view._lastPanWasDrag);
+      view.panDrag = null;
+      view._lastPanWasDrag = false;
+      view.lastEmptyClickMs = 0;
+      view.lastEmptyClickPos = null;
+      if (wasDrag) return;
       if (view.director?.shatterBody?.(bodyId, Date.now())) {
         evCx?.notify?.();
       }
     },
     onSingularityClick: (evCx) => {
-      if (view._lastPanWasDrag) return;
+      const wasDrag = Boolean(view.panDrag?.moved || view._lastPanWasDrag);
+      view.panDrag = null;
+      view._lastPanWasDrag = false;
+      view.lastEmptyClickMs = 0;
+      view.lastEmptyClickPos = null;
+      if (wasDrag) return;
       if (view.director?.interactSingularity?.(Date.now())) {
         evCx?.notify?.();
       }
     },
     onLeviathanClick: (evCx) => {
-      if (view._lastPanWasDrag) return;
+      const wasDrag = Boolean(view.panDrag?.moved || view._lastPanWasDrag);
+      view.panDrag = null;
+      view._lastPanWasDrag = false;
+      view.lastEmptyClickMs = 0;
+      view.lastEmptyClickPos = null;
+      if (wasDrag) return;
       if (view.director?.interactLeviathan?.(Date.now())) {
         evCx?.notify?.();
       }
     },
     onLandmarkClick: (landmarkId, wx, wy, evCx) => {
-      if (view._lastPanWasDrag) return;
+      const wasDrag = Boolean(view.panDrag?.moved || view._lastPanWasDrag);
+      view.panDrag = null;
+      view._lastPanWasDrag = false;
+      view.lastEmptyClickMs = 0;
+      view.lastEmptyClickPos = null;
+      if (wasDrag) return;
       if (view.director?.resonateLandmark?.(landmarkId, wx, wy, Date.now())) {
         evCx?.notify?.();
       }
