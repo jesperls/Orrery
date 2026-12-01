@@ -13,7 +13,6 @@ import {
   focusNextBlocked,
   getViewportDims,
   isToolVisible,
-  loadKnownAgents,
   MONO,
   openAddMachineDialog,
   openContextPopup,
@@ -48,7 +47,6 @@ export function renderTopbar(view, _cx) {
   const filesActive = drawer === "files";
   const changesActive = drawer === "changes";
   const fleetActive = isToolVisible("fleet");
-  const agentOpen = Boolean(view.showAgentPicker);
   const isMac = w.platform === "macos";
   const tlX = layout()?.traffic_lights?.[0] ?? 12;
   const uiZoom = settings()?.zoom || 1;
@@ -58,7 +56,6 @@ export function renderTopbar(view, _cx) {
       : 10;
   const modShift = isMac ? "Cmd+Shift" : "Ctrl+Shift";
   const showSpaces = Boolean(view.showSpaceSwitcher);
-  const installedAgents = (view.agentList || []).filter((p) => p.installed);
 
   const spaceLabel = activeSpace
     ? activeSpace.machine
@@ -528,158 +525,14 @@ export function renderTopbar(view, _cx) {
               .child(`! ${blockedCount}`)
           )
         )
-        .when(agentOpen, (el) =>
-          el.child(
-            h_flex()
-              .id("orrery-tb-agent-strip")
-              .flex_none()
-              .max_w(420)
-              .overflow_x_scroll()
-              .gap(6)
-              .px(6)
-              .items_center()
-              .border_l_1()
-              .border_r_1()
-              .border_color(t.border || "#1f2b40")
-              .on_mouse_down("left", stopDrag)
-              .when(Boolean(view.agentLoading), (lEl) =>
-                lEl.child(
-                  div()
-                    .font_family(MONO)
-                    .text_size(11)
-                    .line_height("15px")
-                    .text_color(t.dim || "#4d5870")
-                    .child("scanning...")
-                )
-              )
-              .when(Boolean(!view.agentLoading && view.agentError), (eEl) =>
-                eEl
-                  .child(
-                    div()
-                      .font_family(MONO)
-                      .text_size(11)
-                      .line_height("15px")
-                      .text_color(t.blocked || "#f06449")
-                      .child("err")
-                  )
-                  .child(
-                    div()
-                      .id("orrery-tba-retry")
-                      .font_family(MONO)
-                      .text_size(11)
-                      .line_height("15px")
-                      .text_color(t.muted || "#8b93a6")
-                      .cursor_pointer()
-                      .hover((st) => st.text_color(t.foreground || "#e4dfd3"))
-                      .on_mouse_down("left", stopDrag)
-                      .on_click((_e, c) => {
-                        loadKnownAgents(view, c, activeSpace?.machine ?? null);
-                        c.notify();
-                      })
-                      .child("retry")
-                  )
-              )
-              .when(!view.agentLoading && !view.agentError, (okEl) =>
-                okEl
-                  .when(installedAgents.length === 0, (noneEl) =>
-                    noneEl.child(
-                      div()
-                        .font_family(MONO)
-                        .text_size(11)
-                        .line_height("15px")
-                        .text_color(t.dim || "#4d5870")
-                        .child("none in PATH")
-                    )
-                  )
-                  .children(
-                    installedAgents.map((prog) =>
-                      h_flex()
-                        .id(`orrery-tba-${prog.key}`)
-                        .gap(3)
-                        .items_center()
-                        .child(
-                          div()
-                            .id(`orrery-tba-tab-${prog.key}`)
-                            .font_family(MONO)
-                            .text_size(11)
-                            .line_height("15px")
-                            .text_color(t.accent || "#e8a849")
-                            .cursor_pointer()
-                            .hover((st) => st.text_color(t.foreground || "#e4dfd3"))
-                            .tooltip(`click: name & launch ${prog.name} · shift+click: instant launch`)
-                            .on_mouse_down("left", stopDrag)
-                            .on_click((e, c) => {
-                              view.showAgentPicker = false;
-                              if (e?.modifiers?.shift) {
-                                run(
-                                  "tab.new",
-                                  activeSpace
-                                    ? { space: activeSpace.id, argv: prog.run, name: prog.name }
-                                    : { argv: prog.run, name: prog.name }
-                                );
-                              } else {
-                                openLaunchAgentDialog({
-                                  spaceId: activeSpace?.id || "",
-                                  preselectKey: prog.key,
-                                  preselectName: prog.name,
-                                  preselectArgv: prog.run,
-                                });
-                              }
-                              c.notify();
-                            })
-                            .child(prog.name)
-                        )
-                        .child(
-                          div()
-                            .id(`orrery-tba-split-${prog.key}`)
-                            .font_family(MONO)
-                            .text_size(10)
-                            .line_height("14px")
-                            .text_color(t.dim || "#4d5870")
-                            .cursor_pointer()
-                            .hover((st) => st.text_color(t.done || "#5fd4b8"))
-                            .tooltip(`split right with ${prog.name}`)
-                            .on_mouse_down("left", stopDrag)
-                            .on_click((_e, c) => {
-                              view.showAgentPicker = false;
-                              run("pane.split", { direction: "right", argv: prog.run });
-                              c.notify();
-                            })
-                            .child("+right")
-                        )
-                    )
-                  )
-              )
-              .child(
-                div()
-                  .id("orrery-tba-close")
-                  .px(3)
-                  .font_family(MONO)
-                  .text_size(12)
-                  .line_height("15px")
-                  .text_color(t.dim || "#4d5870")
-                  .cursor_pointer()
-                  .hover((st) => st.text_color(t.foreground || "#e4dfd3"))
-                  .on_mouse_down("left", stopDrag)
-                  .on_click((_e, c) => {
-                    view.showAgentPicker = false;
-                    c.notify();
-                  })
-                  .child("×")
-              )
-          )
-        )
         .child(
           textCtrl(
             "orrery-tb-agent",
             "+agent",
-            agentOpen,
-            "launch installed coding agent",
+            false,
+            `launch coding agent (${isMac ? "Cmd+Shift+A" : "Alt+A"})`,
             (_e, c) => {
-              view.showAgentPicker = !view.showAgentPicker;
-              if (view.showAgentPicker) {
-                loadKnownAgents(view, c, activeSpace?.machine ?? null);
-              }
+              openLaunchAgentDialog({ spaceId: activeSpace?.id || "" });
               c.notify();
             }
           )

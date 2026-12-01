@@ -23,15 +23,14 @@ import {
   closeContextPopup,
   closeNoteWindow,
   closeToolWindow,
-  createNoteObject,
   deleteNoteObject,
   describeTab,
   dispatchCosmosAction,
+  dropNoteAtWorld,
   enterFocusMode,
   getNoteById,
   getOpenWindowAddrSet,
   getViewportDims,
-  getWindowScale,
   isNoteVisible,
   isToolVisible,
   machineStatusInfo,
@@ -51,7 +50,6 @@ import {
   readOpenTools,
   readSpacePositions,
   requestResetView,
-  resetWindowScale,
   shortFolder,
   spaceDisplayName,
   statusColor,
@@ -979,9 +977,6 @@ export function renderCtxmenu(view, _cx) {
         : isToolVisible(targetId, openTools);
 
     const ag = isTerm ? (agents() || []).find((a) => a.address === targetId) || null : null;
-    const winScale = getWindowScale(targetKind, targetId);
-    const scalePct = Math.round(winScale * 100);
-    const isScaled = Math.abs(scalePct - 100) >= 3;
 
     const children = [
       section("WINDOW"),
@@ -1006,21 +1001,6 @@ export function renderCtxmenu(view, _cx) {
         }
       ),
     ];
-
-    if (isScaled) {
-      children.push(
-        row(
-          "orrery-tbm-reset-scale",
-          "Reset Scale (100%)",
-          `${scalePct}%`,
-          { color: accent },
-          () => {
-            dismiss();
-            resetWindowScale(targetKind, targetId);
-          }
-        )
-      );
-    }
 
     if (isTerm) {
       const isMac = (win()?.platform || "linux") === "macos";
@@ -1233,15 +1213,7 @@ export function renderCtxmenu(view, _cx) {
         dismiss();
         const worldX = Math.round((clickX - camX) / zoom - 88);
         const worldY = Math.round((clickY - camY) / zoom - 22);
-        const created = createNoteObject({ x: worldX, y: worldY, text: "" });
-        openNoteWindow(created.id, {
-          vpW: vp.w,
-          vpH: vp.h,
-          nearX: clickX,
-          nearY: clickY,
-          forceNear: true,
-          autoFocus: true,
-        });
+        dropNoteAtWorld(worldX, worldY, { vpW: vp.w, vpH: vp.h, screenX: clickX, screenY: clickY });
       }
     ),
     row("orrery-ctx-term", `New Terminal (${activeSpaceLabel})`, "", {}, () => {

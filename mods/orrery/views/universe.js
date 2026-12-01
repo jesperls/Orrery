@@ -12,7 +12,7 @@
 
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, focused, hc, panes, run, settings, spaces, terminals, theme, window as win } from "herdr";
+import { agents, focused, panes, run, settings, spaces, terminals, theme, window as win } from "herdr";
 import { computePlanetPositions, renderCosmos } from "../cosmos.js";
 import {
   agentActivity,
@@ -136,9 +136,6 @@ export function animateCameraTo(view, targetCam, c, onLand = null) {
     view.camX = target.camX;
     view.camY = target.camY;
     view.zoom = target.zoom;
-    if (target.zoom >= LIVE_ZOOM_MIN) {
-      view.activeZoomTerm = null;
-    }
     const saved = writeCamera(target.camX, target.camY, target.zoom);
     view._lastCamSeq = saved.seq || view._lastCamSeq || 0;
     syncLiveOverlaysToCamera(target, vpW, vpH);
@@ -158,7 +155,6 @@ export function animateCameraTo(view, targetCam, c, onLand = null) {
 
   dismissPopups();
   suspendAllLiveOverlays();
-  view.activeZoomTerm = null;
 
   // Interpolate world viewport center linearly while zooming geometrically (zero curved wobble!)
   const startWcx = (vpW / 2 - startCamX) / Math.max(0.1, startZoom);
@@ -329,7 +325,6 @@ export function animateCameraToWindow(view, kind, id, c) {
     view.camX = target.camX;
     view.camY = target.camY;
     view.zoom = target.zoom;
-    view.activeZoomTerm = null;
     const saved = writeCamera(target.camX, target.camY, target.zoom);
     view._lastCamSeq = saved.seq || view._lastCamSeq || 0;
     syncLiveOverlaysToCamera(target, vpW, vpH, {
@@ -359,7 +354,6 @@ export function animateCameraToWindow(view, kind, id, c) {
 
   dismissPopups();
   suspendAllLiveOverlays();
-  view.activeZoomTerm = null;
 
   const endScx = twx * target.zoom + target.camX;
   const endScy = twy * target.zoom + target.camY;
@@ -505,9 +499,6 @@ export function applyCameraZoomAt(view, deltaY, anchorX, anchorY, c, deltaX = 0,
   view.zoom = clamped.zoom;
   view.camX = clamped.camX;
   view.camY = clamped.camY;
-  if (clamped.zoom >= LIVE_ZOOM_MIN) {
-    view.activeZoomTerm = null;
-  }
 
   const settleDelay = g.endedAt > 0 ? 120 : clamped.zoom >= LIVE_ZOOM_MIN ? 170 : 150;
   scheduleCameraSync(view, c, settleDelay);
@@ -558,134 +549,10 @@ export function applyCameraPinchAt(view, delta, anchorX, anchorY, c, phase = "")
   view.zoom = clamped.zoom;
   view.camX = clamped.camX;
   view.camY = clamped.camY;
-  if (clamped.zoom >= LIVE_ZOOM_MIN) {
-    view.activeZoomTerm = null;
-  }
 
   const settleDelay = p === "ended" || p === "cancelled" ? 90 : clamped.zoom >= LIVE_ZOOM_MIN ? 150 : 140;
   scheduleCameraSync(view, c, settleDelay);
   c?.notify?.();
-}
-
-const ORRERY_ALT_KEYS = new Set(["space", "a", "r", "o", "t", "m", "z", "f", "e", "g", "n", "-", "=", "0", "up", "down"]);
-const ORRERY_CTRL_SHIFT_KEYS = new Set(["f", "g", "c"]);
-
-function mapKeyEventToHcKey(e) {
-  if (!e) return null;
-  const k = typeof e.key === "string" ? e.key.toLowerCase() : "";
-  const mods = e.modifiers || {};
-
-  if (mods.platform) return null;
-  if (mods.alt && !mods.control && ORRERY_ALT_KEYS.has(k)) return null;
-  if (mods.control && mods.shift && !mods.alt && ORRERY_CTRL_SHIFT_KEYS.has(k)) return null;
-
-  if (mods.control && mods.alt && typeof e.key_char === "string" && e.key_char.length === 1) {
-    return e.key_char === " " ? "space" : e.key_char;
-  }
-
-  const specialMap = {
-    enter: "enter",
-    return: "enter",
-    escape: "esc",
-    backspace: "backspace",
-    tab: "tab",
-    space: "space",
-    up: "up",
-    down: "down",
-    left: "left",
-    right: "right",
-    home: "home",
-    end: "end",
-    pageup: "pageup",
-    pagedown: "pagedown",
-    delete: "delete",
-  };
-  if (specialMap[k]) {
-    if (mods.control && !mods.shift) return `ctrl+${specialMap[k]}`;
-    if (mods.alt && !mods.control) return `alt+${specialMap[k]}`;
-    if (
-      mods.shift &&
-      (k === "enter" ||
-        k === "return" ||
-        k === "tab" ||
-        k === "up" ||
-        k === "down" ||
-        k === "left" ||
-        k === "right" ||
-        k === "home" ||
-        k === "end" ||
-        k === "pageup" ||
-        k === "pagedown" ||
-        k === "delete")
-    ) {
-      return `shift+${specialMap[k]}`;
-    }
-    return specialMap[k];
-  }
-  if (/^f([1-9]|1[0-2])$/.test(k)) return k;
-  if (mods.control && !mods.shift && !mods.alt && k.length === 1) return `ctrl+${k}`;
-  if (mods.alt && !mods.control && k.length === 1) return `alt+${k}`;
-  if (typeof e.key_char === "string" && e.key_char.length === 1) {
-    return e.key_char === " " ? "space" : e.key_char;
-  }
-  if (!mods.control && !mods.alt && !mods.platform && k.length === 1) {
-    return mods.shift ? k.toUpperCase() : k;
-  }
-  return null;
-}
-
-function enqueueZoomTermKeys(view, addr, keys, c) {
-  if (!Array.isArray(view._keyQueue)) view._keyQueue = [];
-  view._keyQueue.push({ addr, keys });
-  if (view._keyBusy) return;
-  view._keyBusy = true;
-  c.spawn(async (asyncCx) => {
-    try {
-      while (view._keyQueue.length > 0 && !view._closed) {
-        const next = view._keyQueue.shift();
-        if (!next || !next.addr || !next.keys?.length) continue;
-        for (let i = 0; i < next.keys.length && !view._closed; i += 64) {
-          const chunk = next.keys.slice(i, i + 64);
-          try {
-            await hc(["keys", next.addr, "--", ...chunk]);
-          } catch (_err) {
-            // ignore transient key send error
-          }
-        }
-      }
-      if (!view._closed) {
-        view.refreshTermSnapshotsNow?.(asyncCx);
-      }
-    } finally {
-      view._keyBusy = false;
-    }
-  });
-}
-
-function sendZoomTermKey(view, addr, e, c) {
-  if (!addr || !e) return false;
-  const mods = e.modifiers || {};
-  const k = typeof e.key === "string" ? e.key.toLowerCase() : "";
-  if ((mods.platform || (mods.control && mods.shift)) && k === "v") {
-    const clip = c?.read_from_clipboard?.();
-    if (typeof clip === "string" && clip.length > 0) {
-      const cleaned = clip.replace(/\r/g, "");
-      const chars = [...cleaned].slice(0, 512).map((ch) => {
-        if (ch === "\n") return "enter";
-        if (ch === "\t") return "tab";
-        if (ch === " ") return "space";
-        return ch;
-      });
-      if (chars.length > 0) {
-        enqueueZoomTermKeys(view, addr, chars, c);
-        return true;
-      }
-    }
-  }
-  const hcKey = mapKeyEventToHcKey(e);
-  if (!hcKey) return false;
-  enqueueZoomTermKeys(view, addr, [hcKey], c);
-  return true;
 }
 
 function resetCameraHome(view, c) {
@@ -728,7 +595,6 @@ function buildWorldWindowsList({
   allPanes,
   notesMap,
   focusedTerminal,
-  activeZoomTerm = null,
   baseTermFont = 14.0,
   winCardDrag,
   termSnapshots,
@@ -779,7 +645,6 @@ function buildWorldWindowsList({
       status: ag?.status || tm?.status || pn?.status || "idle",
       pinned: Boolean(ag?.pinned),
       focused: Boolean(focusedTerminal && focusedTerminal === addr),
-      zoomInputFocused: Boolean(zoom < LIVE_ZOOM_MIN && activeZoomTerm && activeZoomTerm === addr),
       baseTermFont,
       wx: draggingThis ? winCardDrag.curWX : rec.wx,
       wy: draggingThis ? winCardDrag.curWY : rec.wy,
@@ -923,9 +788,6 @@ export function renderUniverse(view, cx) {
     view.camX = sharedCam.camX;
     view.camY = sharedCam.camY;
     view.zoom = sharedCam.zoom;
-    if (sharedCam.zoom >= LIVE_ZOOM_MIN) {
-      view.activeZoomTerm = null;
-    }
   }
 
   const camX = view.camX || 0;
@@ -953,8 +815,6 @@ export function renderUniverse(view, cx) {
 
   const openWins = readOpenWins();
   const openWindowAddrs = new Set(Object.keys(openWins));
-  const activeZoomTerm =
-    view.activeZoomTerm && view.activeZoomTerm in openWins ? view.activeZoomTerm : null;
   const openTools = readOpenTools();
   const rawNotes = readNotesList();
   const notesMap = new Map(rawNotes.map((n) => [n.id, n]));
@@ -1008,7 +868,6 @@ export function renderUniverse(view, cx) {
     allPanes,
     notesMap,
     focusedTerminal,
-    activeZoomTerm,
     baseTermFont,
     winCardDrag: view.winCardDrag,
     termSnapshots: view.termSnapshots,
@@ -1222,6 +1081,7 @@ export function renderUniverse(view, cx) {
     if (view.panDrag) {
       const pd = view.panDrag;
       view.panDrag = null;
+      view._lastPanWasDrag = Boolean(pd.moved);
       if (pd.moved) {
         view.lastEmptyClickMs = 0;
         view.lastEmptyClickPos = null;
@@ -1328,15 +1188,6 @@ export function renderUniverse(view, cx) {
         moved: false,
       };
       evCx?.notify?.();
-    },
-    onSpaceClick: (sp, evCx) => {
-      dismissPopups();
-      if (!sp) return;
-      openSpaceTerminalAsync(evCx, sp, vpW, vpH);
-      evCx?.notify?.();
-    },
-    onSpaceDoubleClick: (sp, _evCx) => {
-      if (sp?.id) run("space.rename", { id: sp.id });
     },
     onSpaceRightClick: (sp, e, evCx) => {
       if (!sp?.id) return;
@@ -1452,9 +1303,7 @@ export function renderUniverse(view, cx) {
       view.noteDrag = null;
       view.spaceDrag = null;
       view.winCardDrag = null;
-      if (view.activeZoomTerm) {
-        view.activeZoomTerm = null;
-      }
+      view._lastPanWasDrag = false;
       const now = Date.now();
       const px = windowToLayout(e?.position?.x ?? 0);
       const py = windowToLayout(e?.position?.y ?? 0);
@@ -1576,21 +1425,25 @@ export function renderUniverse(view, cx) {
       }
     },
     onBodyClick: (bodyId, evCx) => {
+      if (view._lastPanWasDrag) return;
       if (view.director?.shatterBody?.(bodyId, Date.now())) {
         evCx?.notify?.();
       }
     },
     onSingularityClick: (evCx) => {
+      if (view._lastPanWasDrag) return;
       if (view.director?.interactSingularity?.(Date.now())) {
         evCx?.notify?.();
       }
     },
     onLeviathanClick: (evCx) => {
+      if (view._lastPanWasDrag) return;
       if (view.director?.interactLeviathan?.(Date.now())) {
         evCx?.notify?.();
       }
     },
     onLandmarkClick: (landmarkId, wx, wy, evCx) => {
+      if (view._lastPanWasDrag) return;
       if (view.director?.resonateLandmark?.(landmarkId, wx, wy, Date.now())) {
         evCx?.notify?.();
       }
@@ -1663,12 +1516,6 @@ export function renderUniverse(view, cx) {
         c.stop_propagation();
         cancelCameraAnim(view);
         if (isDraggingAny) cancelActiveDrag(view, c);
-        return;
-      }
-      if ((view.zoom || 1.0) < LIVE_ZOOM_MIN && activeZoomTerm) {
-        if (sendZoomTermKey(view, activeZoomTerm, e, c)) {
-          c.stop_propagation();
-        }
       }
     })
     .on_mouse_move((e, c) => handlePointerMove(e, c))
@@ -1706,7 +1553,7 @@ export function renderUniverse(view, cx) {
         view.camX = clamped.camX;
         view.camY = clamped.camY;
         view.zoom = clamped.zoom;
-        ensureMenuButtonOnTop(layW, layH);
+        ensureMenuButtonOnTop(layW, layH, { onlyIfMoved: true });
         scheduleCameraSync(view, sizeCx, 100);
       }
 

@@ -1,10 +1,10 @@
 // Orrery Architectural Desktop App & Note Titlebar (`role: "toolwin"`, 28px).
-// Flush with outer 1px window frame via `edge.js`. Immediate 60fps move + edge-snap via
-// `resizer` (`mode: "move"`), Ctrl/Cmd+Scroll window scaling, and ─ / × controls.
+// Flush with outer 1px reactive window frame via `edge.js`. Immediate 60fps move + edge-snap via
+// `resizer` (`mode: "move"`) and ─ / × controls.
 
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, openOverlay, props, spaces, theme, window as win } from "herdr";
+import { agents, openOverlay, props, spaces, theme } from "herdr";
 import {
   attachPinch,
   closeNoteWindow,
@@ -14,22 +14,19 @@ import {
   getNoteById,
   getViewportDims,
   getWindowDimensions,
-  getWindowScale,
   minimizeNoteWindow,
   minimizeToolWindow,
   MONO,
   normalizeToolKind,
   noteTitle,
   openContextPopup,
-  resetWindowScale,
-  scaleWindowByFactor,
   TOOL_META,
   windowToLayout,
   withAlpha,
 } from "../state.js";
 
 const CLOSE_RED = "#c43e2b";
-const FRAME_INSET = 1 + EDGE_PX;
+const FRAME_INSET = EDGE_PX;
 const DRAG_THRESHOLD = 3;
 
 function stopProp(_e, cx) {
@@ -69,38 +66,8 @@ export function renderToolwin(view, _cx) {
     }
   }
 
-  const scale = getWindowScale(winKind, targetId);
-  const scalePct = Math.round(scale * 100);
-  const showScaleBadge = Math.abs(scalePct - 100) >= 3;
   const keySuffix = isNote ? `note-${noteId || "n"}` : tool;
-  const modKey = (win()?.platform || "linux") === "macos" ? "Cmd" : "Ctrl";
   const accent = t.accent || "#e8aa4c";
-
-  const scheduleScale = (deltaY, c) => {
-    const clampedDy = Math.max(-160, Math.min(160, deltaY));
-    const step = Math.exp(clampedDy * 0.0018);
-    view._pendingScaleFactor = (view._pendingScaleFactor || 1.0) * step;
-    if (view._scaleTimer) {
-      try {
-        view._scaleTimer.cancel();
-      } catch (_err) {
-        // Ignore finished timer
-      }
-      view._scaleTimer = null;
-    }
-    if (c?.timer?.after) {
-      view._scaleTimer = c.timer.after(110, () => {
-        view._scaleTimer = null;
-        const factor = view._pendingScaleFactor || 1.0;
-        view._pendingScaleFactor = 1.0;
-        scaleWindowByFactor(winKind, targetId, factor, { overlayId });
-      });
-    } else {
-      const factor = view._pendingScaleFactor || 1.0;
-      view._pendingScaleFactor = 1.0;
-      scaleWindowByFactor(winKind, targetId, factor, { overlayId });
-    }
-  };
 
   return attachPinch(
     h_flex()
@@ -115,14 +82,6 @@ export function renderToolwin(view, _cx) {
     .on_mouse_down("left", stopProp)
     .on_mouse_down("right", stopProp)
     .on_mouse_down("middle", stopProp)
-    .on_scroll_wheel((e, c) => {
-      const dy = typeof e?.delta?.y === "number" ? e.delta.y : 0;
-      if (Math.abs(dy) < 0.01) return;
-      c.stop_propagation();
-      if (e?.modifiers?.control || e?.modifiers?.platform) {
-        scheduleScale(dy, c);
-      }
-    })
     .child(
       h_flex()
         .id(`orrery-toolwin-drag-${keySuffix}`)
@@ -135,7 +94,7 @@ export function renderToolwin(view, _cx) {
         .items_center()
         .overflow_hidden()
         .cursor_grab()
-        .tooltip(`drag: move (edges snap) · ${modKey.toLowerCase()}+scroll: scale · right-click: menu`)
+        .tooltip("drag: move (edges snap) · right-click: menu")
         .on_mouse_down_out(() => {
           view._pendingMove = null;
         })
@@ -264,35 +223,6 @@ export function renderToolwin(view, _cx) {
         .flex_none()
         .h_full()
         .items_center()
-        .when(showScaleBadge, (el) =>
-          el.child(
-            h_flex()
-              .id(`orrery-tw-scale-${keySuffix}`)
-              .flex_none()
-              .px(5)
-              .h(18)
-              .mr(4)
-              .items_center()
-              .bg(withAlpha(accent, "20"))
-              .border_1()
-              .border_color(withAlpha(accent, "55"))
-              .font_family(MONO)
-              .text_size(9)
-              .line_height("13px")
-              .text_color(accent)
-              .cursor_pointer()
-              .hover((st) => st.bg(withAlpha(accent, "38")))
-              .tooltip(`Window scale ${scalePct}% · ${modKey}+Scroll to adjust · Click to reset to 100%`)
-              .on_mouse_down("left", stopProp)
-              .on_mouse_down("right", stopProp)
-              .on_mouse_down("middle", stopProp)
-              .on_click((_e, c) => {
-                c.stop_propagation();
-                resetWindowScale(winKind, targetId, { overlayId });
-              })
-              .child(`${scalePct}%`)
-          )
-        )
         .child(
           h_flex()
             .id(`orrery-toolwin-min-${keySuffix}`)

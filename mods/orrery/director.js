@@ -17,6 +17,11 @@
 //                             recoil when hovered; Silent Eclipses; Astral Wraiths; Gravity Ghosts;
 //                             Spore Veils; and Dying Stars.
 //   - Completion Shockwaves : agent `working -> done` physically pushes drifters & heals void scars.
+//   - Living Encounters     : extensible Encounter system (distant faction micro-skirmishes with
+//                             real tracer fire & meteor streams) plus real meteor-to-landmark and
+//                             planetoid perimeter shield-glint impacts — strictly backdrop-only.
+
+import { COSMIC_LANDMARKS } from "./cosmos/palette.js";
 
 function randRange(min, max) {
   return min + Math.random() * (max - min);
@@ -75,6 +80,17 @@ function computeWorldBounds(vpW, vpH) {
   };
 }
 
+function isInsideOpenRect(wx, wy, openRects, pad = 28) {
+  if (!Array.isArray(openRects) || openRects.length === 0) return false;
+  for (const r of openRects) {
+    if (!r) continue;
+    if (wx >= r.x - pad && wx <= r.x + r.w + pad && wy >= r.y - pad && wy <= r.y + r.h + pad) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function pickOpenSpot({
   vpW,
   vpH,
@@ -82,6 +98,7 @@ function pickOpenSpot({
   camY,
   z = 1.0,
   planetCenters = [],
+  openRects = [],
   activeEvents = [],
   marginX = 110,
   marginTop = 80,
@@ -106,9 +123,9 @@ function pickOpenSpot({
   const hiY = Math.max(minY, maxY);
 
   let best = null;
-  let bestScore = -1;
+  let bestScore = -1e9;
 
-  for (let attempt = 0; attempt < 26; attempt++) {
+  for (let attempt = 0; attempt < 28; attempt++) {
     const x = Math.round(randRange(loX, hiX));
     const y = Math.round(randRange(loY, hiY));
 
@@ -128,9 +145,13 @@ function pickOpenSpot({
     }
 
     const clearP = isClearOfPlanets(x, y, planetCenters, clearance);
-    const score = Math.min(minPlanetDist, 420) * (clearP ? 1.5 : 0.4) + Math.min(minEventDist, 320);
+    const hiddenBehindWin = isInsideOpenRect(x, y, openRects, 24);
+    const score =
+      Math.min(minPlanetDist, 420) * (clearP ? 1.5 : 0.4) +
+      Math.min(minEventDist, 320) -
+      (hiddenBehindWin ? 360 : 0);
 
-    if (clearP && minEventDist >= 170) {
+    if (clearP && !hiddenBehindWin && minEventDist >= 170) {
       return { x, y };
     }
     if (score > bestScore) {
@@ -191,22 +212,26 @@ export function createCosmicDirector() {
   let seq = 1;
   let lastMajorKind = "";
   let lastLeviathanVariant = -1;
+  let lastEncounterKind = "";
   let lastTickAt = 0;
   const events = [];
   const bodies = [];
   const scars = [];
+  const encounters = [];
   const landmarkReact = {};
   let leviathan = null;
-  let lastTickCtx = { vpW: 1600, vpH: 1000, camX: 0, camY: 0, z: 1.0, planetCenters: [], hasBlocked: false };
+  let lastTickCtx = { vpW: 1600, vpH: 1000, camX: 0, camY: 0, z: 1.0, planetCenters: [], openRects: [], hasBlocked: false };
 
   const now0 = Date.now();
-  // Balanced initial timers: life awakens within ~5-12s instead of sitting silent for half a minute
-  let nextMajorAt = now0 + randInt(5500, 10500);
-  let nextAmbientAt = now0 + randInt(9000, 16000);
-  let nextStarAt = now0 + randInt(8000, 15000);
-  let nextCometAt = now0 + randInt(16000, 28000);
-  let nextLeviathanAt = now0 + randInt(28000, 48000);
-  let nextDrifterAt = now0 + randInt(7000, 13000);
+  let simNow = now0;
+  // Balanced initial timers: serene opening, life awakens organically without clutter
+  let nextMajorAt = now0 + randInt(7500, 13000);
+  let nextAmbientAt = now0 + randInt(11000, 19000);
+  let nextStarAt = now0 + randInt(10000, 18000);
+  let nextCometAt = now0 + randInt(18000, 32000);
+  let nextLeviathanAt = now0 + randInt(32000, 54000);
+  let nextDrifterAt = now0 + randInt(8500, 15000);
+  let nextEncounterAt = now0 + randInt(24000, 42000);
 
   // Wandering Singularity (heavy gravitational predator in pure world coordinates)
   let singularity = null;
@@ -452,7 +477,7 @@ export function createCosmicDirector() {
   }
 
   function spawnEvent(kind, now, ctx) {
-    const { vpW, vpH, camX, camY, z = 1.0, planetCenters, hasBlocked } = ctx;
+    const { vpW, vpH, camX, camY, z = 1.0, planetCenters, openRects = [], hasBlocked } = ctx;
     const invZ = 1 / Math.max(0.25, z);
     const worldLeft = -camX * invZ;
     const worldTop = -camY * invZ;
@@ -468,6 +493,7 @@ export function createCosmicDirector() {
         camY,
         z,
         planetCenters,
+        openRects,
         activeEvents: events,
         marginX: 150,
         marginTop: 95,
@@ -530,6 +556,7 @@ export function createCosmicDirector() {
         camY,
         z,
         planetCenters,
+        openRects,
         activeEvents: events,
         marginX: 110,
         marginTop: 80,
@@ -638,6 +665,7 @@ export function createCosmicDirector() {
         camY,
         z,
         planetCenters,
+        openRects,
         activeEvents: events,
         marginX: 140,
         marginTop: 90,
@@ -715,6 +743,7 @@ export function createCosmicDirector() {
         camY,
         z,
         planetCenters,
+        openRects,
         activeEvents: events,
         marginX: 140,
         marginTop: 90,
@@ -758,6 +787,7 @@ export function createCosmicDirector() {
         camY,
         z,
         planetCenters,
+        openRects,
         activeEvents: events,
         marginX: 90,
         marginTop: 70,
@@ -800,6 +830,7 @@ export function createCosmicDirector() {
         camY,
         z,
         planetCenters,
+        openRects,
         activeEvents: events,
         marginX: 60,
         marginTop: 50,
@@ -1179,6 +1210,265 @@ export function createCosmicDirector() {
     return true;
   }
 
+  function spawnEncounter(kind, now, ctx) {
+    const { vpW, vpH, camX, camY, z = 1.0, planetCenters = [], openRects = [] } = ctx;
+    const invZ = 1 / Math.max(0.25, z);
+    const worldLeft = -camX * invZ;
+    const worldTop = -camY * invZ;
+    const worldW = vpW * invZ;
+    const worldH = vpH * invZ;
+
+    if (kind === "meteor-stream") {
+      // 2–3 small fast tumbling meteors streaking across an open lane (can hit derelicts, asteroids, or landmarks!)
+      const fromLeft = Math.random() < 0.5;
+      const startX = fromLeft ? worldLeft - 50 : worldLeft + worldW + 50;
+      const startY = worldTop + randRange(worldH * 0.14, worldH * 0.78);
+      const baseVx = (fromLeft ? 1 : -1) * randRange(58, 86);
+      const baseVy = randRange(-26, 26);
+      const count = randInt(2, 3);
+      for (let i = 0; i < count; i++) {
+        if (bodies.length >= 10) break;
+        bodies.push({
+          id: seq++,
+          kind: "asteroid",
+          variant: randInt(1, 4),
+          x: startX - (fromLeft ? 1 : -1) * i * randRange(52, 84),
+          y: startY + randRange(-42, 42),
+          vx: baseVx + randRange(-8, 8),
+          vy: baseVy + randRange(-8, 8),
+          radius: 17,
+          corrupted: false,
+          lastPulseAt: 0,
+          trail: [],
+          spawnedAt: now,
+          endsAt: now + randInt(14000, 20000),
+          fadeInMs: 360,
+          spinPeriod: randInt(520, 860),
+        });
+      }
+      return true;
+    }
+
+    if (kind === "skirmish") {
+      // Distant micro-skirmish: 1–2 Orbital Patrol craft vs. 1–2 Void Raiders circling & trading tracer fire
+      const spot = pickOpenSpot({
+        vpW,
+        vpH,
+        camX,
+        camY,
+        z,
+        planetCenters,
+        openRects,
+        activeEvents: events,
+        marginX: 160,
+        marginTop: 110,
+        marginBottom: 130,
+        clearance: 210,
+      });
+      const encId = seq++;
+      const durationMs = randInt(13500, 19500);
+      const ships = [
+        {
+          id: seq++,
+          faction: "patrol",
+          x: spot.x - 68,
+          y: spot.y - 24,
+          vx: 38,
+          vy: 14,
+          hp: 3,
+          dead: false,
+          hitUntil: 0,
+          nextFireAt: now + randInt(900, 1600),
+          trail: [],
+        },
+        {
+          id: seq++,
+          faction: "void",
+          x: spot.x + 68,
+          y: spot.y + 24,
+          vx: -38,
+          vy: -14,
+          hp: 3,
+          dead: false,
+          hitUntil: 0,
+          nextFireAt: now + randInt(1100, 1900),
+          trail: [],
+        },
+      ];
+      if (Math.random() < 0.45) {
+        const extraFaction = Math.random() < 0.5 ? "patrol" : "void";
+        ships.push({
+          id: seq++,
+          faction: extraFaction,
+          x: spot.x + (extraFaction === "void" ? 86 : -86),
+          y: spot.y - 44,
+          vx: extraFaction === "void" ? -32 : 32,
+          vy: 18,
+          hp: 2,
+          dead: false,
+          hitUntil: 0,
+          nextFireAt: now + randInt(1400, 2300),
+          trail: [],
+        });
+      }
+      encounters.push({
+        id: encId,
+        kind: "skirmish",
+        cx: spot.x,
+        cy: spot.y,
+        ships,
+        bolts: [],
+        spawnedAt: now,
+        endsAt: now + durationMs,
+      });
+      return true;
+    }
+
+    return false;
+  }
+
+  function tickEncounters(now, dt, planetCenters) {
+    let anyChanged = false;
+    for (let eIdx = encounters.length - 1; eIdx >= 0; eIdx--) {
+      const enc = encounters[eIdx];
+      if (!enc || now >= enc.endsAt) {
+        encounters.splice(eIdx, 1);
+        anyChanged = true;
+        continue;
+      }
+
+      const alivePatrol = enc.ships.filter((s) => !s.dead && s.faction === "patrol");
+      const aliveVoid = enc.ships.filter((s) => !s.dead && s.faction === "void");
+      const disengaged = alivePatrol.length === 0 || aliveVoid.length === 0;
+      if (disengaged && enc.endsAt - now > 2200) {
+        enc.endsAt = now + 2200;
+      }
+
+      // Move craft in tight banking dogfight arcs around `enc.cx, enc.cy` (or break away when over)
+      for (const ship of enc.ships) {
+        if (ship.dead) continue;
+        const enemies = ship.faction === "patrol" ? aliveVoid : alivePatrol;
+        const target = enemies[0] || null;
+        if (target && !disengaged) {
+          const dx = target.x - ship.x;
+          const dy = target.y - ship.y;
+          const dist = Math.max(1, Math.hypot(dx, dy));
+          // Orbit/bank around opponent at ~75–115px range
+          const desiredDist = 92;
+          const radial = dist > desiredDist ? 1 : -0.7;
+          const swirlSign = ship.faction === "patrol" ? 1 : -1;
+          const ax = ((dx / dist) * radial * 52 - (dy / dist) * swirlSign * 64);
+          const ay = ((dy / dist) * radial * 52 + (dx / dist) * swirlSign * 64);
+          ship.vx += ax * dt;
+          ship.vy += ay * dt;
+
+          // Keep skirmish gently anchored near its open patch of sky
+          const cxDx = enc.cx - ship.x;
+          const cxDy = enc.cy - ship.y;
+          const cxDist = Math.hypot(cxDx, cxDy);
+          if (cxDist > 160) {
+            ship.vx += (cxDx / cxDist) * 44 * dt;
+            ship.vy += (cxDy / cxDist) * 44 * dt;
+          }
+
+          // Sparse directional tracer fire (max 4 bolts at once to stay subtle)
+          if (now >= ship.nextFireAt && dist < 240 && enc.bolts.length < 4) {
+            ship.nextFireAt = now + randInt(1200, 2200);
+            const boltSpd = 210;
+            const spread = randRange(-0.14, 0.14);
+            const ang = Math.atan2(dy, dx) + spread;
+            enc.bolts.push({
+              id: seq++,
+              faction: ship.faction,
+              x: ship.x + Math.cos(ang) * 14,
+              y: ship.y + Math.sin(ang) * 14,
+              vx: Math.cos(ang) * boltSpd,
+              vy: Math.sin(ang) * boltSpd,
+              endsAt: now + 1250,
+            });
+            anyChanged = true;
+          }
+        }
+
+        // Deflect away from any Space planetoid so skirmishes never intrude on user workspaces
+        for (const p of planetCenters) {
+          if (!p) continue;
+          const dxP = ship.x - p.x;
+          const dyP = ship.y - p.y;
+          const distP = Math.hypot(dxP, dyP);
+          const safeR = Math.max(175, (p.orbitRx || 150) + 48);
+          if (distP > 1 && distP < safeR) {
+            ship.vx += (dxP / distP) * 120 * dt;
+            ship.vy += (dyP / distP) * 120 * dt;
+          }
+        }
+
+        const spd = Math.hypot(ship.vx, ship.vy);
+        const maxSpd = disengaged ? 78 : 54;
+        if (spd > maxSpd) {
+          ship.vx = (ship.vx / spd) * maxSpd;
+          ship.vy = (ship.vy / spd) * maxSpd;
+        }
+        ship.x += ship.vx * dt;
+        ship.y += ship.vy * dt;
+
+        const lastPt = ship.trail[ship.trail.length - 1];
+        if (!lastPt || Math.hypot(ship.x - lastPt.x, ship.y - lastPt.y) >= 16) {
+          ship.trail.push({ x: Math.round(ship.x), y: Math.round(ship.y) });
+          if (ship.trail.length > 4) ship.trail.shift();
+        }
+        anyChanged = true;
+      }
+
+      // Advance bolts and resolve hits on enemy craft or passing asteroids
+      for (let bIdx = enc.bolts.length - 1; bIdx >= 0; bIdx--) {
+        const bolt = enc.bolts[bIdx];
+        if (!bolt || now >= bolt.endsAt) {
+          enc.bolts.splice(bIdx, 1);
+          anyChanged = true;
+          continue;
+        }
+        bolt.x += bolt.vx * dt;
+        bolt.y += bolt.vy * dt;
+        anyChanged = true;
+
+        let hit = false;
+        for (const ship of enc.ships) {
+          if (ship.dead || ship.faction === bolt.faction) continue;
+          if (Math.hypot(ship.x - bolt.x, ship.y - bolt.y) < 16) {
+            hit = true;
+            ship.hp -= 1;
+            ship.hitUntil = now + 220;
+            addScar("skirmish-hit", ship.x, ship.y, now, {
+              durationMs: 420,
+              variant: bolt.faction === "void" ? 1 : 0,
+            });
+            if (ship.hp <= 0) {
+              ship.dead = true;
+              addScar("hull-breach", ship.x, ship.y, now, {
+                durationMs: 1100,
+                variant: ship.faction === "void" ? 1 : 0,
+              });
+              spawnShardBurst(ship.x, ship.y, 2, now, {
+                corrupted: ship.faction === "void",
+                teal: ship.faction === "patrol",
+                baseVx: ship.vx,
+                baseVy: ship.vy,
+                minSpeed: 24,
+                maxSpeed: 54,
+              });
+            }
+            break;
+          }
+        }
+        if (hit) {
+          enc.bolts.splice(bIdx, 1);
+        }
+      }
+    }
+    return anyChanged;
+  }
+
   function tick(
     now,
     {
@@ -1188,16 +1478,18 @@ export function createCosmicDirector() {
       camY = 0,
       zoom = 1.0,
       planetCenters = [],
+      openRects = [],
       hasBlocked = false,
       pointerWorld = null,
       blockedPlanet = null,
     } = {}
   ) {
     let changed = false;
-    const dt = lastTickAt > 0 ? Math.min(0.12, Math.max(0.01, (now - lastTickAt) / 1000)) : 0.033;
+    simNow = now;
+    const dt = lastTickAt > 0 ? Math.min(0.16, Math.max(0.01, (now - lastTickAt) / 1000)) : 0.05;
     lastTickAt = now;
     const z = typeof zoom === "number" && zoom > 0 ? zoom : 1.0;
-    lastTickCtx = { vpW, vpH, camX, camY, z, planetCenters, hasBlocked };
+    lastTickCtx = { vpW, vpH, camX, camY, z, planetCenters, openRects, hasBlocked };
     const invZ = 1 / Math.max(0.25, z);
     const worldLeft = -camX * invZ;
     const worldTop = -camY * invZ;
@@ -1355,6 +1647,41 @@ export function createCosmicDirector() {
             b.lastWakeAt = now;
             addScar("dust-wake", b.x, b.y, now, { durationMs: 1100 });
           }
+          // Fast asteroids glancing off a Space's orbital perimeter spark a subtle shield glint
+          if (b.kind === "asteroid" && Math.hypot(b.vx, b.vy) > 38 && now - (b.lastGlintAt || 0) > 4500) {
+            b.lastGlintAt = now;
+            addScar("shield-glint", b.x, b.y, now, { durationMs: 750, variant: 0 });
+          }
+        }
+      }
+
+      // 3b-ii. Real meteor / comet impacts against ancient Outer Dark Landmarks & Obelisk!
+      if (b.kind === "asteroid" || b.kind === "comet") {
+        let hitLandmark = false;
+        for (const lm of COSMIC_LANDMARKS) {
+          const distLm = Math.hypot(b.x - lm.x, b.y - lm.y);
+          if (distLm < lm.radius) {
+            hitLandmark = true;
+            landmarkReact[lm.id] = now + 1800;
+            addScar(lm.id === "obelisk" || lm.id === "astrolabe" ? "rune-shatter" : "impact", b.x, b.y, now, {
+              durationMs: 1050,
+              variant: b.corrupted ? 1 : 0,
+            });
+            spawnShardBurst(b.x, b.y, 3, now, {
+              corrupted: b.corrupted,
+              teal: lm.id === "obelisk",
+              baseVx: -b.vx * 0.3,
+              baseVy: -b.vy * 0.3,
+              minSpeed: 28,
+              maxSpeed: 64,
+            });
+            break;
+          }
+        }
+        if (hitLandmark) {
+          bodies.splice(i, 1);
+          changed = true;
+          continue;
         }
       }
 
@@ -1444,14 +1771,15 @@ export function createCosmicDirector() {
       }
     }
 
-    // 3e. Real body-to-body collisions -> shatter into flying ASCII shards (or monolith resonance!)
+    // 3e. Real body-to-body collisions (including streaking comets smashing into asteroids/derelicts!)
     const shatteredIds = new Set();
     for (let i = 0; i < bodies.length; i++) {
       const a = bodies[i];
-      if (!a || a.kind === "shard" || a.kind === "comet" || shatteredIds.has(a.id)) continue;
+      if (!a || a.kind === "shard" || shatteredIds.has(a.id)) continue;
       for (let j = i + 1; j < bodies.length; j++) {
         const b = bodies[j];
-        if (!b || b.kind === "shard" || b.kind === "comet" || shatteredIds.has(b.id)) continue;
+        if (!b || b.kind === "shard" || shatteredIds.has(b.id)) continue;
+        if (a.kind === "comet" && b.kind === "comet") continue;
         const dist = Math.hypot(a.x - b.x, a.y - b.y);
         if (dist < (a.radius || 20) + (b.radius || 20) - 4) {
           shatteredIds.add(a.id);
@@ -1481,13 +1809,13 @@ export function createCosmicDirector() {
       }
     }
 
-    // Maintain 4 varied persistent drifting bodies so interactions & Singularity catches happen organically!
+    // Maintain 3 calm persistent drifting bodies so interactions & Singularity catches happen organically!
     const solidCount = bodies.filter(
       (b) => b.kind === "asteroid" || b.kind === "derelict" || b.kind === "monolith" || b.kind === "lantern"
     ).length;
-    if (solidCount < 4 && now >= nextDrifterAt) {
-      spawnDrifter(now, { vpW, vpH, camX, camY, z, planetCenters });
-      nextDrifterAt = now + randInt(7000, 13000);
+    if (solidCount < 3 && now >= nextDrifterAt) {
+      spawnDrifter(now, { vpW, vpH, camX, camY, z, planetCenters, openRects });
+      nextDrifterAt = now + randInt(9000, 16000);
       changed = true;
     }
 
@@ -1497,7 +1825,20 @@ export function createCosmicDirector() {
         spawnRogueComet(now, { vpW, vpH, camX, camY, z });
         changed = true;
       }
-      nextCometAt = now + randInt(22000, 38000);
+      nextCometAt = now + randInt(24000, 42000);
+    }
+
+    // 3f. Advance & spawn living-cosmos Encounters (micro-skirmishes & meteor streams — max 1 at a time)
+    if (tickEncounters(now, dt, planetCenters)) {
+      changed = true;
+    }
+    if (encounters.length === 0 && !leviathan && now >= nextEncounterAt) {
+      const nextKind = lastEncounterKind === "skirmish" ? "meteor-stream" : Math.random() < 0.58 ? "skirmish" : "meteor-stream";
+      if (spawnEncounter(nextKind, now, { vpW, vpH, camX, camY, z, planetCenters, openRects })) {
+        lastEncounterKind = nextKind;
+        changed = true;
+      }
+      nextEncounterAt = now + randInt(34000, 58000);
     }
 
     // 4. Advance Abyssal Leviathan (3 colossal articulated species — smoothly accelerates when startled!)
@@ -1631,10 +1972,10 @@ export function createCosmicDirector() {
       }
     }
 
-    // 7. Spawn balanced deep-space major anomalies (up to 2 non-duplicate major events, Goldilocks 10–18s rhythm)
+    // 7. Spawn balanced deep-space major anomalies (max 1–2 non-duplicate major events, serene rhythm)
     const majorKinds = new Set(["eye", "tear", "tendril", "eclipse", "phantom"]);
     const majorActive = events.filter((e) => majorKinds.has(e.kind));
-    const maxMajor = leviathan ? 1 : 2;
+    const maxMajor = leviathan || encounters.length > 0 ? 1 : 2;
     if (now >= nextMajorAt) {
       if (majorActive.length < maxMajor) {
         const activeKinds = new Set(majorActive.map((e) => e.kind));
@@ -1649,11 +1990,11 @@ export function createCosmicDirector() {
         if (pool.length > 0) {
           const chosen = pickWeighted(pool);
           lastMajorKind = chosen;
-          spawnEvent(chosen, now, { vpW, vpH, camX, camY, z, planetCenters, hasBlocked });
+          spawnEvent(chosen, now, { vpW, vpH, camX, camY, z, planetCenters, openRects, hasBlocked });
           changed = true;
         }
       }
-      nextMajorAt = now + randInt(hasBlocked ? 7500 : 10500, hasBlocked ? 13500 : 18500);
+      nextMajorAt = now + randInt(hasBlocked ? 9500 : 13000, hasBlocked ? 16000 : 22000);
     }
 
     // 8. Quiet ambient drifters (Astral Wraiths & Spore Veils — max 1 at a time for serene depth)
@@ -1661,39 +2002,55 @@ export function createCosmicDirector() {
     if (now >= nextAmbientAt) {
       if (ambientActive.length < 1) {
         const chosen = Math.random() < 0.65 ? "wraith" : "spore";
-        spawnEvent(chosen, now, { vpW, vpH, camX, camY, z, planetCenters, hasBlocked });
+        spawnEvent(chosen, now, { vpW, vpH, camX, camY, z, planetCenters, openRects, hasBlocked });
         changed = true;
       }
-      nextAmbientAt = now + randInt(16000, 28000);
+      nextAmbientAt = now + randInt(18000, 32000);
     }
 
     // 9. Dying star / nova collapses
     const starActive = events.filter((e) => e.kind === "starburst");
     if (now >= nextStarAt) {
       if (starActive.length < 1) {
-        spawnEvent("starburst", now, { vpW, vpH, camX, camY, z, planetCenters, hasBlocked });
+        spawnEvent("starburst", now, { vpW, vpH, camX, camY, z, planetCenters, openRects, hasBlocked });
         changed = true;
       }
-      nextStarAt = now + randInt(hasBlocked ? 9000 : 11500, hasBlocked ? 16000 : 21000);
+      nextStarAt = now + randInt(hasBlocked ? 10500 : 13500, hasBlocked ? 18000 : 24000);
     }
 
     return changed;
   }
 
+  // Tells the adaptive scheduler in `main.js` when fast-moving visuals benefit from ~30fps vs ~15fps
+  function needsHighFps(now = simNow) {
+    if (encounters.length > 0) return true;
+    if (leviathan && now < (leviathan.shudderUntil || 0)) return true;
+    for (const b of bodies) {
+      if (b.kind === "comet" || b.kind === "shard") return true;
+    }
+    for (const sc of scars) {
+      if (sc.kind !== "rift-scar" && now < sc.endsAt) return true;
+    }
+    return false;
+  }
+
   function getState() {
-    // Direct read-only view for renderCosmos (avoids cloning ~30 objects 30 times/sec!)
+    // Direct read-only view for renderCosmos (avoids cloning objects on every frame)
     return {
+      simNow,
       singularity,
       bodies,
       leviathan,
       scars,
       landmarkReact,
       events,
+      encounters,
     };
   }
 
   return {
     tick,
+    needsHighFps,
     dismissEvent,
     shatterBody,
     interactSingularity,

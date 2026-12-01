@@ -39,7 +39,6 @@ import {
   groupSubAgents,
   isFocusMode,
   LIVE_ZOOM_MIN,
-  loadKnownAgents,
   machineStatusInfo,
   minimizeTerminalWindow,
   MONO,
@@ -128,7 +127,6 @@ export function renderFleet(view, _cx) {
   const orphanSubs = allSubAgents.filter((s) => s?.address && !parentedSubAddrs.has(s.address));
 
   const blockedCount = allAgents.filter((a) => a.status === "blocked").length;
-  const installedAgents = (view.agentList || []).filter((p) => p.installed);
 
   const summaryParts = [
     `${allSpaces.length} space${allSpaces.length === 1 ? "" : "s"}`,
@@ -697,7 +695,6 @@ export function renderFleet(view, _cx) {
                 },
                 (_e, c) => {
                   view.showNewSpace = !view.showNewSpace;
-                  if (view.showNewSpace) view.showAgentPicker = false;
                   c.notify();
                 }
               )
@@ -717,112 +714,6 @@ export function renderFleet(view, _cx) {
               )
             )
         )
-    )
-    // Inline +agent drawer inside Fleet Monitor
-    .when(Boolean(view.showAgentPicker), (el) =>
-      el.child(
-        h_flex()
-          .flex_none()
-          .w_full()
-          .px(10)
-          .py(7)
-          .gap(8)
-          .flex_wrap()
-          .items_center()
-          .bg(t.raised || "#131c2e")
-          .border_b_1()
-          .border_color(t.border || "#1f2b40")
-          .child(
-            div()
-              .font_family(MONO)
-              .text_size(10)
-              .line_height("14px")
-              .text_color(t.dim || "#4d5870")
-              .child(
-                activeSpace ? `LAUNCH IN ${spaceDisplayName(activeSpace).toUpperCase()}:` : "LAUNCH:"
-              )
-          )
-          .when(Boolean(view.agentLoading), (lEl) =>
-            lEl.child(
-              div()
-                .font_family(MONO)
-                .text_size(11)
-                .line_height("15px")
-                .text_color(t.dim || "#4d5870")
-                .child("scanning PATH...")
-            )
-          )
-          .when(!view.agentLoading && Boolean(view.agentError), (eEl) =>
-            eEl
-              .child(
-                div()
-                  .font_family(MONO)
-                  .text_size(11)
-                  .line_height("15px")
-                  .text_color(t.blocked || "#f06449")
-                  .child(view.agentError)
-              )
-              .child(
-                actionChip(
-                  "orrery-fleet-agent-retry",
-                  "retry",
-                  "Re-scan PATH for coding agents",
-                  { color: t.muted || "#8b93a6" },
-                  (_e, c) => {
-                    loadKnownAgents(view, c, activeSpace?.machine ?? null);
-                    c.notify();
-                  }
-                )
-              )
-          )
-          .when(!view.agentLoading && !view.agentError && (view.agentMachine ?? null) !== (activeSpace?.machine ?? null), (mEl) =>
-            mEl.child(
-              actionChip(
-                "orrery-fleet-agent-rescan",
-                "rescan host",
-                `Active space switched host — scan ${activeSpace?.machine || "local"} PATH`,
-                { color: t.done || "#5fd4b8" },
-                (_e, c) => {
-                  loadKnownAgents(view, c, activeSpace?.machine ?? null);
-                  c.notify();
-                }
-              )
-            )
-          )
-          .when(!view.agentLoading && !view.agentError, (okEl) =>
-            okEl
-              .when(installedAgents.length === 0, (noneEl) =>
-                noneEl.child(
-                  div()
-                    .font_family(MONO)
-                    .text_size(11)
-                    .line_height("15px")
-                    .text_color(t.dim || "#4d5870")
-                    .child("no known agents in PATH")
-                )
-              )
-              .children(
-                installedAgents.map((prog) =>
-                  actionChip(
-                    `orrery-fleet-launch-${prog.key}`,
-                    prog.name,
-                    `Launch ${prog.name} in ${activeSpace ? spaceDisplayName(activeSpace) : "active space"}`,
-                    { color: accent },
-                    (_e, c) => {
-                      view.showAgentPicker = false;
-                      spawnTerminalInSpace(c, activeSpace?.id || "", {
-                        argv: prog.run,
-                        name: prog.name,
-                        vpW: vp.w,
-                        vpH: vp.h,
-                      });
-                      c.notify();
-                    }
-                  )
-                )
-              )
-          )
-      )
     )
     // Inline +space drawer inside Fleet Monitor
     .when(Boolean(view.showNewSpace), (el) =>

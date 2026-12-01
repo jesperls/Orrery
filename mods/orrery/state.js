@@ -53,7 +53,7 @@ export const MIN_ZOOM = 0.30;
 export const MAX_ZOOM = 1.0;
 export const LIVE_ZOOM_MIN = 0.995; // Native Herdr overlays mount ONLY at 100% so zoomed terminals NEVER SIGWINCH or jump font size!
 
-export const EDGE_PX = 4;
+export const EDGE_PX = 5;
 export const BOTTOM_SAFE_PX = 54;
 
 export const TOOL_META = {
@@ -203,7 +203,7 @@ export function clearMenuButtonIfMatch(overlayId) {
   }
 }
 
-export function ensureMenuButtonOnTop(vpW, vpH) {
+export function ensureMenuButtonOnTop(vpW, vpH, opts = {}) {
   if (isFocusMode()) {
     closeMenuButton();
     return null;
@@ -213,6 +213,10 @@ export function ensureMenuButtonOnTop(vpW, vpH) {
   const targetY = Math.max(8, h - MENU_BTN_H - MENU_BTN_INSET);
 
   const prev = readMenuBtnState();
+  // Avoid needless destroy/recreate (and alert-dot loop reset) when already mounted at targetY unless forced
+  if (opts.onlyIfMoved && prev.overlayId && Math.abs((prev.y ?? -1) - targetY) <= 1) {
+    return prev.overlayId;
+  }
   if (prev.overlayId) {
     try {
       closeOverlay(prev.overlayId);
@@ -456,17 +460,9 @@ export function dispatchCosmosAction(action) {
       ? [prev]
       : [];
 
-  // Coalesce consecutive world-zoom / world-pinch ticks so rapid gestures never drop deltas
+  // Coalesce consecutive world-pinch ticks so rapid gestures never drop deltas
   const last = queue[queue.length - 1];
-  if (action.type === "world-zoom" && last && last.type === "world-zoom") {
-    queue[queue.length - 1] = {
-      ...action,
-      deltaY: (last.deltaY || 0) + (action.deltaY || 0),
-      deltaX: (last.deltaX || 0) + (action.deltaX || 0),
-      id: nextWinGen(),
-      ts: now,
-    };
-  } else if (action.type === "world-pinch" && last && last.type === "world-pinch") {
+  if (action.type === "world-pinch" && last && last.type === "world-pinch") {
     queue[queue.length - 1] = {
       ...action,
       delta: (last.delta || 0) + (action.delta || 0),
@@ -1143,21 +1139,7 @@ export function getWindowDimensions(winKind, targetId, fallbackW = 600, fallback
   };
 }
 
-export function getWindowScale(winKind, targetId) {
-  if (winKind === "terminal" && targetId) {
-    return readOpenWins()[targetId]?.scale ?? 1.0;
-  }
-  if (winKind === "tool" && targetId) {
-    return readOpenTools()[normalizeToolKind(targetId)]?.scale ?? 1.0;
-  }
-  if (winKind === "note" && targetId) {
-    return readOpenNotes()[targetId]?.scale ?? 1.0;
-  }
-  return 1.0;
-}
-
 function buildFramedWindowLayout({
-  borderColor = "border",
   isFocused = false,
   background = "background",
   titleH = 30,
@@ -1179,10 +1161,10 @@ function buildFramedWindowLayout({
     bodyBg: background,
     isFocused: Boolean(isFocused),
   };
-  const resolvedBorder = isFocused ? "accent" : borderColor;
+  // Reactive 1px outer frame border is drawn live inside `edge.js` on all 4 sides so
+  // clicking between floating terminals updates focus highlight instantly with zero remount!
   return {
     type: "column",
-    border: { width: 1, color: resolvedBorder },
     background,
     resizable: false,
     children: [
@@ -2755,6 +2737,32 @@ export function toggleNoteWindow(noteId, vpW, vpH) {
   return true;
 }
 
+export function dropNoteAtWorld(worldX, worldY, { vpW, vpH, screenX, screenY } = {}) {
+  const vp = getViewportDims();
+  const w = Math.max(640, Math.round(vpW || vp.w || 1600));
+  const h = Math.max(420, Math.round(vpH || vp.h || 1000));
+  const cam = readCamera();
+  const z = cam.zoom || 1.0;
+  const created = createNoteObject({ x: worldX, y: worldY, text: "" });
+  const nearX = typeof screenX === "number" ? screenX : Math.round(worldX * z + (cam.camX || 0));
+  const nearY = typeof screenY === "number" ? screenY : Math.round(worldY * z + (cam.camY || 0));
+  openNoteWindow(created.id, {
+    vpW: w,
+    vpH: h,
+    cam,
+    wx: Math.round(worldX + 24),
+    wy: Math.round(worldY - 18),
+    nearX,
+    nearY,
+    forceNear: true,
+    autoFocus: true,
+  });
+  if (z < LIVE_ZOOM_MIN || !readOpenNotes()[created.id]?.overlayId) {
+    dispatchCosmosAction({ type: "focus-world-window", kind: "note", id: created.id });
+  }
+  return created;
+}
+
 export function dropNoteInView(vpW, vpH, camX = 0, camY = 0, zoom = 1.0) {
   const vp = getViewportDims();
   const w = Math.max(640, Math.round(vpW || vp.w || 1600));
@@ -2766,18 +2774,7 @@ export function dropNoteInView(vpW, vpH, camX = 0, camY = 0, zoom = 1.0) {
   const screenY = Math.max(84, Math.min(h - 180, Math.round(h * 0.22) + (idx % 4) * 34));
   const worldX = Math.round((screenX - (camX || 0)) / z);
   const worldY = Math.round((screenY - (camY || 0)) / z);
-  const created = createNoteObject({ x: worldX, y: worldY, text: "" });
-  if (z >= LIVE_ZOOM_MIN) {
-    openNoteWindow(created.id, {
-      vpW: w,
-      vpH: h,
-      nearX: screenX,
-      nearY: screenY,
-      forceNear: true,
-      autoFocus: true,
-    });
-  }
-  return created;
+  return dropNoteAtWorld(worldX, worldY, { vpW: w, vpH: h, screenX, screenY });
 }
 
 export function openOrCreateNoteInView(vpW, vpH, camX = 0, camY = 0) {
@@ -2805,6 +2802,9 @@ export function openOrCreateNoteInView(vpW, vpH, camX = 0, camY = 0) {
       nearX: Math.round(latest.x * z + cx),
       nearY: Math.round(latest.y * z + cy),
     });
+    if (z < LIVE_ZOOM_MIN || !readOpenNotes()[latest.id]?.overlayId) {
+      dispatchCosmosAction({ type: "focus-world-window", kind: "note", id: latest.id });
+    }
     return true;
   }
 
@@ -3330,137 +3330,6 @@ export function moveWorldWindowCoords(winKind, targetId, wx, wy) {
   }
 }
 
-export function scaleWindowByFactor(winKind, targetId, factor, opts = {}) {
-  if (!targetId) return 1.0;
-  const vp = getViewportDims();
-  const cam = readCamera();
-  const z = cam.zoom || 1.0;
-  const materialize = opts.materialize !== false;
-
-  const updateRec = (rec, minW, minH) => {
-    const baseW = rec.baseW || rec.width;
-    const baseH = rec.baseH || rec.height;
-    const maxScaleByVp = Math.min((vp.w - 16) / Math.max(1, baseW), (vp.h - 16) / Math.max(1, baseH));
-    const requested = typeof opts.absoluteScale === "number" ? opts.absoluteScale : (rec.scale || 1.0) * factor;
-    const nextScale = clampWinScale(Math.min(requested, Math.max(1.0, maxScaleByVp)));
-    const newW = Math.max(minW, Math.min(vp.w - 16, Math.round(baseW * nextScale)));
-    const newH = Math.max(minH, Math.min(vp.h - 16, Math.round(baseH * nextScale)));
-    const dW = newW - rec.width;
-    const dH = newH - rec.height;
-    const nextWX = Math.round(rec.wx - dW / 2);
-    const nextWY = Math.round(rec.wy - dH / 2);
-    return {
-      ...rec,
-      width: newW,
-      height: newH,
-      baseW,
-      baseH,
-      scale: nextScale,
-      wx: nextWX,
-      wy: nextWY,
-    };
-  };
-
-  if (winKind === "terminal") {
-    const wins = readOpenWins();
-    const rec = wins[targetId];
-    if (!rec) return 1.0;
-    const next = updateRec(rec, 300, 200);
-    if (materialize && rec.overlayId) {
-      const sp = worldToScreen(next.wx, next.wy, { camX: cam.camX, camY: cam.camY, zoom: z });
-      openTerminalWindowDirect(targetId, {
-        vpW: vp.w,
-        vpH: vp.h,
-        cam,
-        x: sp.x,
-        y: sp.y,
-        width: Math.round(next.width * z),
-        height: Math.round(next.height * z),
-        wx: next.wx,
-        wy: next.wy,
-        worldW: next.width,
-        worldH: next.height,
-        baseW: next.baseW,
-        baseH: next.baseH,
-        scale: next.scale,
-        forceMove: true,
-        overlayId: opts.overlayId || rec.overlayId,
-      });
-    } else {
-      wins[targetId] = next;
-      setShared(OPEN_WINS_KEY, wins);
-    }
-    return next.scale;
-  }
-
-  if (winKind === "tool") {
-    const tool = normalizeToolKind(targetId);
-    const tools = readOpenTools();
-    const rec = tools[tool];
-    if (!rec) return 1.0;
-    const next = updateRec(rec, 280, 200);
-    if (materialize && rec.overlayId) {
-      const sp = worldToScreen(next.wx, next.wy, { camX: cam.camX, camY: cam.camY, zoom: z });
-      openToolWindow(tool, vp.w, vp.h, {
-        cam,
-        x: sp.x,
-        y: sp.y,
-        width: Math.round(next.width * z),
-        height: Math.round(next.height * z),
-        wx: next.wx,
-        wy: next.wy,
-        worldW: next.width,
-        worldH: next.height,
-        baseW: next.baseW,
-        baseH: next.baseH,
-        scale: next.scale,
-        overlayId: opts.overlayId || rec.overlayId,
-      });
-    } else {
-      tools[tool] = next;
-      setShared(OPEN_TOOLS_KEY, tools);
-    }
-    return next.scale;
-  }
-
-  if (winKind === "note") {
-    const notes = readOpenNotes();
-    const rec = notes[targetId];
-    if (!rec) return 1.0;
-    const next = updateRec(rec, 260, 180);
-    if (materialize && rec.overlayId) {
-      const sp = worldToScreen(next.wx, next.wy, { camX: cam.camX, camY: cam.camY, zoom: z });
-      openNoteWindow(targetId, {
-        vpW: vp.w,
-        vpH: vp.h,
-        cam,
-        x: sp.x,
-        y: sp.y,
-        width: Math.round(next.width * z),
-        height: Math.round(next.height * z),
-        wx: next.wx,
-        wy: next.wy,
-        worldW: next.width,
-        worldH: next.height,
-        baseW: next.baseW,
-        baseH: next.baseH,
-        scale: next.scale,
-        overlayId: opts.overlayId || rec.overlayId,
-      });
-    } else {
-      notes[targetId] = next;
-      setShared(OPEN_NOTES_KEY, notes);
-    }
-    return next.scale;
-  }
-
-  return 1.0;
-}
-
-export function resetWindowScale(winKind, targetId, opts = {}) {
-  return scaleWindowByFactor(winKind, targetId, 1.0, { ...opts, absoluteScale: 1.0 });
-}
-
 // --- Mode Switching ---
 
 export function enterFocusMode(terminalAddr = null) {
@@ -3656,7 +3525,7 @@ export function spawnTerminalInSpace(cx, spaceId, opts = {}) {
           setAgentCustomName(addr, opts.customName.trim(), { skipTabRename: true, cx: asyncCx });
         }
         const hint = worldHintNearSpace(resolvedSpaceId);
-        openTerminalWindow(addr, { vpW, vpH, ...(hint || {}) });
+        openOrFocusWorldTerminal(addr, vpW, vpH, hint);
         asyncCx.notify();
         return;
       }
@@ -3666,7 +3535,7 @@ export function spawnTerminalInSpace(cx, spaceId, opts = {}) {
     const spTerm = targetSp && findTerminalForSpace(targetSp);
     if (spTerm) {
       const hint = worldHintNearSpace(resolvedSpaceId);
-      openTerminalWindow(spTerm, { vpW, vpH, ...(hint || {}) });
+      openOrFocusWorldTerminal(spTerm, vpW, vpH, hint);
       asyncCx.notify();
     }
   });
@@ -3744,6 +3613,16 @@ export function spawnNewSpace(cx, opts = {}) {
   });
 }
 
+function openOrFocusWorldTerminal(addr, vpW, vpH, hint = null) {
+  if (!addr || isFocusMode()) return;
+  openTerminalWindow(addr, { vpW, vpH, ...(hint || {}) });
+  const rec = readOpenWins()[addr];
+  const cam = readCamera();
+  if (rec && ((cam.zoom || 1.0) < LIVE_ZOOM_MIN || rec.suspended || !rec.overlayId)) {
+    dispatchCosmosAction({ type: "focus-world-window", kind: "terminal", id: addr });
+  }
+}
+
 export function openSpaceTerminalAsync(cx, sp, vpW, vpH) {
   if (!sp) return;
   const vp = getViewportDims();
@@ -3754,7 +3633,7 @@ export function openSpaceTerminalAsync(cx, sp, vpW, vpH) {
   if (isFocusMode()) return;
   const existing = findTerminalForSpace(sp);
   if (existing) {
-    openTerminalWindow(existing, { vpW: w, vpH: h, ...(hint || {}) });
+    openOrFocusWorldTerminal(existing, w, h, hint);
     return;
   }
   if (!cx?.spawn) return;
@@ -3764,7 +3643,7 @@ export function openSpaceTerminalAsync(cx, sp, vpW, vpH) {
     const updatedSp = (spaces() || []).find((s) => s.id === sp.id) || sp;
     const addr = findTerminalForSpace(updatedSp);
     if (addr) {
-      openTerminalWindow(addr, { vpW: w, vpH: h, ...(hint || {}) });
+      openOrFocusWorldTerminal(addr, w, h, hint);
       asyncCx.notify();
     }
   });
@@ -3780,7 +3659,7 @@ export function openTabTerminalAsync(cx, sp, tab, vpW, vpH) {
   if (isFocusMode()) return;
   const existing = findTerminalForTab(sp, tab);
   if (existing) {
-    openTerminalWindow(existing, { vpW: w, vpH: h, ...(hint || {}) });
+    openOrFocusWorldTerminal(existing, w, h, hint);
     return;
   }
   if (!cx?.spawn) return;
@@ -3791,7 +3670,7 @@ export function openTabTerminalAsync(cx, sp, tab, vpW, vpH) {
     const freshTab = (tab?.id && (freshSp?.tabs || []).find((tb) => tb.id === tab.id)) || tab;
     const addr = findTerminalForTab(freshSp, freshTab);
     if (addr) {
-      openTerminalWindow(addr, { vpW: w, vpH: h, ...(hint || {}) });
+      openOrFocusWorldTerminal(addr, w, h, hint);
       asyncCx.notify();
     }
   });

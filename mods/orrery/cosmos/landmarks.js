@@ -1,0 +1,602 @@
+// Orrery Cosmos — Static Celestial Landmarks (Outer Dark Ruins, Binary Star Pair, Pulsar Beacon, Obelisk Halo).
+// Ambient landmarks never capture mouse_down so click-dragging anywhere over deep space always pans smoothly.
+import { div } from "gpui-kit";
+import { CLEAR, MONO, renderSculpture } from "../ascii.js";
+import { SKY_REF_H, SKY_REF_W, SMALL_FONT } from "./palette.js";
+
+// --- Layer 1A: Ancient Outer-Dark Landmarks (Far Beyond Home — Each With Bespoke Click Reaction!) ---
+export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = null, landmarkReact = null, simNow = Date.now()) {
+  const els = [];
+  const bg = pal.canvas;
+  const now = simNow;
+  const fMain = Math.max(4, 12.5 * z);
+  const lhMain = `${Math.max(5, 15.5 * z).toFixed(2)}px`;
+  const cull = 360 * z + 150;
+
+  const wrapLandmark = (id, landmarkKey, wx, wy, sx, sy, opLo, opHi, period, art) => {
+    const awake = Boolean(landmarkReact && landmarkReact[landmarkKey] > now);
+    let node = div()
+      .id(id)
+      .absolute()
+      .left(sx)
+      .top(sy)
+      .bg(CLEAR)
+      .cursor_pointer()
+      .on_click((_e, cx) => {
+        cx.stop_propagation();
+        handlers?.onLandmarkClick?.(landmarkKey, wx, wy, cx);
+      });
+    node = awake
+      ? node.opacity(0.95)
+      : node.loop("opacity", { from: opLo, to: opHi, period, easing: "ease-in-out" });
+    return node.child(art);
+  };
+
+  // 1. The Leviathan Ribcage (NW Outer Dark) — colossal bleached-bone arches with solid void interior
+  {
+    const wx = -1460;
+    const wy = -640;
+    const sx = wx * z + fgX;
+    const sy = wy * z + fgY;
+    if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
+      const rows = [
+        [{ text: "       .-'         '-.       ", color: pal.voidDeep }],
+        [
+          { text: "    .-(   ", color: pal.voidRim, bg },
+          { text: ".-'   '-.", color: pal.voidDeep, bg },
+          { text: "   )-.    ", color: pal.voidRim, bg },
+        ],
+        [
+          { text: "  .(  (  ", color: pal.voidBone, bg },
+          { text: "(    ·    )", color: pal.voidRim, bg },
+          { text: "  )  ).  ", color: pal.voidBone, bg },
+        ],
+        [
+          { text: " (  (  ( ", color: pal.voidBone, bg },
+          { text: "  .  :  .  ", color: pal.voidDeep, bg },
+          { text: " )  )  ) ", color: pal.voidBone, bg },
+        ],
+        [
+          { text: "  '(  (  ", color: pal.voidRim, bg },
+          { text: "'    ·    '", color: pal.voidDeep, bg },
+          { text: "  )  )'  ", color: pal.voidRim, bg },
+        ],
+        [
+          { text: "    '-(   ", color: pal.voidDeep, bg },
+          { text: "'-.   .-'", color: pal.voidDeep, bg },
+          { text: "   )-'    ", color: pal.voidDeep, bg },
+        ],
+        [{ text: "       '-.         .-'       ", color: pal.voidDeep }],
+      ];
+      const art = renderSculpture("orrery-landmark-leviathan-art", rows, {
+        fontSize: fMain,
+        lineHeight: lhMain,
+        color: pal.voidRim,
+      });
+      els.push(wrapLandmark("orrery-landmark-leviathan", "leviathan-ruin", wx + 90, wy + 50, sx, sy, 0.36, 0.62, 11400, art));
+    }
+  }
+
+  // 2. The Shattered Dyson Arc (NE Outer Dark) — broken brass/slate ring segments around a dead dot
+  {
+    const wx = 2780;
+    const wy = -480;
+    const sx = wx * z + fgX;
+    const sy = wy * z + fgY;
+    if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
+      const rows = [
+        [{ text: "      .--===--..       ", color: pal.ringMid, bg }],
+        [{ text: "   .-'          '-.    ", color: pal.voidRim, bg }],
+        [
+          { text: "  /   .  ", color: pal.ringHi, bg },
+          {
+            id: "orrery-landmark-dyson-weld",
+            frames: ["·", "·", "·", "+", "·", "·"],
+            framesMs: 1850,
+            color: pal.voidEmberHi,
+            bg,
+          },
+          { text: "       \\   ", color: pal.voidDeep, bg },
+        ],
+        [
+          { text: " (         ", color: pal.ringMid, bg },
+          { text: "◉", color: pal.voidBone, bg },
+          { text: "          ", color: pal.voidDeep, bg },
+        ],
+        [{ text: "  \\               .'   ", color: pal.voidRim, bg }],
+        [{ text: "   '-.  ..---===--'    ", color: pal.ringMid, bg }],
+      ];
+      const art = renderSculpture("orrery-landmark-dyson-art", rows, {
+        fontSize: fMain,
+        lineHeight: lhMain,
+        color: pal.voidRim,
+      });
+      els.push(wrapLandmark("orrery-landmark-dyson", "dyson", wx + 80, wy + 45, sx, sy, 0.42, 0.72, 9600, art));
+    }
+  }
+
+  // 3. The Silent Array (SE Outer Dark) — lonely relay monolith blinking a single cold teal pulse
+  {
+    const wx = 2420;
+    const wy = 1740;
+    const sx = wx * z + fgX;
+    const sy = wy * z + fgY;
+    if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
+      const rows = [
+        [
+          { text: "     ", color: pal.voidDeep },
+          {
+            id: "orrery-landmark-array-pulse",
+            frames: ["·", "·", "·", "◇", "◈", "◇", "·", "·"],
+            framesMs: 820,
+            color: pal.voidTealHi,
+            bold: true,
+          },
+          { text: "     ", color: pal.voidDeep },
+        ],
+        [{ text: "    /|\\    ", color: pal.voidObeliskHi, bg }],
+        [{ text: "   / | \\   ", color: pal.voidObeliskMid, bg }],
+        [{ text: "     |     ", color: pal.voidObeliskHi, bg }],
+        [{ text: "   --|--   ", color: pal.voidRim, bg }],
+        [{ text: "     |     ", color: pal.voidObeliskMid, bg }],
+        [{ text: "   __|__   ", color: pal.voidDeep, bg }],
+      ];
+      const art = renderSculpture("orrery-landmark-array-art", rows, {
+        fontSize: fMain,
+        lineHeight: lhMain,
+        color: pal.voidObeliskMid,
+      });
+      els.push(wrapLandmark("orrery-landmark-array", "array", wx + 40, wy + 50, sx, sy, 0.44, 0.74, 8800, art));
+    }
+  }
+
+  // 4. The Drowned Astrolabe (SW Outer Dark) — tilted concentric ancient brass/slate rings around a dead core
+  {
+    const wx = -1380;
+    const wy = 1540;
+    const sx = wx * z + fgX;
+    const sy = wy * z + fgY;
+    if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
+      const rows = [
+        [{ text: "       .---===---.       ", color: pal.ringDim, bg }],
+        [
+          { text: "    .-'   ", color: pal.ringMid, bg },
+          { text: ".---.", color: pal.voidRim, bg },
+          { text: "   '-.    ", color: pal.ringMid, bg },
+        ],
+        [
+          { text: "  .'   .-' ", color: pal.ringHi, bg },
+          {
+            id: "orrery-landmark-astro-top",
+            frames: ["·", "+", "·", "◇"],
+            framesMs: 1650,
+            color: pal.voidTealHi,
+            bg,
+          },
+          { text: " '-.   '.  ", color: pal.ringHi, bg },
+        ],
+        [
+          { text: " (   (   (  ", color: pal.ringMid, bg },
+          { text: "◉", color: pal.beacon, bg, bold: true },
+          { text: "  )   )   ) ", color: pal.ringMid, bg },
+        ],
+        [
+          { text: "  '.   '-. ", color: pal.ringDim, bg },
+          { text: "·", color: pal.voidRim, bg },
+          { text: " .-'   .'  ", color: pal.ringDim, bg },
+        ],
+        [
+          { text: "    '-.   ", color: pal.ringDim, bg },
+          { text: "'---'", color: pal.voidDeep, bg },
+          { text: "   .-'    ", color: pal.ringDim, bg },
+        ],
+        [{ text: "       '---===---'       ", color: pal.voidDeep, bg }],
+      ];
+      const art = renderSculpture("orrery-landmark-astrolabe-art", rows, {
+        fontSize: fMain,
+        lineHeight: lhMain,
+        color: pal.ringMid,
+      });
+      els.push(wrapLandmark("orrery-landmark-astrolabe", "astrolabe", wx + 90, wy + 52, sx, sy, 0.40, 0.70, 10600, art));
+    }
+  }
+
+  // 5. The Weeping Gate (Far North Outer Dark) — twin obsidian monolith pylons framing a flickering void veil
+  {
+    const wx = 860;
+    const wy = -1080;
+    const sx = wx * z + fgX;
+    const sy = wy * z + fgY;
+    if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
+      const rows = [
+        [
+          { text: "  /|\\ ", color: pal.voidObeliskHi, bg },
+          { text: " .---. ", color: pal.voidDeep },
+          { text: " /|\\  ", color: pal.voidObeliskHi, bg },
+        ],
+        [
+          { text: "  | | ", color: pal.voidObeliskHi, bg },
+          {
+            id: "orrery-landmark-gate-v0",
+            frames: [" ░ · ░ ", " · ░ · ", " ░ ▒ ░ ", " · ░ · "],
+            framesMs: 920,
+            color: pal.voidRim,
+            bg,
+          },
+          { text: " | |  ", color: pal.voidObeliskMid, bg },
+        ],
+        [
+          { text: "  |:| ", color: pal.voidObeliskMid, bg },
+          {
+            id: "orrery-landmark-gate-v1",
+            frames: [" · ▒ · ", " ░ ◈ ░ ", " · ▒ · ", " ░ · ░ "],
+            framesMs: 1180,
+            color: pal.voidTealHi,
+            bg,
+          },
+          { text: " |:|  ", color: pal.voidObeliskMid, bg },
+        ],
+        [
+          { text: "  | | ", color: pal.voidObeliskHi, bg },
+          {
+            id: "orrery-landmark-gate-v2",
+            frames: [" ░ · ░ ", " ▒ ░ ▒ ", " · ░ · ", " ░ · ░ "],
+            framesMs: 1040,
+            color: pal.voidRim,
+            bg,
+          },
+          { text: " | |  ", color: pal.voidObeliskMid, bg },
+        ],
+        [
+          { text: "  |_| ", color: pal.voidObeliskMid, bg },
+          { text: " '---' ", color: pal.voidDeep },
+          { text: " |_|  ", color: pal.voidDeep, bg },
+        ],
+        [
+          { text: " /___\\", color: pal.voidDeep, bg },
+          { text: "       ", color: pal.voidDeep },
+          { text: "/___\\ ", color: pal.voidDeep, bg },
+        ],
+      ];
+      const art = renderSculpture("orrery-landmark-gate-art", rows, {
+        fontSize: fMain,
+        lineHeight: lhMain,
+        color: pal.voidObeliskMid,
+      });
+      els.push(wrapLandmark("orrery-landmark-gate", "gate", wx + 65, wy + 46, sx, sy, 0.42, 0.72, 9200, art));
+    }
+  }
+
+  // 6. The Derelict Ark (Far East Outer Dark) — colossal broken cathedral-ship drifting with one dying bridge lamp
+  {
+    const wx = 2960;
+    const wy = 920;
+    const sx = wx * z + fgX;
+    const sy = wy * z + fgY;
+    if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
+      const rows = [
+        [{ text: "        .-===--..            ", color: pal.lunarMid, bg }],
+        [
+          { text: "    .-'/  ", color: pal.lunarHi, bg },
+          { text: "||  ||", color: pal.voidRim, bg },
+          { text: "  \\--._      ", color: pal.lunarMid, bg },
+        ],
+        [
+          { text: "  <===[ ", color: pal.lunarHi, bg },
+          { text: "==", color: pal.lunarMid, bg },
+          {
+            id: "orrery-landmark-ark-lamp",
+            frames: ["*", "*", "·", " ", "·", "*"],
+            framesMs: 1240,
+            color: pal.beacon,
+            bg,
+            bold: true,
+          },
+          { text: "===", color: pal.lunarMid, bg },
+          { text: " / / ", color: pal.voidDeep, bg },
+          { text: "===--.. ", color: pal.lunarShade, bg },
+        ],
+        [
+          { text: "    '-.\\  ", color: pal.lunarMid, bg },
+          { text: "||  ||", color: pal.voidDeep, bg },
+          { text: "  /--'   '·  ", color: pal.lunarShade, bg },
+        ],
+        [{ text: "        '-===--''            ", color: pal.lunarShade, bg }],
+      ];
+      const art = renderSculpture("orrery-landmark-ark-art", rows, {
+        fontSize: fMain,
+        lineHeight: lhMain,
+        color: pal.lunarMid,
+      });
+      els.push(wrapLandmark("orrery-landmark-ark", "ark", wx + 100, wy + 38, sx, sy, 0.40, 0.68, 10900, art));
+    }
+  }
+
+  return els;
+}
+
+// --- Layer 1 (Unified World Space): Deep-Space Phenomena & Cosmic-Horror Anomalies ---
+
+export function renderBinaryStarPair(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, simNow = Date.now()) {
+  const cx = SKY_REF_W * 0.54 * z + fgX;
+  const cy = SKY_REF_H * 0.11 * z + fgY;
+  if (cx < -80 || cx > vpW + 80 || cy < -60 || cy > vpH + 60) return [];
+  const fSmall = Math.max(3.5, SMALL_FONT * z);
+  const lhSmall = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+  const rx = 22 * z;
+  const ry = 9 * z;
+
+  // At 100% live zoom, run natively on GPUI's 60/120Hz animation loop (zero JS stutter!)
+  if (z >= 0.99) {
+    const buildStar = (id, ch, col, bold, dir) => {
+      let glyph = div()
+        .id(`${id}-g`)
+        .font_family(MONO)
+        .text_size(fSmall)
+        .line_height(lhSmall)
+        .text_color(col)
+        .bg(CLEAR);
+      if (bold) glyph = glyph.font_bold();
+      return div()
+        .id(id)
+        .absolute()
+        .left(cx)
+        .top(cy)
+        .bg(CLEAR)
+        .child(
+          div()
+            .id(`${id}-lx`)
+            .relative()
+            .bg(CLEAR)
+            .loop("left", { from: -22 * dir, to: 22 * dir, period: 9600, easing: "ease-in-out" })
+            .child(
+              div()
+                .id(`${id}-ly`)
+                .relative()
+                .bg(CLEAR)
+                .loop("top", { from: -9 * dir, to: 9 * dir, period: 6700, easing: "ease-in-out" })
+                .child(glyph.child(ch))
+            )
+        );
+    };
+    return [
+      buildStar("orrery-binary-gold", "*", pal.binaryGold, true, 1),
+      buildStar("orrery-binary-blue", "o", pal.binaryBlue, false, -1),
+    ];
+  }
+
+  const now = simNow;
+  const gx = Math.cos((now / 9600) * Math.PI * 2) * rx;
+  const gy = Math.sin((now / 6700) * Math.PI * 2) * ry;
+
+  return [
+    div()
+      .id("orrery-binary-gold")
+      .absolute()
+      .left(cx + gx)
+      .top(cy + gy)
+      .font_family(MONO)
+      .text_size(fSmall)
+      .line_height(lhSmall)
+      .font_bold()
+      .text_color(pal.binaryGold)
+      .bg(CLEAR)
+      .child("*"),
+    div()
+      .id("orrery-binary-blue")
+      .absolute()
+      .left(cx - gx)
+      .top(cy - gy)
+      .font_family(MONO)
+      .text_size(fSmall)
+      .line_height(lhSmall)
+      .text_color(pal.binaryBlue)
+      .bg(CLEAR)
+      .child("o"),
+  ];
+}
+
+export function renderPulsarBeacon(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
+  const px = SKY_REF_W * 0.48 * z + fgX;
+  const py = SKY_REF_H * 0.82 * z + fgY;
+  if (px < -80 || px > vpW + 80 || py < -60 || py > vpH + 60) return null;
+  const fSmall = Math.max(3.5, SMALL_FONT * z);
+  const lhSmall = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+
+  const glyph = div()
+    .id("orrery-pulsar-glyph")
+    .font_family(MONO)
+    .text_size(fSmall)
+    .line_height(lhSmall)
+    .text_color(pal.pulsar)
+    .bg(CLEAR)
+    .whitespace_nowrap()
+    .frames(["  ·  ", "  +  ", " -+- ", "  +  ", "  ·  ", "  ·  "], 420);
+
+  return div()
+    .id("orrery-pulsar-beacon")
+    .absolute()
+    .left(px)
+    .top(py)
+    .bg(CLEAR)
+    .loop("opacity", { from: 0.25, to: 0.85, period: 2520, easing: "ease-in-out" })
+    .child(glyph);
+}
+
+export function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = null, landmarkReact = null, simNow = Date.now()) {
+  const bg = pal.canvas;
+  const now = simNow;
+  const awake = Boolean(landmarkReact && landmarkReact.obelisk > now);
+  const obFont = Math.max(3.5, 12 * z);
+  const obLHNum = Math.max(4.5, 15 * z);
+  const obLH = `${obLHNum.toFixed(2)}px`;
+  const monoW = 7 * 7.2 * z;
+  const monoH = 9 * obLHNum;
+  const cx = -210 * z + fgX;
+  const cy = SKY_REF_H * 0.84 * z + fgY;
+  const cull = 120 * z + 80;
+  if (cx < -cull || cx > vpW + cull || cy < -cull || cy > vpH + cull) return [];
+  const ox = cx - monoW / 2;
+  const oy = cy - monoH / 2;
+
+  const obeliskRows = [
+    [
+      { text: "  ", color: pal.voidDeep },
+      { text: "/|", color: awake ? pal.voidTealHi : pal.voidObeliskHi, bg },
+      { text: "\\", color: pal.voidObeliskMid, bg },
+      { text: "  ", color: pal.voidDeep },
+    ],
+    [
+      { text: " ", color: pal.voidDeep },
+      { text: "| ", color: awake ? pal.voidTealHi : pal.voidObeliskHi, bg },
+      { text: "|", color: awake ? pal.voidTealHi : pal.voidDeep, bg },
+      { text: " |", color: pal.voidObeliskMid, bg },
+      { text: " ", color: pal.voidDeep },
+    ],
+    [
+      { text: " ", color: pal.voidDeep },
+      { text: "| ", color: pal.voidObeliskHi, bg },
+      { text: ":", color: awake ? "#d6fff6" : pal.voidRim, bg },
+      { text: " |", color: pal.voidObeliskMid, bg },
+      { text: " ", color: pal.voidDeep },
+    ],
+    [
+      { text: " ", color: pal.voidDeep },
+      { text: "|_", color: pal.voidObeliskHi, bg },
+      { text: "_", color: pal.voidObeliskMid, bg },
+      { text: "_|", color: pal.voidObeliskMid, bg },
+      { text: " ", color: pal.voidDeep },
+    ],
+    [
+      { text: "  ", color: pal.voidDeep },
+      { text: ".", color: awake ? pal.voidTealHi : pal.voidDeep },
+      awake
+        ? { text: "◈", color: "#d6fff6", bold: true }
+        : {
+            id: "orrery-obelisk-gap",
+            text: "·",
+            color: pal.voidTealHi,
+            pulse: { from: 0.20, to: 0.84, period: 5400, easing: "ease-in-out" },
+          },
+      { text: ".", color: awake ? pal.voidTealHi : pal.voidDeep },
+      { text: "  ", color: pal.voidDeep },
+    ],
+    [
+      { text: " ", color: pal.voidDeep },
+      { text: ".-", color: pal.voidObeliskHi, bg },
+      { text: "-", color: pal.voidObeliskMid, bg },
+      { text: "-.", color: pal.voidObeliskMid, bg },
+      { text: " ", color: pal.voidDeep },
+    ],
+    [
+      { text: " ", color: pal.voidDeep },
+      { text: "| ", color: pal.voidObeliskHi, bg },
+      { text: "|", color: awake ? pal.voidTealHi : pal.voidDeep, bg },
+      { text: " |", color: pal.voidObeliskMid, bg },
+      { text: " ", color: pal.voidDeep },
+    ],
+    [
+      { text: " ", color: pal.voidDeep },
+      { text: "| ", color: pal.voidObeliskHi, bg },
+      { text: ":", color: awake ? "#d6fff6" : pal.voidRim, bg },
+      { text: " |", color: pal.voidObeliskMid, bg },
+      { text: " ", color: pal.voidDeep },
+    ],
+    [
+      { text: "  ", color: pal.voidDeep },
+      { text: "\\|", color: pal.voidObeliskMid, bg },
+      { text: "/", color: pal.voidDeep, bg },
+      { text: "  ", color: pal.voidDeep },
+    ],
+  ];
+
+  const obeliskArt = renderSculpture("orrery-anomaly-obelisk-art", obeliskRows, {
+    fontSize: obFont,
+    lineHeight: obLH,
+    color: pal.voidObeliskMid,
+  });
+
+  const useNativeLoop = z >= 0.99 && !awake;
+  const floatOff = useNativeLoop ? 0 : Math.sin((now / (awake ? 3600 : 9800)) * Math.PI * 2) * (awake ? 4.5 : 2.5) * z;
+  const obeliskInner = useNativeLoop
+    ? div()
+        .id("orrery-anomaly-obelisk-float")
+        .relative()
+        .bg(CLEAR)
+        .loop("top", { from: -2.5, to: 2.5, period: 9800, easing: "ease-in-out" })
+        .child(obeliskArt)
+    : obeliskArt;
+  const obeliskNode = div()
+    .id("orrery-anomaly-obelisk")
+    .absolute()
+    .left(ox)
+    .top(oy + floatOff)
+    .bg(CLEAR)
+    .cursor_pointer()
+    .on_click((_e, cx) => {
+      cx.stop_propagation();
+      handlers?.onLandmarkClick?.("obelisk", -210, SKY_REF_H * 0.84, cx);
+    })
+    .child(obeliskInner);
+
+  // 2 orbiting geometric shards flanking the fractured monolith — native 60/120Hz `.loop` when calm!
+  const speedScale = awake ? 0.38 : 1.0;
+  const shardSpecs = [
+    { id: "orrery-obelisk-shard-0", rx: 46, ry: 22, dirX: 1, dirY: -1, periodX: 14200 * speedScale, periodY: 10800 * speedScale, color: awake ? "#d6fff6" : pal.voidBone },
+    { id: "orrery-obelisk-shard-1", rx: 56, ry: 34, dirX: -1, dirY: 1, periodX: 17600 * speedScale, periodY: 12900 * speedScale, color: awake ? pal.voidTealHi : pal.voidRim },
+  ];
+
+  const shardFont = Math.max(3.5, SMALL_FONT * z);
+  const shardLH = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+  const els = [obeliskNode];
+
+  for (const sh of shardSpecs) {
+    if (useNativeLoop) {
+      els.push(
+        div()
+          .id(sh.id)
+          .absolute()
+          .left(cx - 4)
+          .top(cy - 6)
+          .bg(CLEAR)
+          .child(
+            div()
+              .id(`${sh.id}-lx`)
+              .relative()
+              .bg(CLEAR)
+              .loop("left", { from: -sh.rx * sh.dirX, to: sh.rx * sh.dirX, period: Math.round(sh.periodX), easing: "ease-in-out" })
+              .child(
+                div()
+                  .id(`${sh.id}-ly`)
+                  .relative()
+                  .bg(CLEAR)
+                  .loop("top", { from: -sh.ry * sh.dirY, to: sh.ry * sh.dirY, period: Math.round(sh.periodY), easing: "ease-in-out" })
+                  .font_family(MONO)
+                  .text_size(shardFont)
+                  .line_height(shardLH)
+                  .text_color(sh.color)
+                  .child("◇")
+              )
+          )
+      );
+      continue;
+    }
+    const sxOff = Math.sin((now / sh.periodX) * Math.PI * 2) * sh.rx * sh.dirX * z;
+    const syOff = Math.cos((now / sh.periodY) * Math.PI * 2) * sh.ry * sh.dirY * z;
+    els.push(
+      div()
+        .id(sh.id)
+        .absolute()
+        .left(cx + sxOff - 4 * z)
+        .top(cy + syOff - 6 * z)
+        .font_family(MONO)
+        .text_size(shardFont)
+        .line_height(shardLH)
+        .text_color(sh.color)
+        .bg(CLEAR)
+        .child(awake ? "◈" : "◇")
+    );
+  }
+
+  return els;
+}

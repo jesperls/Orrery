@@ -1,9 +1,8 @@
 // Orrery Architectural Floating Terminal Titlebar (`role: "winbar"`, 30px).
-// Flush with outer 1px window frame via `edge.js`:
+// Flush with outer 1px reactive window frame via `edge.js`:
 //   - Left drag anywhere : Immediate 60fps move + edge-snap via `resizer` (`mode: "move"`) — zero dropped drags!
 //   - Double-click name  : Inline rename
 //   - Double-click bar   : Full-screen Focus Mode (Alt+O / Cmd+Shift+U)
-//   - Ctrl/Cmd+Scroll    : Scale this window smoothly (`55%..160%`); click scale pill to reset 100%
 //   - Right-click        : Window menu (Minimize, Rename, Pin, Snap Left/Right, Maximize, Close)
 //   - Right controls     : ─ (minimize) · □ (maximize) · × (close; 3s ×? confirm on active agents)
 
@@ -20,13 +19,10 @@ import {
   getCustomAgentName,
   getViewportDims,
   getWindowDimensions,
-  getWindowScale,
   minimizeTerminalWindow,
   MONO,
   openContextPopup,
   readGitInfo,
-  resetWindowScale,
-  scaleWindowByFactor,
   setAgentCustomName,
   statusColor,
   statusGlyph,
@@ -36,7 +32,7 @@ import {
 } from "../state.js";
 
 const CLOSE_RED = "#c43e2b";
-const FRAME_INSET = 1 + EDGE_PX; // 1px outer border + 4px flush edge strip
+const FRAME_INSET = EDGE_PX; // Flush 5px edge strip (includes reactive 1px outer border)
 const DRAG_THRESHOLD = 3;
 
 function stopProp(_e, cx) {
@@ -164,42 +160,10 @@ export function renderWinbar(view, _cx) {
     sp?.branch ||
     "";
 
-  const scale = getWindowScale("terminal", addr);
-  const scalePct = Math.round(scale * 100);
-  const showScaleBadge = Math.abs(scalePct - 100) >= 3;
-
   const confirmingClose =
     view.confirmCloseAddr === addr &&
     typeof view.confirmCloseUntil === "number" &&
     Date.now() < view.confirmCloseUntil;
-
-  const modKey = (win()?.platform || "linux") === "macos" ? "Cmd" : "Ctrl";
-
-  const scheduleScale = (deltaY, c) => {
-    const clampedDy = Math.max(-160, Math.min(160, deltaY));
-    const step = Math.exp(clampedDy * 0.0018);
-    view._pendingScaleFactor = (view._pendingScaleFactor || 1.0) * step;
-    if (view._scaleTimer) {
-      try {
-        view._scaleTimer.cancel();
-      } catch (_err) {
-        // Ignore finished timer
-      }
-      view._scaleTimer = null;
-    }
-    if (c?.timer?.after) {
-      view._scaleTimer = c.timer.after(110, () => {
-        view._scaleTimer = null;
-        const factor = view._pendingScaleFactor || 1.0;
-        view._pendingScaleFactor = 1.0;
-        scaleWindowByFactor("terminal", addr, factor, { overlayId });
-      });
-    } else {
-      const factor = view._pendingScaleFactor || 1.0;
-      view._pendingScaleFactor = 1.0;
-      scaleWindowByFactor("terminal", addr, factor, { overlayId });
-    }
-  };
 
   // Arm pending move on mouse-down and launch full-screen resizer once dragged >= DRAG_THRESHOLD
   // so macOS tap-to-click focus & double-click NEVER stick a window to the cursor!
@@ -323,14 +287,6 @@ export function renderWinbar(view, _cx) {
     .on_mouse_down("left", stopProp)
     .on_mouse_down("right", stopProp)
     .on_mouse_down("middle", stopProp)
-    .on_scroll_wheel((e, c) => {
-      const dy = typeof e?.delta?.y === "number" ? e.delta.y : 0;
-      if (Math.abs(dy) < 0.01) return;
-      c.stop_propagation();
-      if (e?.modifiers?.control || e?.modifiers?.platform) {
-        scheduleScale(dy, c);
-      }
-    })
     // Left: flush draggable titlebar region (starts at exact window x + FRAME_INSET)
     .child(
       h_flex()
@@ -344,7 +300,7 @@ export function renderWinbar(view, _cx) {
         .items_center()
         .overflow_hidden()
         .cursor_grab()
-        .tooltip(`drag: move (edges snap) · double-click: focus mode · ${modKey.toLowerCase()}+scroll: scale · right-click: menu`)
+        .tooltip("drag: move (edges snap) · double-click: focus mode · right-click: menu")
         .on_mouse_down_out(() => {
           view._pendingMove = null;
         })
@@ -551,41 +507,12 @@ export function renderWinbar(view, _cx) {
           )
         )
     )
-    // Right: clickable scale badge (when != 100%) + minimal architectural ─ □ × controls
+    // Right: minimal architectural ─ □ × controls
     .child(
       h_flex()
         .flex_none()
         .h_full()
         .items_center()
-        .when(showScaleBadge, (el) =>
-          el.child(
-            h_flex()
-              .id(`orrery-wb-scale-${addr || "t"}`)
-              .flex_none()
-              .px(5)
-              .h(18)
-              .mr(4)
-              .items_center()
-              .bg(withAlpha(accent, "20"))
-              .border_1()
-              .border_color(withAlpha(accent, "55"))
-              .font_family(MONO)
-              .text_size(9)
-              .line_height("13px")
-              .text_color(accent)
-              .cursor_pointer()
-              .hover((st) => st.bg(withAlpha(accent, "38")))
-              .tooltip(`Window scale ${scalePct}% · ${modKey}+Scroll to adjust · Click to reset to 100%`)
-              .on_mouse_down("left", stopProp)
-              .on_mouse_down("right", stopProp)
-              .on_mouse_down("middle", stopProp)
-              .on_click((_e, c) => {
-                c.stop_propagation();
-                resetWindowScale("terminal", addr, { overlayId });
-              })
-              .child(`${scalePct}%`)
-          )
-        )
         .child(
           winCtrl(
             "min",

@@ -46,6 +46,8 @@ import {
   readGitInfo,
   readMachinesList,
   readNotes,
+  readOpenNotes,
+  readOpenTools,
   readOpenWins,
   readSpacePositions,
   reconnectMachine,
@@ -150,13 +152,10 @@ export default class Orrery extends View {
     this._noteSaveTimer = null;
     this._camSyncTimer = null;
     this._camAnimTimer = null;
-    this._scaleTimer = null;
-    this._pendingScaleFactor = 1.0;
     this._pendingMove = null;
 
     // Local transient UI state (never persisted in shared())
     this.showNewSpace = false;
-    this.showAgentPicker = false;
     this.showSettled = false;
     this.showSpaceSwitcher = false;
     this.blockedCursor = 0;
@@ -175,6 +174,7 @@ export default class Orrery extends View {
     this._lastCamSeq = savedCam.seq || 0;
     this.lastNameClickMs = 0;
     this._resizerShift = false;
+    this._lastPanWasDrag = false;
     this.panDrag = null;
     this.noteDrag = null;
     this.spaceDrag = null;
@@ -188,8 +188,6 @@ export default class Orrery extends View {
     this.termSnapshots = new Map();
     this._snapshotBusy = false;
     this._snapshotQueued = false;
-    this._keyQueue = [];
-    this._keyBusy = false;
 
     // Resizer transient pointer/focus state
     this.curMouseX = null;
@@ -346,7 +344,6 @@ export default class Orrery extends View {
 
     if (role === "universe") {
       this.canvasFocus = cx.focus_handle();
-      this.activeZoomTerm = null;
       this.director = createCosmicDirector();
       this._pointerWorld = null;
       this._prevAgentStatuses = null;
@@ -381,16 +378,14 @@ export default class Orrery extends View {
                   const rec = latestWins[addr];
                   const isLive = Boolean(rec?.overlayId) && !rec?.suspended;
                   const prev = this.termSnapshots.get(addr);
-                  const isTypingHere =
-                    (this.zoom || 1.0) < 0.995 && this.activeZoomTerm && this.activeZoomTerm === addr;
 
-                  // Keep exact pre-zoom live snapshot frozen unless actively typing into this zoomed terminal
-                  if (!isLive && !isTypingHere && prev?.fromLiveOverlay && prev.lines?.length > 0) {
+                  // Keep exact pre-zoom live snapshot frozen while zoomed out
+                  if (!isLive && prev?.fromLiveOverlay && prev.lines?.length > 0) {
                     return;
                   }
 
                   const dimsKey = `${rec?.screenW || rec?.width || 0}x${rec?.screenH || rec?.height || 0}`;
-                  const needDims = !prev || !prev.cols || !prev.rows || prev.dimsKey !== dimsKey || isTypingHere;
+                  const needDims = !prev || !prev.cols || !prev.rows || prev.dimsKey !== dimsKey;
                   const readRes = await hc(["read", "--lines", "0", addr]);
                   const infoRes = needDims ? await hc(["get", "--json", addr]).catch(() => null) : null;
                   if (this._closed) return;
@@ -416,7 +411,6 @@ export default class Orrery extends View {
                     const stillLive = Boolean(postRec?.overlayId) && !postRec?.suspended;
                     if (
                       !stillLive &&
-                      !isTypingHere &&
                       prev?.fromLiveOverlay &&
                       prev.cols > 0 &&
                       cols > 0 &&
@@ -470,22 +464,25 @@ export default class Orrery extends View {
         })
       );
 
-      // Gentle 2500ms silent cache warm at 100% live zoom (battery-friendly!),
-      // ramping to 300ms only when actively typing into a zoomed-out terminal.
+      // Gentle 2500ms silent cache warm at 100% live zoom (battery-friendly!)
       this._trackTimer(
-        cx.timer.every(300, (tickCx) => {
+        cx.timer.every(2500, (tickCx) => {
           if (isFocusMode()) return;
-          const isTypingZoomed = (this.zoom || 1.0) < 0.995 && Boolean(this.activeZoomTerm);
-          if (!isTypingZoomed && Date.now() - (this._lastSnapshotAt || 0) < 2500) return;
           refreshTermSnapshots(tickCx, false);
         })
       );
 
-      // Living Cosmic Physics & Anomaly Director heartbeat (33ms ~30fps smooth world-space simulation;
-      // skips Focus Mode & active pan/drag/pinch/wheel gestures so trackpad input stays 60fps dedicated;
-      // refreshes Space/Agent layout cache every ~200ms to keep 30fps physics ticks ultra-lightweight)
-      this._directorTickSeq = 0;
+      // Adaptive Living-Cosmos Director Heartbeat:
+      //   - 0fps (paused)   : Focus Mode or active drag/pan/pinch/camera animation
+      //   - ~9fps  (110ms)  : Heavy live overlay coverage (>= 55% of viewport covered by terminals/apps)
+      //   - ~15fps (66ms)   : Calm cosmos (slow drifters/anomalies — cuts full-window redraws in half)
+      //   - ~30fps (33ms)   : Fast visual action (comets, skirmish craft/bolts, active shatters/scars)
+      // Refreshes Space/Agent/Open-Window layout cache every ~250ms to stay ultra-lightweight.
+      this._lastLayoutCacheAt = 0;
+      this._lastDirectorRunAt = 0;
       this._cachedPlanetCenters = [];
+      this._cachedOpenRects = [];
+      this._cachedLiveCoverage = 0;
       this._cachedBlockedPlanet = null;
       this._cachedHasBlocked = false;
       this._trackTimer(
@@ -505,10 +502,22 @@ export default class Orrery extends View {
           const stageW = Math.max(480, this.vpW || 1600);
           const stageH = Math.max(320, this.vpH || 1000);
           const now = Date.now();
+          const z = this.zoom || 1.0;
+
+          // Compute adaptive minimum frame interval before ticking physics / triggering a window redraw
+          const highFps = Boolean(this.director.needsHighFps?.(now));
+          const heavilyOccluded = z >= 0.995 && (this._cachedLiveCoverage || 0) >= 0.55;
+          const minIntervalMs = heavilyOccluded ? (highFps ? 85 : 115) : highFps ? 30 : 64;
+          if (this._lastDirectorRunAt > 0 && now - this._lastDirectorRunAt < minIntervalMs) {
+            return;
+          }
+          this._lastDirectorRunAt = now;
+
           let rippleTriggered = false;
 
-          // Refresh Space/Agent positions & `working -> done` transitions every 6th tick (~200ms)
-          if (this._directorTickSeq % 6 === 0) {
+          // Refresh Space/Agent positions, `working -> done` transitions & open-window occlusion every ~250ms
+          if (now - (this._lastLayoutCacheAt || 0) >= 240) {
+            this._lastLayoutCacheAt = now;
             const spList = spaces() || [];
             const planetCenters = computePlanetPositions(spList, stageW, stageH, readSpacePositions());
             const agList = agents() || [];
@@ -540,20 +549,40 @@ export default class Orrery extends View {
                 }
               }
             }
+
+            // Collect live open window world-rects & estimate viewport coverage for occlusion throttling
+            const openRects = [];
+            let coveredArea = 0;
+            const stageArea = Math.max(1, stageW * stageH);
+            const recordWin = (rec) => {
+              if (!rec || rec.minimized) return;
+              const rw = rec.width || 400;
+              const rh = rec.height || 300;
+              openRects.push({ x: rec.wx || 0, y: rec.wy || 0, w: rw, h: rh });
+              if (rec.overlayId && !rec.suspended) {
+                coveredArea += Math.min(stageW, rec.screenW || rw) * Math.min(stageH, rec.screenH || rh);
+              }
+            };
+            for (const rec of Object.values(readOpenWins())) recordWin(rec);
+            for (const rec of Object.values(readOpenTools())) recordWin(rec);
+            for (const rec of Object.values(readOpenNotes())) recordWin(rec);
+
             this._prevAgentStatuses = nextMap;
             this._cachedPlanetCenters = planetCenters;
+            this._cachedOpenRects = openRects;
+            this._cachedLiveCoverage = Math.min(1, coveredArea / stageArea);
             this._cachedBlockedPlanet = blockedPlanet;
             this._cachedHasBlocked = hasBlocked;
           }
-          this._directorTickSeq = (this._directorTickSeq + 1) % 6000;
 
           const changed = this.director.tick(now, {
             vpW: stageW,
             vpH: stageH,
             camX: this.camX || 0,
             camY: this.camY || 0,
-            zoom: this.zoom || 1.0,
+            zoom: z,
             planetCenters: this._cachedPlanetCenters,
+            openRects: this._cachedOpenRects,
             hasBlocked: this._cachedHasBlocked,
             pointerWorld: this._pointerWorld || null,
             blockedPlanet: this._cachedBlockedPlanet,
@@ -674,8 +703,6 @@ export default class Orrery extends View {
           vpW,
           vpH,
         });
-      } else if (action.type === "world-zoom" && this.role === "universe" && !focusMode) {
-        applyCameraZoomAt(this, action.deltaY || 0, action.x, action.y, asyncCx, action.deltaX || 0);
       } else if (action.type === "world-pinch" && this.role === "universe" && !focusMode) {
         applyCameraPinchAt(this, action.delta || 0, action.x, action.y, asyncCx, action.phase || "");
       } else if (action.type === "reset-view" && this.role === "universe" && !focusMode) {
@@ -773,9 +800,6 @@ export default class Orrery extends View {
           for (const addr of this.termSnapshots.keys()) {
             if (!(addr in openWins)) this.termSnapshots.delete(addr);
           }
-          if (this.activeZoomTerm && !(this.activeZoomTerm in openWins)) {
-            this.activeZoomTerm = null;
-          }
         }
         const { cwd } = resolveActiveGitTarget();
         if (cwd && cwd !== this._gitPolledCwd) {
@@ -823,7 +847,6 @@ export default class Orrery extends View {
               this.camX = 0;
               this.camY = 0;
               this.zoom = 1.0;
-              this.activeZoomTerm = null;
               tileAllOpenWindows(vp.w, vp.h);
               this._lastCamSeq = readCamera().seq || this._lastCamSeq || 0;
             }
@@ -958,7 +981,6 @@ export default class Orrery extends View {
     }
 
     this.termSnapshots?.clear?.();
-    this._keyQueue = [];
 
     for (const task of this._timers || []) {
       try {
@@ -969,7 +991,7 @@ export default class Orrery extends View {
     }
     this._timers = [];
 
-    for (const key of ["_autoOpenTimer", "_confirmTimer", "_confirmRmTimer", "_camSyncTimer", "_camAnimTimer", "_scaleTimer"]) {
+    for (const key of ["_autoOpenTimer", "_confirmTimer", "_confirmRmTimer", "_camSyncTimer", "_camAnimTimer"]) {
       if (this[key]) {
         try {
           this[key].cancel();
