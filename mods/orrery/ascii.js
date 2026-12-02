@@ -185,3 +185,53 @@ export function renderSculpture(id, rowsSpec, opts = {}) {
 
   return container.children(rowEls);
 }
+
+/**
+ * Measures the exact monospace bounding box of a `rowsSpec` passed to `renderSculpture`.
+ * JetBrains Mono character advance is 0.6 * fontSize (exact: 7.8px at 13px).
+ */
+export function measureSculpture(rowsSpec, fontSize = DEFAULT_FONT_SIZE, lineHeightPx = 16) {
+  const rows = Array.isArray(rowsSpec) ? rowsSpec : [];
+  let maxCols = 0;
+
+  const spanLen = (span) => {
+    if (typeof span === "string") return [...span].length;
+    if (!span || typeof span !== "object") return 0;
+    if (Array.isArray(span.frames) && span.frames.length > 0) {
+      let best = 0;
+      for (const f of span.frames) {
+        const l = [...String(f ?? "")].length;
+        if (l > best) best = l;
+      }
+      return best;
+    }
+    return span.text !== undefined && span.text !== null ? [...String(span.text)].length : 0;
+  };
+
+  for (const rowSpec of rows) {
+    let rowLen = 0;
+    if (typeof rowSpec === "string") {
+      rowLen = [...rowSpec].length;
+    } else if (Array.isArray(rowSpec)) {
+      for (const sp of rowSpec) rowLen += spanLen(sp);
+    } else if (rowSpec && typeof rowSpec === "object" && Array.isArray(rowSpec.spans)) {
+      for (const sp of rowSpec.spans) rowLen += spanLen(sp);
+    } else {
+      rowLen = spanLen(rowSpec);
+    }
+    if (rowLen > maxCols) maxCols = rowLen;
+  }
+
+  const fs = typeof fontSize === "number" && Number.isFinite(fontSize) ? fontSize : DEFAULT_FONT_SIZE;
+  const lh =
+    typeof lineHeightPx === "number" && Number.isFinite(lineHeightPx)
+      ? lineHeightPx
+      : Number.parseFloat(String(lineHeightPx || 16)) || 16;
+
+  return {
+    cols: maxCols,
+    rows: rows.length,
+    width: maxCols * fs * 0.6,
+    height: rows.length * lh,
+  };
+}

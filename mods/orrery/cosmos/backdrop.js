@@ -91,7 +91,7 @@ const DISTANT_WISPS = [
     ox: 0,
     oy: 0,
     period: 7400,
-    rows: ["  . · '", " ·  *  .", "  ' · ."],
+    rows: ["  . · ' ", " ·  *  .", "  ' · . "],
   },
   {
     id: "wisp-ne",
@@ -100,7 +100,7 @@ const DISTANT_WISPS = [
     ox: 0,
     oy: 0,
     period: 8900,
-    rows: ["   .  '", "· . * . ·", "   '  ."],
+    rows: ["  .   '  ", "· . * . ·", "  '   .  "],
   },
   {
     id: "wisp-se",
@@ -109,7 +109,7 @@ const DISTANT_WISPS = [
     ox: 0,
     oy: 0,
     period: 8100,
-    rows: [" '  .  ·", ".  ·  '", "  ·  ."],
+    rows: [" '  .  ·", ".  ·  ' ", "  ·  .  "],
   },
   {
     id: "wisp-west",
@@ -127,7 +127,7 @@ const DISTANT_WISPS = [
     ox: 460,
     oy: -160,
     period: 10200,
-    rows: ["   ·  ~  .", " .  *  ·  '", "  '  ~  . "],
+    rows: ["  ·  ~  .  ", " .  *  ·  '", "  '  ~  .  "],
   },
   {
     id: "wisp-far-sw",
@@ -395,12 +395,12 @@ export function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0
     // Distant procedural star-clusters across outer 1600x1600 cosmic sectors so deep exploration feels rich
     const WISP_TILE = 1600;
     const wispPatterns = [
-      ["  . · '", " ·  *  .", "  ' · ."],
-      ["   .  '", "· . * . ·", "   '  ."],
-      [" '  .  ·", ".  ·  '", "  ·  ."],
-      ["  . ~  ·", "·  (o)  '", " ·  ~ . "],
+      ["  . · ' ", " ·  *  .", "  ' · . "],
+      ["  .   '  ", "· . * . ·", "  '   .  "],
+      [" '  .  ·", ".  ·  ' ", "  ·  .  "],
+      ["  . ~  · ", "·  (o)  '", " ·  ~ .  "],
       ["   · .  ", " '  +  .", "  .  ' ·", "    ·   "],
-      [" ·  .  '", "~ · * · ~", "'  .  · "],
+      [" ·  .  ' ", "~ · * · ~", "'  .  ·  "],
     ];
     const wtx0 = Math.floor(wLeft / WISP_TILE);
     const wtx1 = Math.floor(wRight / WISP_TILE);
@@ -769,9 +769,13 @@ export function renderZoomStarChart(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, si
   if (z >= 0.82) return [];
 
   const fStroke = Math.max(5.5, 10.5 * z);
-  const lhStroke = `${Math.max(7, 13 * z).toFixed(2)}px`;
+  const lhStrokeNum = Math.max(7, 13 * z);
+  const lhStroke = `${lhStrokeNum.toFixed(2)}px`;
   const fVert = Math.max(6, 11.5 * z);
-  const lhVert = `${Math.max(7.5, 14 * z).toFixed(2)}px`;
+  const lhVertNum = Math.max(7.5, 14 * z);
+  const lhVert = `${lhVertNum.toFixed(2)}px`;
+  const strokeHalfW = fStroke * 0.3;
+  const strokeHalfH = lhStrokeNum * 0.5;
   const bhX = singularity && typeof singularity.curX === "number" ? singularity.curX : null;
   const bhY = singularity && typeof singularity.curY === "number" ? singularity.curY : null;
   const els = [];
@@ -832,8 +836,8 @@ export function renderZoomStarChart(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, si
           div()
             .id(`orrery-const-${sign.id}-${eIdx}-${s}`)
             .absolute()
-            .left(px)
-            .top(py)
+            .left(px - strokeHalfW)
+            .top(py - strokeHalfH)
             .opacity(op)
             .font_family(MONO)
             .text_size(fStroke)
@@ -854,15 +858,17 @@ export function renderZoomStarChart(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, si
       if (vx < -14 || vx > vpW + 14 || vy < -14 || vy > vpH + 14) continue;
       const isHero = heroSet.has(vIdx);
       const vCh = isHero ? (cIdx % 2 === 0 ? "✦" : "*") : "+";
+      const vFs = isHero ? fVert : fStroke;
+      const vLhNum = isHero ? lhVertNum : lhStrokeNum;
       els.push(
         div()
           .id(`orrery-const-v-${sign.id}-${vIdx}`)
           .absolute()
-          .left(vx - 3 * z)
-          .top(vy - 4 * z)
+          .left(vx - vFs * 0.3)
+          .top(vy - vLhNum * 0.5)
           .opacity(vertOp)
           .font_family(MONO)
-          .text_size(isHero ? fVert : fStroke)
+          .text_size(vFs)
           .line_height(isHero ? lhVert : lhStroke)
           .text_color(isHero ? pal.starWarm : baseCol)
           .bg(CLEAR)

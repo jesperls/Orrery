@@ -1,7 +1,7 @@
 // Orrery Cosmos — Layers 2–5 Workspace Objects (Planetoids, SSH Star-Systems, Orbiting Agents, Notes & World Window Cards).
 import { div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { CLEAR, MONO, renderSculpture } from "../ascii.js";
+import { CLEAR, measureSculpture, MONO, renderSculpture } from "../ascii.js";
 import {
   CELL_H,
   CELL_W,
@@ -19,13 +19,13 @@ import {
   withAlpha,
 } from "./palette.js";
 
-// --- Layer 2: 8 Distinct Hand-Crafted 9-Line Sculpted Planetoids ---
+// --- Layer 2: 10 Distinct Hand-Crafted 9-Line Sculpted Planetoids (100% Symmetric Monospace Grids) ---
 
 function buildPlanetoidRows(variant, spId, pal) {
   const bg = pal.canvas;
   const sid = sanitizeId(spId);
 
-  // Variant 0: The Ringed World (symmetrical double-arc sandstone rings + diagonal-lit cerulean sphere)
+  // Variant 0: The Ringed World (27 cols, center 13 — symmetrical sandstone rings + cerulean sphere)
   if (variant === 0) {
     return {
       cols: 27,
@@ -35,18 +35,21 @@ function buildPlanetoidRows(variant, spId, pal) {
           { text: ".---", color: pal.bodyHi, bg },
           { text: "---", color: pal.bodyMid, bg },
           { text: "-.", color: pal.bodyShade, bg },
+          { text: "         ", color: pal.bodyShade },
         ],
         [
           { text: "      ", color: pal.bodyHi },
           { text: ".-' . ", color: pal.bodyHi, bg },
           { text: "  o  ", color: pal.bodyMid, bg },
           { text: " '-.", color: pal.bodyShade, bg },
+          { text: "      ", color: pal.bodyShade },
         ],
         [
           { text: "     ", color: pal.bodyHi },
           { text: "/  o  ", color: pal.bodyHi, bg },
           { text: " .   . ", color: pal.bodyMid, bg },
           { text: "   \\", color: pal.bodyShade, bg },
+          { text: "     ", color: pal.bodyShade },
         ],
         [
           { text: " ", color: pal.ringMid },
@@ -55,6 +58,7 @@ function buildPlanetoidRows(variant, spId, pal) {
           { text: "  o   ", color: pal.bodyMid, bg },
           { text: " .    |", color: pal.bodyShade, bg },
           { text: "-~.", color: pal.ringDim },
+          { text: " ", color: pal.ringDim },
         ],
         [
           { text: "(===", color: pal.ringHi, bg, bold: true },
@@ -79,35 +83,39 @@ function buildPlanetoidRows(variant, spId, pal) {
           { text: "   o  ", color: pal.bodyShade, bg },
           { text: "  .   |", color: pal.bodyShade, bg },
           { text: "-~'", color: pal.ringDim },
+          { text: " ", color: pal.ringDim },
         ],
         [
           { text: "     ", color: pal.bodyMid },
           { text: "\\   . ", color: pal.bodyMid, bg },
           { text: "    o   . /", color: pal.bodyShade, bg },
+          { text: "     ", color: pal.bodyShade },
         ],
         [
           { text: "      ", color: pal.bodyMid },
           { text: "'-.  o", color: pal.bodyMid, bg },
           { text: "    . .-'", color: pal.bodyShade, bg },
+          { text: "      ", color: pal.bodyShade },
         ],
         [
           { text: "         ", color: pal.bodyShade },
           { text: "'---", color: pal.bodyMid, bg },
           { text: "----'", color: pal.bodyShade, bg },
+          { text: "         ", color: pal.bodyShade },
         ],
       ],
     };
   }
 
-  // Variant 1: The Little-Prince World (B-612 asteroid + sage tree /\ + pulsing amber beacon *)
+  // Variant 1: The Little-Prince World (23 cols, center 11 — B-612 asteroid + sage tree /\ + aligned lamp post)
   if (variant === 1) {
     return {
       cols: 23,
       rows: [
         [
-          { text: "       ", color: pal.treeHi },
+          { text: "        ", color: pal.treeHi },
           { text: "/\\", color: pal.treeHi, bold: true },
-          { text: "      ", color: pal.beacon },
+          { text: "     ", color: pal.beacon },
           {
             id: `orrery-p1-beacon-${sid}`,
             frames: ["*", "+", "*", "·"],
@@ -115,18 +123,21 @@ function buildPlanetoidRows(variant, spId, pal) {
             color: pal.beacon,
             bold: true,
           },
+          { text: "       ", color: pal.beacon },
         ],
         [
-          { text: "      ", color: pal.treeHi },
+          { text: "       ", color: pal.treeHi },
           { text: "/^^\\", color: pal.treeHi },
-          { text: "     ", color: pal.trunk },
+          { text: "    ", color: pal.trunk },
           { text: "|", color: pal.brassHi },
+          { text: "       ", color: pal.trunk },
         ],
         [
-          { text: "     ", color: pal.treeMid },
+          { text: "      ", color: pal.treeMid },
           { text: "/____\\", color: pal.treeMid },
           { text: "  ", color: pal.trunk },
           { text: "_|_", color: pal.brassMid },
+          { text: "      ", color: pal.trunk },
         ],
         [
           { text: "    ", color: pal.rockHi },
@@ -134,47 +145,53 @@ function buildPlanetoidRows(variant, spId, pal) {
           { text: "||", color: pal.trunk, bg },
           { text: " .----", color: pal.rockMid, bg },
           { text: "'-.", color: pal.rockShade, bg },
+          { text: "    ", color: pal.rockShade },
         ],
         [
           { text: "   ", color: pal.rockHi },
           { text: "/  o  ", color: pal.rockHi, bg },
           { text: " .   . ", color: pal.rockMid, bg },
           { text: "   \\", color: pal.rockShade, bg },
+          { text: "   ", color: pal.rockShade },
         ],
         [
           { text: "  ", color: pal.rockHi },
           { text: "|  .  ", color: pal.rockHi, bg },
           { text: " (o)  ", color: pal.rockMid, bg },
-          { text: " .   |", color: pal.rockShade, bg },
+          { text: " .    |", color: pal.rockShade, bg },
+          { text: "  ", color: pal.rockShade },
         ],
         [
           { text: "   ", color: pal.rockMid },
           { text: "\\   . ", color: pal.rockMid, bg },
-          { text: "   .   o /", color: pal.rockShade, bg },
+          { text: "   .   o  /", color: pal.rockShade, bg },
+          { text: "   ", color: pal.rockShade },
         ],
         [
           { text: "    ", color: pal.rockMid },
           { text: "'-.  o", color: pal.rockMid, bg },
-          { text: "   . .-'", color: pal.rockShade, bg },
+          { text: "   .  .-'", color: pal.rockShade, bg },
+          { text: "    ", color: pal.rockShade },
         ],
         [
           { text: "       ", color: pal.rockShade },
           { text: "'---", color: pal.rockMid, bg },
           { text: "----'", color: pal.rockShade, bg },
+          { text: "       ", color: pal.rockShade },
         ],
       ],
     };
   }
 
-  // Variant 2: The Observatory Moon (cratered lunar sphere + brass dome + sweeping radio dish Y)
+  // Variant 2: The Observatory Moon (23 cols, center 11 — cratered lunar sphere + brass dome + radio dish Y)
   if (variant === 2) {
     return {
       cols: 23,
       rows: [
         [
-          { text: "         ", color: pal.brassHi },
+          { text: "        ", color: pal.brassHi },
           { text: ".---.", color: pal.brassHi, bg },
-          { text: "  ", color: pal.dish },
+          { text: "   ", color: pal.dish },
           {
             id: `orrery-p2-dish-${sid}`,
             frames: ["Y", "Y", "v", "Y", "y", "Y"],
@@ -188,9 +205,10 @@ function buildPlanetoidRows(variant, spId, pal) {
             framesMs: 700,
             color: pal.dish,
           },
+          { text: "     ", color: pal.dish },
         ],
         [
-          { text: "        ", color: pal.brassHi },
+          { text: "       ", color: pal.brassHi },
           { text: "/  ", color: pal.brassHi, bg },
           {
             id: `orrery-p2-lamp-${sid}`,
@@ -201,52 +219,60 @@ function buildPlanetoidRows(variant, spId, pal) {
             bold: true,
           },
           { text: "  \\", color: pal.brassMid, bg },
-          { text: " ", color: pal.dish },
+          { text: "  ", color: pal.dish },
           { text: "|", color: pal.dish },
+          { text: "      ", color: pal.dish },
         ],
         [
-          { text: "      ", color: pal.brassMid },
-          { text: "_[_______]", color: pal.brassMid, bg },
+          { text: "     ", color: pal.brassMid },
+          { text: "_[_______]_", color: pal.brassMid, bg },
           { text: "|", color: pal.dish },
+          { text: "      ", color: pal.dish },
         ],
         [
           { text: "    ", color: pal.lunarHi },
           { text: ".-' . ", color: pal.lunarHi, bg },
           { text: "  o  ", color: pal.lunarMid, bg },
           { text: " '-.", color: pal.lunarShade, bg },
+          { text: "    ", color: pal.lunarShade },
         ],
         [
           { text: "   ", color: pal.lunarHi },
           { text: "/ (o) ", color: pal.lunarHi, bg },
           { text: " .   . ", color: pal.lunarMid, bg },
           { text: "   \\", color: pal.lunarShade, bg },
+          { text: "   ", color: pal.lunarShade },
         ],
         [
           { text: "  ", color: pal.lunarHi },
           { text: "|  .  ", color: pal.lunarHi, bg },
           { text: "  .   o", color: pal.lunarMid, bg },
-          { text: "  . |", color: pal.lunarShade, bg },
+          { text: "  .  |", color: pal.lunarShade, bg },
+          { text: "  ", color: pal.lunarShade },
         ],
         [
           { text: "   ", color: pal.lunarMid },
           { text: "\\   o ", color: pal.lunarMid, bg },
-          { text: "  ( )  . /", color: pal.lunarShade, bg },
+          { text: "  ( )  .  /", color: pal.lunarShade, bg },
+          { text: "   ", color: pal.lunarShade },
         ],
         [
           { text: "    ", color: pal.lunarMid },
           { text: "'-.  .", color: pal.lunarMid, bg },
-          { text: "   o .-'", color: pal.lunarShade, bg },
+          { text: "   o  .-'", color: pal.lunarShade, bg },
+          { text: "    ", color: pal.lunarShade },
         ],
         [
           { text: "       ", color: pal.lunarShade },
           { text: "'---", color: pal.lunarMid, bg },
           { text: "----'", color: pal.lunarShade, bg },
+          { text: "       ", color: pal.lunarShade },
         ],
       ],
     };
   }
 
-  // Variant 3: The Crystal Bastion (faceted mineral asteroid + refracting sea-glass spire)
+  // Variant 3: The Crystal Bastion (23 cols, center 11 — faceted mineral asteroid + refracting sea-glass spire)
   if (variant === 3) {
     return {
       cols: 23,
@@ -260,23 +286,27 @@ function buildPlanetoidRows(variant, spId, pal) {
             color: pal.spire,
             bold: true,
           },
+          { text: "           ", color: pal.spire },
         ],
         [
           { text: "          ", color: pal.facetHi },
           { text: "/|", color: pal.facetHi },
           { text: "\\", color: pal.facetMid },
+          { text: "          ", color: pal.facetMid },
         ],
         [
           { text: "         ", color: pal.facetHi },
           { text: "/ ", color: pal.facetHi },
           { text: "|", color: pal.crystalHi },
           { text: " \\", color: pal.facetMid },
+          { text: "         ", color: pal.facetMid },
         ],
         [
           { text: "     ", color: pal.facetHi },
           { text: ".-'  ", color: pal.facetHi, bg },
           { text: "/|\\", color: pal.crystalHi, bg },
           { text: "  '-.", color: pal.facetMid, bg },
+          { text: "     ", color: pal.facetMid },
         ],
         [
           { text: "    ", color: pal.facetHi },
@@ -292,6 +322,7 @@ function buildPlanetoidRows(variant, spId, pal) {
           { text: " | ", color: pal.facetMid, bg },
           { text: "<>", color: pal.crystalMid, bg },
           { text: "  \\.", color: pal.facetShade, bg },
+          { text: "    ", color: pal.facetShade },
         ],
         [
           { text: "   ", color: pal.facetHi },
@@ -299,29 +330,33 @@ function buildPlanetoidRows(variant, spId, pal) {
           { text: "/ \\  ", color: pal.facetMid, bg },
           { text: "<>", color: pal.crystalHi, bg, bold: true },
           { text: "  >", color: pal.facetShade, bg },
+          { text: "   ", color: pal.facetShade },
         ],
         [
           { text: "    ", color: pal.facetMid },
           { text: "'\\  ", color: pal.facetMid, bg },
           { text: "<>", color: pal.crystalMid, bg },
           { text: "   .  ./'", color: pal.facetShade, bg },
+          { text: "    ", color: pal.facetShade },
         ],
         [
           { text: "     ", color: pal.facetMid },
           { text: "'-.  ", color: pal.facetMid, bg },
           { text: "\\ /", color: pal.crystalMid, bg },
           { text: "  .-'", color: pal.facetShade, bg },
+          { text: "     ", color: pal.facetShade },
         ],
         [
           { text: "        ", color: pal.facetShade },
           { text: "'--", color: pal.facetMid, bg },
           { text: "---'", color: pal.facetShade, bg },
+          { text: "        ", color: pal.facetShade },
         ],
       ],
     };
   }
 
-  // Variant 4: The Cracked Core (fractured basalt sphere split open around a breathing eldritch core)
+  // Variant 4: The Cracked Core (23 cols, center 11 — fractured basalt sphere split open around a breathing core)
   if (variant === 4) {
     return {
       cols: 23,
@@ -331,28 +366,32 @@ function buildPlanetoidRows(variant, spId, pal) {
           { text: ".---", color: pal.voidObeliskHi, bg },
           { text: "---", color: pal.voidObeliskMid, bg },
           { text: "-.", color: pal.voidDeep, bg },
+          { text: "       ", color: pal.voidDeep },
         ],
         [
           { text: "    ", color: pal.voidObeliskHi },
           { text: ".-' . ", color: pal.voidObeliskHi, bg },
           { text: "  /  ", color: pal.voidRim, bg },
           { text: " '-.", color: pal.voidObeliskMid, bg },
+          { text: "    ", color: pal.voidObeliskMid },
         ],
         [
           { text: "   ", color: pal.voidObeliskHi },
           { text: "/  :  ", color: pal.voidObeliskHi, bg },
-          { text: " /  . ", color: pal.voidObeliskMid, bg },
+          { text: " /   . ", color: pal.voidObeliskMid, bg },
           { text: "   \\", color: pal.voidDeep, bg },
+          { text: "   ", color: pal.voidDeep },
         ],
         [
           { text: "  ", color: pal.voidObeliskHi },
           { text: "|___.-", color: pal.voidObeliskHi, bg },
           { text: "' ", color: pal.voidEmber, bg },
-          { text: "   '-.___|", color: pal.voidObeliskMid, bg },
+          { text: "    '-.___|", color: pal.voidObeliskMid, bg },
+          { text: "  ", color: pal.voidObeliskMid },
         ],
         [
-          { text: "  ", color: pal.voidDeep },
-          { text: "  ·  ", color: pal.voidRim },
+          { text: "    ", color: pal.voidDeep },
+          { text: "·  ", color: pal.voidRim },
           { text: "(_( ", color: pal.voidEmber },
           {
             id: `orrery-p4-core-${sid}`,
@@ -362,34 +401,39 @@ function buildPlanetoidRows(variant, spId, pal) {
             bold: true,
           },
           { text: " )_)", color: pal.voidEmber },
-          { text: "  ·  ", color: pal.voidRim },
+          { text: "  ·", color: pal.voidRim },
+          { text: "    ", color: pal.voidDeep },
         ],
         [
           { text: "  ", color: pal.voidObeliskMid },
           { text: "|‾‾‾'-", color: pal.voidObeliskMid, bg },
           { text: ". ", color: pal.voidTeal, bg },
-          { text: "   .-'‾‾‾|", color: pal.voidDeep, bg },
+          { text: "    .-'‾‾‾|", color: pal.voidDeep, bg },
+          { text: "  ", color: pal.voidDeep },
         ],
         [
           { text: "   ", color: pal.voidObeliskMid },
           { text: "\\   . ", color: pal.voidObeliskMid, bg },
-          { text: "  \\   :  /", color: pal.voidDeep, bg },
+          { text: "  \\   :   /", color: pal.voidDeep, bg },
+          { text: "   ", color: pal.voidDeep },
         ],
         [
           { text: "    ", color: pal.voidObeliskMid },
           { text: "'-.   ", color: pal.voidObeliskMid, bg },
-          { text: "  \\  .-'", color: pal.voidDeep, bg },
+          { text: "  \\   .-'", color: pal.voidDeep, bg },
+          { text: "    ", color: pal.voidDeep },
         ],
         [
           { text: "       ", color: pal.voidDeep },
           { text: "'---", color: pal.voidObeliskMid, bg },
           { text: "----'", color: pal.voidDeep, bg },
+          { text: "       ", color: pal.voidDeep },
         ],
       ],
     };
   }
 
-  // Variant 5: The Veiled Spire (dark oceanic monolith world wrapped in drifting mist bands)
+  // Variant 5: The Veiled Spire (23 cols, center 11 — oceanic monolith world wrapped in drifting mist bands)
   if (variant === 5) {
     return {
       cols: 23,
@@ -403,21 +447,23 @@ function buildPlanetoidRows(variant, spId, pal) {
             color: pal.voidTealHi,
             bold: true,
           },
+          { text: "           ", color: pal.voidTealHi },
         ],
         [
           { text: "          ", color: pal.voidObeliskHi },
           { text: "/|\\", color: pal.voidObeliskHi },
+          { text: "          ", color: pal.voidObeliskHi },
         ],
         [
           { text: "      ", color: pal.bodyHi },
-          { text: ".-' ", color: pal.bodyHi, bg },
+          { text: ".-'  ", color: pal.bodyHi, bg },
           { text: "|", color: pal.voidObeliskHi, bg },
-          { text: "  ---", color: pal.bodyMid, bg },
-          { text: "-.", color: pal.bodyShade, bg },
+          { text: "  '-.", color: pal.bodyShade, bg },
+          { text: "      ", color: pal.bodyShade },
         ],
         [
           { text: "    ", color: pal.bodyHi },
-          { text: ".'  ", color: pal.bodyHi, bg },
+          { text: ".' ", color: pal.bodyHi, bg },
           {
             id: `orrery-p5-mist0-${sid}`,
             frames: ["~-~  . ~ ", " -~-  ~  ", "~  ~-~  ."],
@@ -425,13 +471,15 @@ function buildPlanetoidRows(variant, spId, pal) {
             color: pal.voidTeal,
             bg,
           },
-          { text: "  '.", color: pal.bodyShade, bg },
+          { text: " '.", color: pal.bodyShade, bg },
+          { text: "    ", color: pal.bodyShade },
         ],
         [
           { text: "   ", color: pal.bodyHi },
-          { text: "|  .  ", color: pal.bodyHi, bg },
+          { text: "|  . ", color: pal.bodyHi, bg },
           { text: " ~==~  ", color: pal.bodyMid, bg },
-          { text: "  .  |", color: pal.bodyShade, bg },
+          { text: " .  |", color: pal.bodyShade, bg },
+          { text: "   ", color: pal.bodyShade },
         ],
         [
           { text: "    ", color: pal.bodyMid },
@@ -443,28 +491,32 @@ function buildPlanetoidRows(variant, spId, pal) {
             color: pal.voidRim,
             bg,
           },
-          { text: "  /'", color: pal.bodyShade, bg },
+          { text: " /'", color: pal.bodyShade, bg },
+          { text: "    ", color: pal.bodyShade },
         ],
         [
           { text: "     ", color: pal.bodyMid },
-          { text: "\\   . ", color: pal.bodyMid, bg },
-          { text: "  o   . /", color: pal.bodyShade, bg },
+          { text: "\\  .  ", color: pal.bodyMid, bg },
+          { text: "o   . /", color: pal.bodyShade, bg },
+          { text: "     ", color: pal.bodyShade },
         ],
         [
           { text: "      ", color: pal.bodyMid },
           { text: "'-.  ", color: pal.bodyMid, bg },
-          { text: "  .  .-'", color: pal.bodyShade, bg },
+          { text: ".  .-'", color: pal.bodyShade, bg },
+          { text: "      ", color: pal.bodyShade },
         ],
         [
-          { text: "         ", color: pal.bodyShade },
+          { text: "        ", color: pal.bodyShade },
           { text: "'--", color: pal.bodyMid, bg },
           { text: "---'", color: pal.bodyShade, bg },
+          { text: "        ", color: pal.bodyShade },
         ],
       ],
     };
   }
 
-  // Variant 6: The Hollow Orrery (caged brass armillary rings orbiting a pulsing star-heart)
+  // Variant 6: The Hollow Orrery (23 cols, center 11 — caged brass armillary rings orbiting a pulsing star-heart)
   if (variant === 6) {
     return {
       cols: 23,
@@ -473,28 +525,32 @@ function buildPlanetoidRows(variant, spId, pal) {
           { text: "        ", color: pal.brassHi },
           { text: ".─", color: pal.brassHi },
           { text: "===─.", color: pal.brassMid },
+          { text: "        ", color: pal.brassMid },
         ],
         [
           { text: "     ", color: pal.brassHi },
           { text: ".-'  ", color: pal.brassHi, bg },
-          { text: "/ | \\", color: pal.ringDim, bg },
-          { text: "  '-.", color: pal.brassMid, bg },
+          { text: "/|\\ ", color: pal.ringDim, bg },
+          { text: " '-.", color: pal.brassMid, bg },
+          { text: "     ", color: pal.brassMid },
         ],
         [
           { text: "   ", color: pal.brassHi },
           { text: ".'  .-'", color: pal.brassHi, bg },
-          { text: "  |  ", color: pal.ringMid, bg },
+          { text: " | ", color: pal.ringMid, bg },
           { text: "'-.  '.", color: pal.brassMid, bg },
+          { text: "   ", color: pal.brassMid },
         ],
         [
           { text: "  ", color: pal.brassHi },
           { text: "/  .'  ", color: pal.brassHi, bg },
           { text: ".─+─.", color: pal.ringHi, bg },
           { text: "  '.  \\", color: pal.brassMid, bg },
+          { text: "  ", color: pal.brassMid },
         ],
         [
           { text: " ", color: pal.brassHi },
-          { text: "(══(══( ", color: pal.brassHi, bg, bold: true },
+          { text: "(══(══(   ", color: pal.brassHi, bg, bold: true },
           {
             id: `orrery-p6-heart-${sid}`,
             frames: ["✦", "◉", "*", "◈"],
@@ -503,98 +559,271 @@ function buildPlanetoidRows(variant, spId, pal) {
             bg,
             bold: true,
           },
-          { text: " )══)══)", color: pal.brassMid, bg },
+          { text: "   )══)══)", color: pal.brassMid, bg },
+          { text: " ", color: pal.brassMid },
         ],
         [
           { text: "  ", color: pal.brassMid },
           { text: "\\  '.  ", color: pal.brassMid, bg },
           { text: "'─+─'", color: pal.ringDim, bg },
           { text: "  .'  /", color: pal.ringDim, bg },
+          { text: "  ", color: pal.ringDim },
         ],
         [
           { text: "   ", color: pal.brassMid },
           { text: "'.  '-.", color: pal.brassMid, bg },
-          { text: "  |  ", color: pal.ringDim, bg },
+          { text: " | ", color: pal.ringDim, bg },
           { text: ".-'  .'", color: pal.ringDim, bg },
+          { text: "   ", color: pal.ringDim },
         ],
         [
           { text: "     ", color: pal.ringDim },
           { text: "'-.  ", color: pal.brassMid, bg },
-          { text: "\\ | /", color: pal.ringDim, bg },
-          { text: "  .-'", color: pal.ringDim, bg },
+          { text: "\\|/ ", color: pal.ringDim, bg },
+          { text: " .-'", color: pal.ringDim, bg },
+          { text: "     ", color: pal.ringDim },
         ],
         [
           { text: "        ", color: pal.ringDim },
           { text: "'─===─'", color: pal.ringDim },
+          { text: "        ", color: pal.ringDim },
         ],
       ],
     };
   }
 
-  // Variant 7: The Cinder Caldera (dark volcanic basalt moon with a breathing ember rift & rising ash)
+  // Variant 7: The Cinder Caldera (23 cols, center 11 — volcanic basalt moon with centered ember rift & rising ash)
+  if (variant === 7) {
+    return {
+      cols: 23,
+      rows: [
+        [
+          { text: "        ", color: pal.voidDeep },
+          {
+            id: `orrery-p7-ash-${sid}`,
+            frames: ["·  '  .", " ' · . ", " .  · '", "· .  ' "],
+            framesMs: 1320,
+            color: pal.voidEmber,
+          },
+          { text: "        ", color: pal.voidDeep },
+        ],
+        [
+          { text: "      ", color: pal.voidObeliskHi },
+          { text: ".-' ", color: pal.voidObeliskHi, bg },
+          { text: "\\_/", color: pal.voidEmberHi, bg },
+          { text: " '-.", color: pal.voidObeliskMid, bg },
+          { text: "      ", color: pal.voidObeliskMid },
+        ],
+        [
+          { text: "    ", color: pal.voidObeliskHi },
+          { text: ".' .  ", color: pal.voidObeliskHi, bg },
+          {
+            id: `orrery-p7-vent-${sid}`,
+            frames: ["~*~", "=*=", "-+-", "~*~"],
+            framesMs: 960,
+            color: pal.voidEmberGlow,
+            bg,
+            bold: true,
+          },
+          { text: "  . '.", color: pal.voidObeliskMid, bg },
+          { text: "    ", color: pal.voidObeliskMid },
+        ],
+        [
+          { text: "   ", color: pal.voidObeliskHi },
+          { text: "/  o  ", color: pal.voidObeliskHi, bg },
+          { text: "/   \\", color: pal.voidEmber, bg },
+          { text: "  .  \\", color: pal.voidDeep, bg },
+          { text: "   ", color: pal.voidDeep },
+        ],
+        [
+          { text: "  ", color: pal.voidObeliskHi },
+          { text: "|  .  ", color: pal.voidObeliskHi, bg },
+          { text: ":  ", color: pal.voidEmberHi, bg },
+          { text: "*", color: pal.voidEmberGlow, bg, bold: true },
+          { text: "  :", color: pal.voidEmberHi, bg },
+          { text: "  o  |", color: pal.voidDeep, bg },
+          { text: "  ", color: pal.voidDeep },
+        ],
+        [
+          { text: "   ", color: pal.voidObeliskMid },
+          { text: "\\  .  ", color: pal.voidObeliskMid, bg },
+          { text: "\\___/", color: pal.voidEmber, bg },
+          { text: "  .  /", color: pal.voidDeep, bg },
+          { text: "   ", color: pal.voidDeep },
+        ],
+        [
+          { text: "    ", color: pal.voidObeliskMid },
+          { text: "'.  .  ", color: pal.voidObeliskMid, bg },
+          { text: "o  .  .'", color: pal.voidDeep, bg },
+          { text: "    ", color: pal.voidDeep },
+        ],
+        [
+          { text: "      ", color: pal.voidObeliskMid },
+          { text: "'-.  ", color: pal.voidObeliskMid, bg },
+          { text: ".  .-'", color: pal.voidDeep, bg },
+          { text: "      ", color: pal.voidDeep },
+        ],
+        [
+          { text: "        ", color: pal.voidDeep },
+          { text: "'-----'", color: pal.voidDeep, bg },
+          { text: "        ", color: pal.voidDeep },
+        ],
+      ],
+    };
+  }
+
+  // Variant 8: The Orbital Citadel (27 cols, center 13 — symmetrical deep-space ring-station with blinking nav lights)
+  if (variant === 8) {
+    return {
+      cols: 27,
+      rows: [
+        [
+          { text: "             ", color: pal.dish },
+          {
+            id: `orrery-p8-navt-${sid}`,
+            frames: ["✦", "·", "+", "·"],
+            framesMs: 1180,
+            color: pal.dish,
+            bold: true,
+          },
+          { text: "             ", color: pal.dish },
+        ],
+        [
+          { text: "            ", color: pal.lunarHi },
+          { text: "/|\\", color: pal.lunarHi },
+          { text: "            ", color: pal.lunarHi },
+        ],
+        [
+          { text: "       ", color: pal.lunarMid },
+          { text: ".───", color: pal.lunarHi, bg },
+          { text: "[===]", color: pal.brassHi, bg },
+          { text: "───.", color: pal.lunarMid, bg },
+          { text: "       ", color: pal.lunarMid },
+        ],
+        [
+          { text: "    ", color: pal.lunarHi },
+          { text: ".-'  /   ", color: pal.lunarHi, bg },
+          { text: "|", color: pal.dish, bg },
+          { text: "   \\  '-.", color: pal.lunarShade, bg },
+          { text: "    ", color: pal.lunarShade },
+        ],
+        [
+          { text: " ", color: pal.brassMid },
+          { text: "<══[════(  ", color: pal.lunarHi, bg, bold: true },
+          {
+            id: `orrery-p8-core-${sid}`,
+            frames: ["═◈═", "─✦─", "═◈═", "═◇═"],
+            framesMs: 1320,
+            color: pal.beacon,
+            bg,
+            bold: true,
+          },
+          { text: "  )════]══>", color: pal.lunarMid, bg },
+          { text: " ", color: pal.brassMid },
+        ],
+        [
+          { text: "    ", color: pal.lunarMid },
+          { text: "'-.  \\   ", color: pal.lunarMid, bg },
+          { text: "|", color: pal.dish, bg },
+          { text: "   /  .-'", color: pal.lunarShade, bg },
+          { text: "    ", color: pal.lunarShade },
+        ],
+        [
+          { text: "       ", color: pal.lunarShade },
+          { text: "'───", color: pal.lunarMid, bg },
+          { text: "[===]", color: pal.brassMid, bg },
+          { text: "───'", color: pal.lunarShade, bg },
+          { text: "       ", color: pal.lunarShade },
+        ],
+        [
+          { text: "            ", color: pal.lunarShade },
+          { text: "\\|/", color: pal.lunarShade },
+          { text: "            ", color: pal.lunarShade },
+        ],
+        [
+          { text: "             ", color: pal.dish },
+          {
+            id: `orrery-p8-navb-${sid}`,
+            frames: ["·", "+", "·", "✦"],
+            framesMs: 1180,
+            color: pal.dish,
+          },
+          { text: "             ", color: pal.dish },
+        ],
+      ],
+    };
+  }
+
+  // Variant 9: The Glacial Geyser (23 cols, center 11 — cryo-moon with animated crystalline starlight plumes)
   return {
     cols: 23,
     rows: [
       [
-        { text: "         ", color: pal.voidDeep },
+        { text: "        ", color: pal.crystalHi },
         {
-          id: `orrery-p7-ash-${sid}`,
-          frames: ["·   '  ", " '  ·  ", "  ·  . ", " .   ' "],
-          framesMs: 1320,
-          color: pal.voidEmber,
-        },
-      ],
-      [
-        { text: "      ", color: pal.voidObeliskHi },
-        { text: ".-' ", color: pal.voidObeliskHi, bg },
-        { text: "\\_/", color: pal.voidEmberHi, bg },
-        { text: " '-.", color: pal.voidObeliskMid, bg },
-      ],
-      [
-        { text: "    ", color: pal.voidObeliskHi },
-        { text: "/  . ", color: pal.voidObeliskHi, bg },
-        {
-          id: `orrery-p7-vent-${sid}`,
-          frames: ["~*~", "=*=", "-+-", "~*~"],
-          framesMs: 960,
-          color: pal.voidEmberGlow,
-          bg,
+          id: `orrery-p9-plume0-${sid}`,
+          frames: ["·  ✦  ·", " . * . ", "·  +  ·", " ' · ' "],
+          framesMs: 920,
+          color: pal.crystalHi,
           bold: true,
         },
-        { text: " .  \\", color: pal.voidObeliskMid, bg },
+        { text: "        ", color: pal.crystalHi },
       ],
       [
-        { text: "   ", color: pal.voidObeliskHi },
-        { text: "|  o  ", color: pal.voidObeliskHi, bg },
-        { text: "/ \\", color: pal.voidEmber, bg },
-        { text: "  .   |", color: pal.voidDeep, bg },
+        { text: "       ", color: pal.starCool },
+        {
+          id: `orrery-p9-plume1-${sid}`,
+          frames: [".  \\|/  .", "·  :|:  ·", "'  \\|/  '", "   :|:   "],
+          framesMs: 920,
+          color: pal.starCool,
+        },
+        { text: "       ", color: pal.starCool },
       ],
       [
-        { text: "  ", color: pal.voidObeliskHi },
-        { text: "|  .  ", color: pal.voidObeliskHi, bg },
-        { text: ": ", color: pal.voidEmberHi, bg },
-        { text: "  :  ", color: pal.voidObeliskMid, bg },
-        { text: "o  |", color: pal.voidDeep, bg },
+        { text: "     ", color: pal.lunarHi },
+        { text: ".-'── ", color: pal.lunarHi, bg },
+        { text: ":", color: pal.crystalHi, bg, bold: true },
+        { text: " ──'-.", color: pal.bodyMid, bg },
+        { text: "     ", color: pal.bodyMid },
       ],
       [
-        { text: "   ", color: pal.voidObeliskMid },
-        { text: "|   . ", color: pal.voidObeliskMid, bg },
-        { text: "\\_/", color: pal.voidEmber, bg },
-        { text: "  .  |", color: pal.voidDeep, bg },
+        { text: "   ", color: pal.lunarHi },
+        { text: ".'  *  ", color: pal.lunarHi, bg },
+        { text: "/ \\", color: pal.crystalMid, bg },
+        { text: "  .  '.", color: pal.bodyMid, bg },
+        { text: "   ", color: pal.bodyMid },
       ],
       [
-        { text: "    ", color: pal.voidObeliskMid },
-        { text: "\\  .  ", color: pal.voidObeliskMid, bg },
-        { text: "  o   ./", color: pal.voidDeep, bg },
+        { text: "  ", color: pal.lunarHi },
+        { text: "/  .  ", color: pal.lunarHi, bg },
+        { text: ".~===~.", color: pal.crystalHi, bg },
+        { text: "  *  \\", color: pal.bodyShade, bg },
+        { text: "  ", color: pal.bodyShade },
       ],
       [
-        { text: "      ", color: pal.voidObeliskMid },
-        { text: "'-.  ", color: pal.voidObeliskMid, bg },
-        { text: "  . .-'", color: pal.voidDeep, bg },
+        { text: "  ", color: pal.bodyMid },
+        { text: "\\  *  ", color: pal.bodyMid, bg },
+        { text: "'~===~'", color: pal.crystalMid, bg },
+        { text: "  .  /", color: pal.bodyShade, bg },
+        { text: "  ", color: pal.bodyShade },
       ],
       [
-        { text: "         ", color: pal.voidDeep },
-        { text: "'-----'", color: pal.voidDeep, bg },
+        { text: "   ", color: pal.bodyMid },
+        { text: "'.  .  ", color: pal.bodyMid, bg },
+        { text: "\\ /", color: pal.bodyShade, bg },
+        { text: "  .  .'", color: pal.bodyShade, bg },
+        { text: "   ", color: pal.bodyShade },
+      ],
+      [
+        { text: "     ", color: pal.bodyShade },
+        { text: "'-.  ·", color: pal.bodyMid, bg },
+        { text: " ·  .-'", color: pal.bodyShade, bg },
+        { text: "     ", color: pal.bodyShade },
+      ],
+      [
+        { text: "        ", color: pal.bodyShade },
+        { text: "'-----'", color: pal.bodyShade, bg },
+        { text: "        ", color: pal.bodyShade },
       ],
     ],
   };
@@ -1015,14 +1244,17 @@ export function renderMachineStarSystems(spaceList, basePositions, machinesList,
 function renderOrbitRing(idPrefix, cx, cy, rx, ry, color, dotCount = 24, z = 1.0, { hasBlocked = false, pal = null } = {}) {
   const dots = [];
   const fTiny = Math.max(3.5, TINY_FONT * z);
-  const lhTiny = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+  const lhTinyNum = Math.max(4.5, 13 * z);
+  const lhTiny = `${lhTinyNum.toFixed(2)}px`;
+  const halfW = fTiny * 0.3;
+  const halfH = lhTinyNum * 0.5;
   // When a Space hosts a blocked agent, 2 deterministic orbit dots softly glitch with signal static
   const glitchIdxA = hasBlocked ? Math.floor(dotCount * 0.25) : -1;
   const glitchIdxB = hasBlocked ? Math.floor(dotCount * 0.72) : -1;
   for (let i = 0; i < dotCount; i++) {
     const angle = (Math.PI * 2 * i) / dotCount;
-    const px = Math.round(cx + Math.cos(angle) * rx);
-    const py = Math.round(cy + Math.sin(angle) * ry);
+    const px = Math.round(cx + Math.cos(angle) * rx - halfW);
+    const py = Math.round(cy + Math.sin(angle) * ry - halfH);
     if (i === glitchIdxA || i === glitchIdxB) {
       dots.push(
         div()
@@ -1150,7 +1382,7 @@ function renderMoonlet(idPrefix, idx, cx, cy, rx, ry, dirtyCount, pal, z = 1.0) 
 
 export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlocked, isDragging = false, spAgents = [], gitInfo, pal, handlers, singleSpace, z = 1.0 }) {
   const sid = sanitizeId(sp.id || `sp${idx}`);
-  const variant = hashString(sp.id || sp.name || String(idx)) % 8;
+  const variant = hashString(sp.id || sp.name || String(idx)) % 10;
   const built = buildPlanetoidRows(variant, sid, pal);
 
   const fMain = Math.max(3.5, FONT_SIZE * z);
@@ -1162,8 +1394,9 @@ export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlo
   const fTiny = Math.max(3.5, TINY_FONT * z);
   const lhTiny = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
 
-  const planetW = built.cols * CELL_W * z;
-  const planetH = built.rows.length * lhMainNum;
+  const measured = measureSculpture(built.rows, fMain, lhMainNum);
+  const planetW = measured.width;
+  const planetH = measured.height;
   const scaledRx = Math.max(24, pos.orbitRx * z);
   const scaledRy = Math.max(18, pos.orbitRy * z);
   const els = [];
@@ -1536,15 +1769,15 @@ export function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers,
   const fTiny = Math.max(4, Math.round(TINY_FONT * z));
   const lhTiny = `${Math.max(5, Math.round(13 * z))}px`;
 
-  // Clean left-right symmetrical spacecraft sprites so orbital motion looks sleek both left & right
+  // Clean left-right symmetrical spacecraft sprites so orbital motion looks sleek in all directions
   let craftRows;
   if (isBlocked) {
     craftRows = [
       [
         {
           id: `orrery-ag-sos-${aid}`,
-          frames: ["<!>", "(!)", "<!>", "(+)"],
-          framesMs: 480,
+          frames: ["«!<!>!»", " !(!)! ", "«!<!>!»", "  (+)  "],
+          framesMs: 460,
           color: pal.blockedHi,
           bg: spanBg,
           bold: true,
@@ -1556,14 +1789,14 @@ export function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers,
       [
         {
           id: `orrery-ag-wake-l-${aid}`,
-          frames: ["· ", ". ", "  ", ". "],
+          frames: ["·-", ". ", "  ", ". "],
           framesMs: 320,
           color: pal.working,
           bg: spanBg,
         },
         {
           id: `orrery-ag-hull-${aid}`,
-          frames: ["<*>", "(*)", "<+>", "(*)"],
+          frames: ["<◈>", "(✦)", "<◈>", "(*)"],
           framesMs: 320,
           color: pal.workingHi,
           bg: spanBg,
@@ -1571,7 +1804,7 @@ export function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers,
         },
         {
           id: `orrery-ag-wake-r-${aid}`,
-          frames: [" ·", " .", "  ", " ."],
+          frames: ["-·", " .", "  ", " ."],
           framesMs: 320,
           color: pal.working,
           bg: spanBg,
@@ -1581,9 +1814,9 @@ export function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers,
   } else if (isDone) {
     craftRows = [
       [
-        { text: "<", color: pal.done, bg: spanBg },
-        { text: "o", color: pal.doneHi, bg: spanBg, bold: true },
-        { text: ">", color: pal.done, bg: spanBg },
+        { text: "‹", color: pal.done, bg: spanBg },
+        { text: "◈", color: pal.doneHi, bg: spanBg, bold: true },
+        { text: "›", color: pal.done, bg: spanBg },
       ],
     ];
   } else {
@@ -1688,11 +1921,24 @@ export function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers,
   const rx = Math.max(76, Math.round(centerPos.orbitRx * scale));
   const ry = Math.max(54, Math.round(centerPos.orbitRy * scale));
 
+  // Estimate actual card width & height dynamically from callsign + elapsed + padding so
+  // short names ("pi") and long names ("claude-code") both orbit centered on the ring!
+  const spriteW = measureSculpture(craftRows, fSprite, Math.max(5, Math.round(15 * z))).width;
+  const lblGap = Math.max(2, Math.round(4 * z));
+  const lblW =
+    [...name].length * fSmall * 0.6 +
+    (!isBlocked && Boolean(elapsed) && z >= 0.55 ? lblGap + [...elapsed].length * fTiny * 0.6 : 0) +
+    (isOpen ? lblGap + fSmall * 0.6 : 0);
+  const padX = Math.max(2, Math.round(5 * z)) * 2 + 2;
+  const padY = Math.max(1, Math.round(2 * z)) * 2 + 2;
+  const halfCardW = Math.round((Math.max(spriteW, lblW) + padX) / 2);
+  const halfCardH = Math.round((Math.max(5, Math.round(15 * z)) + Math.max(5, Math.round(14 * z)) + padY) / 2);
+
   // While zoomed out, position cleanly at scaled orbital radius (scales 1:1 with Space, ZERO loop jitter!)
   if (z < 0.99) {
     const angle = orbitIdx * 1.85 - 0.65;
-    const ax = Math.round(centerPos.x + Math.cos(angle) * rx * z - Math.round(54 * z));
-    const ay = Math.round(centerPos.y + Math.sin(angle) * ry * z - Math.round(18 * z));
+    const ax = Math.round(centerPos.x + Math.cos(angle) * rx * z - halfCardW);
+    const ay = Math.round(centerPos.y + Math.sin(angle) * ry * z - halfCardH);
     return div()
       .id(`orrery-ag-zoomed-${aid}`)
       .absolute()
@@ -1724,8 +1970,8 @@ export function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers,
   return div()
     .id(`orrery-ag-anchor-${aid}`)
     .absolute()
-    .left(Math.round(centerPos.x - 54))
-    .top(Math.round(centerPos.y - 18))
+    .left(Math.round(centerPos.x - halfCardW))
+    .top(Math.round(centerPos.y - halfCardH))
     .bg(CLEAR)
     .child(xOrb);
 }

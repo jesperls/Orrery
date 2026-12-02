@@ -96,10 +96,10 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
             color: pal.voidEmberHi,
             bg,
           },
-          { text: "       \\   ", color: pal.voidDeep, bg },
+          { text: "         \\   ", color: pal.voidDeep, bg },
         ],
         [
-          { text: " (         ", color: pal.ringMid, bg },
+          { text: " (          ", color: pal.ringMid, bg },
           { text: "◉", color: pal.voidBone, bg },
           { text: "          ", color: pal.voidDeep, bg },
         ],
@@ -165,7 +165,7 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
           { text: "   '-.    ", color: pal.ringMid, bg },
         ],
         [
-          { text: "  .'   .-' ", color: pal.ringHi, bg },
+          { text: "  .'   .-'  ", color: pal.ringHi, bg },
           {
             id: "orrery-landmark-astro-top",
             frames: ["·", "+", "·", "◇"],
@@ -173,7 +173,7 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
             color: pal.voidTealHi,
             bg,
           },
-          { text: " '-.   '.  ", color: pal.ringHi, bg },
+          { text: "  '-.   '.  ", color: pal.ringHi, bg },
         ],
         [
           { text: " (   (   (  ", color: pal.ringMid, bg },
@@ -181,9 +181,9 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
           { text: "  )   )   ) ", color: pal.ringMid, bg },
         ],
         [
-          { text: "  '.   '-. ", color: pal.ringDim, bg },
+          { text: "  '.   '-.  ", color: pal.ringDim, bg },
           { text: "·", color: pal.voidRim, bg },
-          { text: " .-'   .'  ", color: pal.ringDim, bg },
+          { text: "  .-'   .'  ", color: pal.ringDim, bg },
         ],
         [
           { text: "    '-.   ", color: pal.ringDim, bg },
@@ -283,7 +283,7 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
         ],
         [
           { text: "  <===[ ", color: pal.lunarHi, bg },
-          { text: "==", color: pal.lunarMid, bg },
+          { text: "===", color: pal.lunarMid, bg },
           {
             id: "orrery-landmark-ark-lamp",
             frames: ["*", "*", "·", " ", "·", "*"],
@@ -292,7 +292,7 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
             bg,
             bold: true,
           },
-          { text: "===", color: pal.lunarMid, bg },
+          { text: "====", color: pal.lunarMid, bg },
           { text: " / / ", color: pal.voidDeep, bg },
           { text: "===--.. ", color: pal.lunarShade, bg },
         ],
@@ -322,26 +322,30 @@ export function renderBinaryStarPair(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, s
   const cy = SKY_REF_H * 0.11 * z + fgY;
   if (cx < -80 || cx > vpW + 80 || cy < -60 || cy > vpH + 60) return [];
   const fSmall = Math.max(3.5, SMALL_FONT * z);
-  const lhSmall = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+  const lhSmallNum = Math.max(4.5, 13 * z);
+  const lhSmall = `${lhSmallNum.toFixed(2)}px`;
+  const halfW = fSmall * 0.3;
+  const halfH = lhSmallNum * 0.5;
   const rx = 22 * z;
   const ry = 9 * z;
 
   // At 100% live zoom, run natively on GPUI's 60/120Hz animation loop (zero JS stutter!)
   if (z >= 0.99) {
-    const buildStar = (id, ch, col, bold, dir) => {
+    const buildStar = (id, frames, ms, col, bold, dir) => {
       let glyph = div()
         .id(`${id}-g`)
         .font_family(MONO)
         .text_size(fSmall)
         .line_height(lhSmall)
         .text_color(col)
-        .bg(CLEAR);
+        .bg(CLEAR)
+        .frames(frames, ms);
       if (bold) glyph = glyph.font_bold();
       return div()
         .id(id)
         .absolute()
-        .left(cx)
-        .top(cy)
+        .left(cx - halfW)
+        .top(cy - halfH)
         .bg(CLEAR)
         .child(
           div()
@@ -355,13 +359,13 @@ export function renderBinaryStarPair(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, s
                 .relative()
                 .bg(CLEAR)
                 .loop("top", { from: -9 * dir, to: 9 * dir, period: 6700, easing: "ease-in-out" })
-                .child(glyph.child(ch))
+                .child(glyph)
             )
         );
     };
     return [
-      buildStar("orrery-binary-gold", "*", pal.binaryGold, true, 1),
-      buildStar("orrery-binary-blue", "o", pal.binaryBlue, false, -1),
+      buildStar("orrery-binary-gold", ["*", "✦", "*", "+"], 1450, pal.binaryGold, true, 1),
+      buildStar("orrery-binary-blue", ["o", "◇", "o", "·"], 1820, pal.binaryBlue, false, -1),
     ];
   }
 
@@ -373,8 +377,8 @@ export function renderBinaryStarPair(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, s
     div()
       .id("orrery-binary-gold")
       .absolute()
-      .left(cx + gx)
-      .top(cy + gy)
+      .left(cx + gx - halfW)
+      .top(cy + gy - halfH)
       .font_family(MONO)
       .text_size(fSmall)
       .line_height(lhSmall)
@@ -385,8 +389,8 @@ export function renderBinaryStarPair(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, s
     div()
       .id("orrery-binary-blue")
       .absolute()
-      .left(cx - gx)
-      .top(cy - gy)
+      .left(cx - gx - halfW)
+      .top(cy - gy - halfH)
       .font_family(MONO)
       .text_size(fSmall)
       .line_height(lhSmall)
@@ -401,7 +405,10 @@ export function renderPulsarBeacon(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
   const py = SKY_REF_H * 0.82 * z + fgY;
   if (px < -80 || px > vpW + 80 || py < -60 || py > vpH + 60) return null;
   const fSmall = Math.max(3.5, SMALL_FONT * z);
-  const lhSmall = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+  const lhSmallNum = Math.max(4.5, 13 * z);
+  const lhSmall = `${lhSmallNum.toFixed(2)}px`;
+  const halfW = 5 * fSmall * 0.3;
+  const halfH = lhSmallNum * 0.5;
 
   const glyph = div()
     .id("orrery-pulsar-glyph")
@@ -411,13 +418,13 @@ export function renderPulsarBeacon(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
     .text_color(pal.pulsar)
     .bg(CLEAR)
     .whitespace_nowrap()
-    .frames(["  ·  ", "  +  ", " -+- ", "  +  ", "  ·  ", "  ·  "], 420);
+    .frames(["  ·  ", "  +  ", " -✦- ", "  +  ", "  ·  ", "  ·  "], 420);
 
   return div()
     .id("orrery-pulsar-beacon")
     .absolute()
-    .left(px)
-    .top(py)
+    .left(px - halfW)
+    .top(py - halfH)
     .bg(CLEAR)
     .loop("opacity", { from: 0.25, to: 0.85, period: 2520, easing: "ease-in-out" })
     .child(glyph);
@@ -430,7 +437,7 @@ export function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
   const obFont = Math.max(3.5, 12 * z);
   const obLHNum = Math.max(4.5, 15 * z);
   const obLH = `${obLHNum.toFixed(2)}px`;
-  const monoW = 7 * 7.2 * z;
+  const monoW = 7 * obFont * 0.6;
   const monoH = 9 * obLHNum;
   const cx = -210 * z + fgX;
   const cy = SKY_REF_H * 0.84 * z + fgY;
@@ -547,7 +554,10 @@ export function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
   ];
 
   const shardFont = Math.max(3.5, SMALL_FONT * z);
-  const shardLH = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+  const shardLHNum = Math.max(4.5, 13 * z);
+  const shardLH = `${shardLHNum.toFixed(2)}px`;
+  const shardHalfW = shardFont * 0.3;
+  const shardHalfH = shardLHNum * 0.5;
   const els = [obeliskNode];
 
   for (const sh of shardSpecs) {
@@ -556,8 +566,8 @@ export function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
         div()
           .id(sh.id)
           .absolute()
-          .left(cx - 4)
-          .top(cy - 6)
+          .left(cx - shardHalfW)
+          .top(cy - shardHalfH)
           .bg(CLEAR)
           .child(
             div()
@@ -587,8 +597,8 @@ export function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
       div()
         .id(sh.id)
         .absolute()
-        .left(cx + sxOff - 4 * z)
-        .top(cy + syOff - 6 * z)
+        .left(cx + sxOff - shardHalfW)
+        .top(cy + syOff - shardHalfH)
         .font_family(MONO)
         .text_size(shardFont)
         .line_height(shardLH)

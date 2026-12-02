@@ -1,7 +1,7 @@
 // Orrery Cosmos — Layer 1 Living Simulation Entities (Singularity, Anomalies, Physical Drifters, Leviathans, Scars & Encounters).
 // All timestamps read from the unified director clock (`simNow`) so rendering stays deterministic and battery-friendly.
 import { div } from "gpui-kit";
-import { CLEAR, MONO, renderSculpture } from "../ascii.js";
+import { CLEAR, measureSculpture, MONO, renderSculpture } from "../ascii.js";
 import { SMALL_FONT, TINY_FONT } from "./palette.js";
 
 // Anomaly 1: The Wandering Singularity (Heavy Gravitational Predator — Accretion Flare, Hidden Eye, Clickable!)
@@ -438,7 +438,7 @@ export function renderBlackHole(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, entrop
 // Positions `(curX, curY)` are smoothly interpolated in pure world space by `director.js`
 // (zero GPUI `left`/`top` transitions!) so zooming shrinks/grows every horror rigidly with the world.
 
-function wrapDynamicMotion(ev, child, { fgX = 0, fgY = 0, z = 1.0, onHover = null } = {}) {
+function wrapDynamicMotion(ev, child, { fgX = 0, fgY = 0, z = 1.0, onHover = null, width = 0, height = 0 } = {}) {
   const isSpawn = ev.phase === "spawn";
   const isExit = ev.phase === "exit";
   const opTarget = isSpawn || isExit ? 0 : ev.peakOpacity ?? 0.9;
@@ -464,8 +464,8 @@ function wrapDynamicMotion(ev, child, { fgX = 0, fgY = 0, z = 1.0, onHover = nul
   return div()
     .id(`orrery-ev-${ev.id}-anchor`)
     .absolute()
-    .left(wx * z + fgX)
-    .top(wy * z + fgY)
+    .left(wx * z + fgX - width / 2)
+    .top(wy * z + fgY - height / 2)
     .bg(CLEAR)
     .child(opWrap);
 }
@@ -482,7 +482,8 @@ function renderDynamicVoidEye(ev, pal, fgX, fgY, z, entropy, handlers = null, si
   const rimColor = hasBlocked ? pal.voidEmber : pal.voidRim;
   const pfx = `orrery-ev-${ev.id}`;
   const eyeFont = Math.max(3.5, 12 * z);
-  const eyeLH = `${Math.max(4.5, 15 * z).toFixed(2)}px`;
+  const eyeLHNum = Math.max(4.5, 15 * z);
+  const eyeLH = `${eyeLHNum.toFixed(2)}px`;
   const onHover = handlers?.onAnomalyHover || null;
 
   // When caught by hovering directly over it: brief 180ms wide flinch ("it knows you saw it"), then ash!
@@ -515,7 +516,8 @@ function renderDynamicVoidEye(ev, pal, fgX, fgY, z, entropy, handlers = null, si
       lineHeight: eyeLH,
       color: pal.voidRim,
     });
-    return wrapDynamicMotion(ev, ashArt, { fgX, fgY, z });
+    const sz = measureSculpture(ashRows, eyeFont, eyeLHNum);
+    return wrapDynamicMotion(ev, ashArt, { fgX, fgY, z, width: sz.width, height: sz.height });
   }
 
   // Variant 1: Lean, eerie horizontal Slit Watcher (`<--- ( ◎ ) --->`)
@@ -617,7 +619,8 @@ function renderDynamicVoidEye(ev, pal, fgX, fgY, z, entropy, handlers = null, si
       lineHeight: eyeLH,
       color: rimColor,
     });
-    return wrapDynamicMotion(ev, art, { fgX, fgY, z, onHover });
+    const sz = measureSculpture(rows, eyeFont, eyeLHNum);
+    return wrapDynamicMotion(ev, art, { fgX, fgY, z, onHover, width: sz.width, height: sz.height });
   }
 
   // Variant 2: Tri-Pupil Seraphic Cluster (3 unsynchronized tiny eyes inside an obsidian veil)
@@ -665,7 +668,8 @@ function renderDynamicVoidEye(ev, pal, fgX, fgY, z, entropy, handlers = null, si
       lineHeight: eyeLH,
       color: rimColor,
     });
-    return wrapDynamicMotion(ev, art, { fgX, fgY, z, onHover });
+    const sz = measureSculpture(rows, eyeFont, eyeLHNum);
+    return wrapDynamicMotion(ev, art, { fgX, fgY, z, onHover, width: sz.width, height: sz.height });
   }
 
   // Variant 3: Vertical Abyssal Lid (narrow vertical slit eye peering through dark lashes)
@@ -727,7 +731,8 @@ function renderDynamicVoidEye(ev, pal, fgX, fgY, z, entropy, handlers = null, si
       lineHeight: eyeLH,
       color: rimColor,
     });
-    return wrapDynamicMotion(ev, art, { fgX, fgY, z, onHover });
+    const sz = measureSculpture(rows, eyeFont, eyeLHNum);
+    return wrapDynamicMotion(ev, art, { fgX, fgY, z, onHover, width: sz.width, height: sz.height });
   }
 
   // Variant 0: Full 7-row Stalking Void Eye — opens, tracks cursor/blocked gaze, snaps shut on exit
@@ -1045,7 +1050,8 @@ function renderDynamicVoidEye(ev, pal, fgX, fgY, z, entropy, handlers = null, si
     color: rimColor,
   });
 
-  return wrapDynamicMotion(ev, sculpture, { fgX, fgY, z, onHover });
+  const sz = measureSculpture(rows, eyeFont, eyeLHNum);
+  return wrapDynamicMotion(ev, sculpture, { fgX, fgY, z, onHover, width: sz.width, height: sz.height });
 }
 
 // Dynamic Event: Spacetime Tear (rips open at random spot, glitches violently, seals shut on hover or exit)
@@ -1240,7 +1246,7 @@ function renderDynamicTear(ev, pal, fgX, fgY, z, entropy, handlers = null) {
       [
         {
           id: `${pfx}-sl0`,
-          frames: ["    /// ", "   ░▒/  ", "   \\#\\  ", "    /·  ", "   //░  "],
+          frames: ["   /// ", "  ░▒/  ", "  \\#\\  ", "   /·  ", "  //░  "],
           framesMs: ms,
           color: edgeColor,
         },
@@ -1364,17 +1370,22 @@ function renderDynamicTear(ev, pal, fgX, fgY, z, entropy, handlers = null) {
     ];
   }
 
+  const tearFont = Math.max(3.5, SMALL_FONT * z);
+  const tearLHNum = Math.max(4.5, 13 * z);
   const art = renderSculpture(`${pfx}-art`, rows, {
-    fontSize: Math.max(3.5, SMALL_FONT * z),
-    lineHeight: `${Math.max(4.5, 13 * z).toFixed(2)}px`,
+    fontSize: tearFont,
+    lineHeight: `${tearLHNum.toFixed(2)}px`,
     color: pal.voidDeep,
   });
 
+  const sz = measureSculpture(rows, tearFont, tearLHNum);
   return wrapDynamicMotion(ev, art, {
     fgX,
     fgY,
     z,
     onHover: handlers?.onAnomalyHover || null,
+    width: sz.width,
+    height: sz.height,
   });
 }
 
@@ -1405,13 +1416,13 @@ function renderDynamicTendril(ev, pal, fgX, fgY, z, entropy, handlers = null, si
         : edge === "bottom"
           ? [
               { ox: 12, oy: 0, dir: 1, period: 3700, ms: 600, color: pal.voidDeep, rows: [["  ^  ", "  ·  ", "  ^  ", "  .  "], ["  |  ", "  :  ", "  |  ", "  !  "]] },
-              { ox: 6, oy: 28, dir: -1, period: 3000, ms: 500, color: pal.voidRim, rows: [[" /|\\ ", " \\|/ ", " /|\\ ", " :|: "], ["  ╫  ", "  ╪  ", "  ╫  ", "  |  "]] },
-              { ox: 0, oy: 56, dir: 1, period: 2500, ms: 440, color: pal.voidTendrilHi, rows: [[" <║> ", " /║\\ ", " \\║/ ", " <║> "], ["  ╬  ", "  ╫  ", "  ╬  ", "  ╪  "]] },
+              { ox: 6, oy: 26, dir: -1, period: 3000, ms: 500, color: pal.voidRim, rows: [[" /|\\ ", " \\|/ ", " /|\\ ", " :|: "], ["  ╫  ", "  ╪  ", "  ╫  ", "  |  "]] },
+              { ox: 0, oy: 52, dir: 1, period: 2500, ms: 440, color: pal.voidTendrilHi, rows: [[" <║> ", " /║\\ ", " \\║/ ", " <║> "], ["  ╬  ", "  ╫  ", "  ╬  ", "  ╪  "]] },
             ]
           : [
               { ox: 0, oy: 0, dir: 1, period: 2500, ms: 440, color: pal.voidTendrilHi, rows: [["  ╬  ", "  ╫  ", "  ╬  ", "  ╪  "], [" <║> ", " \\║/ ", " /║\\ ", " <║> "]] },
-              { ox: 6, oy: 28, dir: -1, period: 3000, ms: 500, color: pal.voidRim, rows: [["  ╫  ", "  ╪  ", "  ╫  ", "  |  "], [" \\|/ ", " /|\\ ", " \\|/ ", " :|: "]] },
-              { ox: 12, oy: 56, dir: 1, period: 3700, ms: 600, color: pal.voidDeep, rows: [["  |  ", "  :  ", "  |  ", "  !  "], ["  v  ", "  ·  ", "  v  ", "  .  "]] },
+              { ox: 6, oy: 26, dir: -1, period: 3000, ms: 500, color: pal.voidRim, rows: [["  ╫  ", "  ╪  ", "  ╫  ", "  |  "], [" \\|/ ", " /|\\ ", " \\|/ ", " :|: "]] },
+              { ox: 12, oy: 52, dir: 1, period: 3700, ms: 600, color: pal.voidDeep, rows: [["  |  ", "  :  ", "  |  ", "  !  "], ["  v  ", "  ·  ", "  v  ", "  .  "]] },
             ]
     : edge === "left"
       ? [
@@ -1430,14 +1441,14 @@ function renderDynamicTendril(ev, pal, fgX, fgY, z, entropy, handlers = null, si
         : edge === "bottom"
           ? [
               { ox: 12, oy: 0, dir: 1, period: 3900, ms: 620, color: pal.voidDeep, rows: [["  ·  ", "  .  ", "  '  ", "  .  "], ["  :~ ", "  /~ ", "  \\~ ", "  :~ "]] },
-              { ox: 6, oy: 28, dir: -1, period: 3200, ms: 520, color: pal.voidTendril, rows: [[" (~  ", " /~  ", " )~  ", " \\~  "], ["  )~ ", "  \\~ ", "  (~ ", "  /~ "]] },
-              { ox: 0, oy: 56, dir: 1, period: 2700, ms: 460, color: pal.voidTendrilHi, rows: [[" (~~ ", " \\~~ ", " )~~ ", " /~~ "], ["  \\~ ", "  )~ ", "  /~ ", "  (~ "]] },
+              { ox: 6, oy: 26, dir: -1, period: 3200, ms: 520, color: pal.voidTendril, rows: [[" (~  ", " /~  ", " )~  ", " \\~  "], ["  )~ ", "  \\~ ", "  (~ ", "  /~ "]] },
+              { ox: 0, oy: 52, dir: 1, period: 2700, ms: 460, color: pal.voidTendrilHi, rows: [[" (~~ ", " \\~~ ", " )~~ ", " /~~ "], ["  \\~ ", "  )~ ", "  /~ ", "  (~ "]] },
             ]
           : [
               // top edge reaching downward
               { ox: 0, oy: 0, dir: 1, period: 2700, ms: 460, color: pal.voidTendrilHi, rows: [[" (~~ ", " \\~~ ", " )~~ ", " /~~ "], ["  \\~ ", "  )~ ", "  /~ ", "  (~ "]] },
-              { ox: 6, oy: 28, dir: -1, period: 3200, ms: 520, color: pal.voidTendril, rows: [[" (~  ", " /~  ", " )~  ", " \\~  "], ["  )~ ", "  \\~ ", "  (~ ", "  /~ "]] },
-              { ox: 12, oy: 56, dir: 1, period: 3900, ms: 620, color: pal.voidDeep, rows: [["  :~ ", "  /~ ", "  \\~ ", "  :~ "], ["  ·  ", "  .  ", "  '  ", "  .  "]] },
+              { ox: 6, oy: 26, dir: -1, period: 3200, ms: 520, color: pal.voidTendril, rows: [[" (~  ", " /~  ", " )~  ", " \\~  "], ["  )~ ", "  \\~ ", "  (~ ", "  /~ "]] },
+              { ox: 12, oy: 52, dir: 1, period: 3900, ms: 620, color: pal.voidDeep, rows: [["  :~ ", "  /~ ", "  \\~ ", "  :~ "], ["  ·  ", "  .  ", "  '  ", "  .  "]] },
             ];
 
   const segNodes = [];
@@ -1545,9 +1556,9 @@ function renderDynamicWraith(ev, pal, fgX, fgY, z, entropy) {
       ],
     ];
   } else if (ev.variant === 2) {
-    // Variant 2: Hollow Astral Bell / Deep-Void Jellyfish
+    // Variant 2: Hollow Astral Bell / Deep-Void Jellyfish (uniform 13-char width)
     rows = [
-      [{ text: "   .───.   ", color: mainColor }],
+      [{ text: "    .───.    ", color: mainColor }],
       [
         { text: " .' ", color: mainColor },
         {
@@ -1558,11 +1569,11 @@ function renderDynamicWraith(ev, pal, fgX, fgY, z, entropy) {
         },
         { text: " '. ", color: mainColor },
       ],
-      [{ text: " '─┬─┬─┬─' ", color: pal.voidDeep }],
+      [{ text: "  '─┬─┬─┬─'  ", color: pal.voidDeep }],
       [
         {
           id: `${pfx}-bell-t0`,
-          frames: ["   ~ : ~   ", "   : ~ :   ", "   ~ . ~   "],
+          frames: ["    ~ : ~    ", "    : ~ :    ", "    ~ . ~    "],
           framesMs: 680,
           color: pal.voidRim,
         },
@@ -1570,14 +1581,14 @@ function renderDynamicWraith(ev, pal, fgX, fgY, z, entropy) {
       [
         {
           id: `${pfx}-bell-t1`,
-          frames: ["   ' · .   ", "   . ' ·   ", "   · . '   "],
+          frames: ["    ' · .    ", "    . ' ·    ", "    · . '    "],
           framesMs: 790,
           color: pal.voidDeep,
         },
       ],
     ];
   } else {
-    // Variant 3: Distant Choir Halo (tilted broken concentric ring with orbiting cardinal glints)
+    // Variant 3: Distant Choir Halo (uniform 13-char width)
     rows = [
       [
         { text: "    ", color: pal.voidDeep },
@@ -1592,7 +1603,7 @@ function renderDynamicWraith(ev, pal, fgX, fgY, z, entropy) {
       [
         {
           id: `${pfx}-ch1`,
-          frames: [" (  · ·  ) ", " ( ✦   · ) ", " (  · ·  ) ", " ( ·   ✦ ) "],
+          frames: ["  (  · ·  )  ", "  ( ✦   · )  ", "  (  · ·  )  ", "  ( ·   ✦ )  "],
           framesMs: 720,
           color: coreColor,
         },
@@ -1610,13 +1621,16 @@ function renderDynamicWraith(ev, pal, fgX, fgY, z, entropy) {
     ];
   }
 
+  const wFont = Math.max(3.5, SMALL_FONT * z);
+  const wLHNum = Math.max(4.5, 13 * z);
   const art = renderSculpture(`${pfx}-art`, rows, {
-    fontSize: Math.max(3.5, SMALL_FONT * z),
-    lineHeight: `${Math.max(4.5, 13 * z).toFixed(2)}px`,
+    fontSize: wFont,
+    lineHeight: `${wLHNum.toFixed(2)}px`,
     color: mainColor,
   });
 
-  return wrapDynamicMotion(ev, art, { fgX, fgY, z });
+  const sz = measureSculpture(rows, wFont, wLHNum);
+  return wrapDynamicMotion(ev, art, { fgX, fgY, z, width: sz.width, height: sz.height });
 }
 
 // Dynamic Event: Spontaneous Corrupted Star Collapse (4 varied compact forms)
@@ -1624,7 +1638,8 @@ function renderDynamicStarburst(ev, pal, fgX, fgY, z, entropy) {
   const hasBlocked = Boolean(entropy?.hasBlocked);
   const pfx = `orrery-ev-${ev.id}`;
   const fSize = Math.max(3.5, SMALL_FONT * z);
-  const lh = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+  const lhNum = Math.max(4.5, 13 * z);
+  const lh = `${lhNum.toFixed(2)}px`;
   const ms = hasBlocked ? 220 : 300;
   const color =
     ev.variant === 0
@@ -1645,7 +1660,8 @@ function renderDynamicStarburst(ev, pal, fgX, fgY, z, entropy) {
       [{ id: `${pfx}-n2`, frames: ["  ·  ", " '-' ", "·   ·", "     "], framesMs: ms, color }],
     ];
     const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fSize, lineHeight: lh, color });
-    return wrapDynamicMotion(ev, art, { fgX, fgY, z });
+    const sz = measureSculpture(rows, fSize, lhNum);
+    return wrapDynamicMotion(ev, art, { fgX, fgY, z, width: sz.width, height: sz.height });
   }
 
   const frames =
@@ -1665,7 +1681,8 @@ function renderDynamicStarburst(ev, pal, fgX, fgY, z, entropy) {
     .whitespace_nowrap()
     .frames(frames, ms);
 
-  return wrapDynamicMotion(ev, glyph, { fgX, fgY, z });
+  const gW = [...frames[0]].length * fSize * 0.6;
+  return wrapDynamicMotion(ev, glyph, { fgX, fgY, z, width: gW, height: lhNum });
 }
 
 // Dynamic Event: Fragile Shooting Comet (quiet nocturnal beauty balancing the cosmic dread)
@@ -1677,7 +1694,8 @@ function renderDynamicEclipse(ev, pal, fgX, fgY, z, entropy) {
   const corona = hasBlocked ? pal.voidDread : isDiamond ? pal.starCool : ev.variant === 0 ? pal.voidEmber : pal.voidRim;
   const bg = pal.canvas;
   const fSize = Math.max(3.5, 11 * z);
-  const lh = `${Math.max(4.5, 14 * z).toFixed(2)}px`;
+  const lhNum = Math.max(4.5, 14 * z);
+  const lh = `${lhNum.toFixed(2)}px`;
   const rows = isDiamond
     ? [
         [
@@ -1698,11 +1716,12 @@ function renderDynamicEclipse(ev, pal, fgX, fgY, z, entropy) {
           { text: " ·  ", color: corona },
         ],
         [
-          { text: " ░▒", color: corona },
+          { text: "  ░▒", color: corona },
           { text: " /     \\ ", color: pal.voidShadow, bg },
-          { text: "▒░ ", color: corona },
+          { text: "▒░  ", color: corona },
         ],
         [
+          { text: " ", color: corona },
           {
             id: `${pfx}-c-l`,
             frames: ["░▒", "▒░", "░·"],
@@ -1716,11 +1735,12 @@ function renderDynamicEclipse(ev, pal, fgX, fgY, z, entropy) {
             framesMs: 1100,
             color: corona,
           },
+          { text: " ", color: corona },
         ],
         [
-          { text: " ░▒", color: corona },
+          { text: "  ░▒", color: corona },
           { text: " \\     / ", color: pal.voidShadow, bg },
-          { text: "▒░ ", color: corona },
+          { text: "▒░  ", color: corona },
         ],
         [
           { text: "  · ░", color: corona },
@@ -1737,11 +1757,12 @@ function renderDynamicEclipse(ev, pal, fgX, fgY, z, entropy) {
           { text: "░ ·  ", color: corona },
         ],
         [
-          { text: " ░▒", color: corona },
+          { text: "  ░▒", color: corona },
           { text: " /     \\ ", color: pal.voidShadow, bg },
-          { text: "▒░ ", color: corona },
+          { text: "▒░  ", color: corona },
         ],
         [
+          { text: " ", color: corona },
           {
             id: `${pfx}-c-l`,
             frames: ["░▒", "▒░", "░·"],
@@ -1755,11 +1776,12 @@ function renderDynamicEclipse(ev, pal, fgX, fgY, z, entropy) {
             framesMs: 1100,
             color: corona,
           },
+          { text: " ", color: corona },
         ],
         [
-          { text: " ░▒", color: corona },
+          { text: "  ░▒", color: corona },
           { text: " \\     / ", color: pal.voidShadow, bg },
-          { text: "▒░ ", color: corona },
+          { text: "▒░  ", color: corona },
         ],
         [
           { text: "  · ░", color: corona },
@@ -1773,7 +1795,8 @@ function renderDynamicEclipse(ev, pal, fgX, fgY, z, entropy) {
     lineHeight: lh,
     color: corona,
   });
-  return wrapDynamicMotion(ev, art, { fgX, fgY, z });
+  const sz = measureSculpture(rows, fSize, lhNum);
+  return wrapDynamicMotion(ev, art, { fgX, fgY, z, width: sz.width, height: sz.height });
 }
 
 // Dynamic Event: Gravity Ghost / Whispering Polyhedron Mirage (rotates, tugs nearby debris, dissolves on hover!)
@@ -1784,21 +1807,22 @@ function renderDynamicPhantom(ev, pal, fgX, fgY, z, entropy, handlers = null) {
   const frameCol = hasBlocked ? pal.voidRim : pal.voidObeliskHi;
   const bg = pal.canvas;
   const fSize = Math.max(3.5, 11.5 * z);
-  const lh = `${Math.max(4.5, 14 * z).toFixed(2)}px`;
+  const lhNum = Math.max(4.5, 14 * z);
+  const lh = `${lhNum.toFixed(2)}px`;
   const ms = 540;
 
   const rows =
     ev.variant === 0
       ? [
-          [{ id: `${pfx}-p0`, frames: ["    /\\    ", "    /\\    ", "    /\\    ", "    /\\    "], framesMs: ms, color: frameCol }],
-          [{ id: `${pfx}-p1`, frames: ["   /  \\   ", "  / |  \\  ", "  /  | \\  ", "  /  | \\  "], framesMs: ms, color: frameCol, bg }],
+          [{ id: `${pfx}-p0`, frames: ["     ^     ", "     ^     ", "     ^     ", "     ^     "], framesMs: ms, color: frameCol }],
+          [{ id: `${pfx}-p1`, frames: ["   /   \\   ", "  /  |  \\  ", "  / |   \\  ", "  /   | \\  "], framesMs: ms, color: frameCol, bg }],
           [
-            { id: `${pfx}-p2-l`, frames: [" / ", " / ", " / ", " / "], framesMs: ms, color: frameCol, bg },
+            { id: `${pfx}-p2-l`, frames: ["  / ", "  / ", "  / ", "  / "], framesMs: ms, color: frameCol, bg },
             { id: `${pfx}-p2-c`, frames: ["─◇─", "─◈─", "─✦─", "─◈─"], framesMs: ms, color: edgeCol, bg, bold: true },
-            { id: `${pfx}-p2-r`, frames: [" \\ ", " \\ ", " \\ ", " \\ "], framesMs: ms, color: frameCol, bg },
+            { id: `${pfx}-p2-r`, frames: [" \\  ", " \\  ", " \\  ", " \\  "], framesMs: ms, color: frameCol, bg },
           ],
-          [{ id: `${pfx}-p3`, frames: ["   \\  /   ", "  \\  | /  ", "  \\ |  /  ", "  \\ |  /  "], framesMs: ms, color: frameCol, bg }],
-          [{ id: `${pfx}-p4`, frames: ["    \\/    ", "    \\/    ", "    \\/    ", "    \\/    "], framesMs: ms, color: pal.voidDeep }],
+          [{ id: `${pfx}-p3`, frames: ["   \\   /   ", "  \\  |  /  ", "  \\   | /  ", "  \\ |   /  "], framesMs: ms, color: frameCol, bg }],
+          [{ id: `${pfx}-p4`, frames: ["     v     ", "     v     ", "     v     ", "     v     "], framesMs: ms, color: pal.voidDeep }],
         ]
       : [
           [{ text: "   .──▲──.   ", color: pal.voidDeep }],
@@ -1825,11 +1849,14 @@ function renderDynamicPhantom(ev, pal, fgX, fgY, z, entropy, handlers = null) {
     lineHeight: lh,
     color: frameCol,
   });
+  const sz = measureSculpture(rows, fSize, lhNum);
   return wrapDynamicMotion(ev, art, {
     fgX,
     fgY,
     z,
     onHover: handlers?.onAnomalyHover || null,
+    width: sz.width,
+    height: sz.height,
   });
 }
 
@@ -1837,7 +1864,8 @@ function renderDynamicPhantom(ev, pal, fgX, fgY, z, entropy, handlers = null) {
 function renderDynamicSporeDrift(ev, pal, fgX, fgY, z) {
   const pfx = `orrery-ev-${ev.id}`;
   const fSize = Math.max(3.5, TINY_FONT * z);
-  const lh = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+  const lhNum = Math.max(4.5, 13 * z);
+  const lh = `${lhNum.toFixed(2)}px`;
   const rows = [
     [
       {
@@ -1869,7 +1897,8 @@ function renderDynamicSporeDrift(ev, pal, fgX, fgY, z) {
     lineHeight: lh,
     color: pal.wisp,
   });
-  return wrapDynamicMotion(ev, art, { fgX, fgY, z });
+  const sz = measureSculpture(rows, fSize, lhNum);
+  return wrapDynamicMotion(ev, art, { fgX, fgY, z, width: sz.width, height: sz.height });
 }
 
 // Dynamic Event: Quiet Expanding ASCII Completion Ripple (triggered once when an agent finishes!)
@@ -1918,7 +1947,12 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
   const lhBodyNum = Math.max(4.5, 13.5 * z);
   const lhBody = `${lhBodyNum.toFixed(2)}px`;
   const fSmall = Math.max(3, SMALL_FONT * z);
-  const lhSmall = `${Math.max(4, 12 * z).toFixed(2)}px`;
+  const lhSmallNum = Math.max(4, 12 * z);
+  const lhSmall = `${lhSmallNum.toFixed(2)}px`;
+  const smallHalfW = fSmall * 0.3;
+  const smallHalfH = lhSmallNum * 0.5;
+  const bodyHalfW = fBody * 0.3;
+  const bodyHalfH = lhBodyNum * 0.5;
   const pad = 160 * z + 80;
 
   for (const b of bodies) {
@@ -1927,16 +1961,30 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
     const sy = b.y * z + fgY;
     if (sx < -pad || sx > vpW + pad || sy < -pad || sy > vpH + pad) continue;
 
-    // 1. Render real historical world-space dust trail (for slingshot comets & fast spiraling drifters)
+    // 1. Render real historical world-space dust trail (centered & angle-matched for comets!)
     if (Array.isArray(b.trail) && b.trail.length > 0) {
       const tLen = b.trail.length;
+      const cometStroke = b.kind === "comet" ? boltGlyph(b.vx || 1, b.vy || 0) : "~";
       for (let ti = 0; ti < tLen; ti++) {
         const pt = b.trail[ti];
         const tsx = pt.x * z + fgX;
         const tsy = pt.y * z + fgY;
         if (tsx < -24 || tsx > vpW + 24 || tsy < -24 || tsy > vpH + 24) continue;
         const frac = (ti + 1) / (tLen + 1);
-        const ch = b.kind === "comet" ? (frac > 0.72 ? "=" : frac > 0.42 ? "-" : "·") : frac > 0.5 ? "~" : "·";
+        const ch =
+          b.kind === "comet"
+            ? frac > 0.72
+              ? cometStroke === "─"
+                ? "="
+                : cometStroke
+              : frac > 0.42
+                ? cometStroke === "─"
+                  ? "-"
+                  : cometStroke
+                : "·"
+            : frac > 0.5
+              ? "~"
+              : "·";
         const col =
           b.kind === "comet"
             ? b.variant === 2
@@ -1959,8 +2007,8 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
           div()
             .id(`orrery-body-tr-${b.id}-${ti}`)
             .absolute()
-            .left(tsx)
-            .top(tsy)
+            .left(tsx - smallHalfW)
+            .top(tsy - smallHalfH)
             .opacity(Number((0.22 + frac * 0.62).toFixed(2)))
             .font_family(MONO)
             .text_size(fSmall)
@@ -1984,8 +2032,8 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
       const head = div()
         .id(`${pfx}-head`)
         .absolute()
-        .left(sx - 6 * z)
-        .top(sy - 6 * z)
+        .left(sx - bodyHalfW)
+        .top(sy - bodyHalfH)
         .opacity(op)
         .font_family(MONO)
         .text_size(fBody)
@@ -2012,8 +2060,8 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
         div()
           .id(`${pfx}-shard`)
           .absolute()
-          .left(sx - 4 * z)
-          .top(sy - 6 * z)
+          .left(sx - smallHalfW)
+          .top(sy - smallHalfH)
           .opacity(op)
           .font_family(MONO)
           .text_size(fSmall)
@@ -2072,12 +2120,11 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
           [{ text: " |___| ", color: mid, bg }],
         ];
       } else {
-        // Rune-Etched Prism
-        estCols = 9;
+        // Rune-Etched Prism (uniform 9-char odd width, center col 4)
         rows = [
-          [{ text: "   /\\    ", color: hi, bg }],
+          [{ text: "    ^    ", color: hi, bg }],
           [
-            { text: "  /", color: hi, bg },
+            { text: "   /", color: hi, bg },
             {
               id: `${pfx}-prism`,
               frames: ["◈", "◇", "+", "◇"],
@@ -2086,10 +2133,10 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
               bg,
               bold: true,
             },
-            { text: " \\   ", color: mid, bg },
+            { text: "\\   ", color: mid, bg },
           ],
-          [{ text: " /_==_\\  ", color: mid, bg }],
-          [{ text: "  \\__/   ", color: pal.voidDeep, bg }],
+          [{ text: "  /_=_\\  ", color: mid, bg }],
+          [{ text: "   \\_/   ", color: pal.voidDeep, bg }],
         ];
       }
     } else if (b.kind === "lantern") {
@@ -2098,13 +2145,12 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
       const dimBrass = isLit ? pal.brassHi : isCorrupt ? pal.voidDeep : pal.brassMid;
       const flameCol = isLit ? "#fff4d6" : isCorrupt ? pal.voidDreadHi : pal.beacon;
       if (b.variant === 0) {
-        // Brass Celestial Buoy / Void Lantern (brightens dramatically & casts star-glow when clicked!)
-        estCols = 9;
+        // Brass Celestial Buoy / Void Lantern (uniform 9-char width, center col 4)
         rows = [
-          [{ text: isLit ? "  · + ·  " : "   .+    ", color: brass }],
+          [{ text: isLit ? "  · + ·  " : "    +    ", color: brass }],
           [{ text: "  .-─-.  ", color: brass, bg }],
           [
-            { text: isLit ? "·(" : " (", color: dimBrass, bg },
+            { text: isLit ? " ·(" : "  (", color: dimBrass, bg },
             { text: " ", color: dimBrass, bg },
             {
               id: `${pfx}-flame`,
@@ -2115,18 +2161,17 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
               bold: true,
             },
             { text: " ", color: dimBrass, bg },
-            { text: isLit ? ")·" : ") ", color: dimBrass, bg },
+            { text: isLit ? ")· " : ")  ", color: dimBrass, bg },
           ],
           [{ text: "  '-┬-'  ", color: dimBrass, bg }],
           [{ text: isLit ? "  · ✦ ·  " : "    ·    ", color: isLit ? pal.beacon : pal.voidDeep }],
         ];
       } else {
-        // Ghost Telemetry Probe
-        estCols = 11;
+        // Ghost Telemetry Probe (uniform 11-char width, center col 5)
         rows = [
           [{ text: isLit ? "  ✦\\   /✦  " : "   \\   /   ", color: dimBrass }],
           [
-            { text: "  -[", color: brass, bg },
+            { text: "   -[", color: brass, bg },
             {
               id: `${pfx}-ping`,
               frames: isLit ? ["✦", "◈", "*", "✦"] : ["·", "◇", "·", " "],
@@ -2135,18 +2180,17 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
               bg,
               bold: true,
             },
-            { text: "]-  ", color: brass, bg },
+            { text: "]-   ", color: brass, bg },
           ],
           [{ text: "   / | \\   ", color: dimBrass }],
         ];
       }
     } else if (b.kind === "derelict") {
-      estCols = 11;
       const hullHi = isCorrupt ? pal.voidRim : pal.lunarHi;
       const hullMid = isCorrupt ? pal.voidDeep : pal.lunarMid;
       const blinkCol = isCorrupt ? pal.voidDreadHi : pal.voidEmberGlow;
       if (b.variant === 0) {
-        // Broken wedge-hull frigate with dying SOS beacon
+        // Broken wedge-hull frigate with dying SOS beacon (uniform 11-char width)
         rows = [
           [
             { text: "  ", color: hullMid },
@@ -2154,7 +2198,7 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
             { text: "   ", color: hullMid },
           ],
           [
-            { text: isCorrupt ? "~[" : " [", color: hullHi, bg },
+            { text: isCorrupt ? " ~[" : "  [", color: hullHi, bg },
             { text: "=/", color: hullMid, bg },
             {
               id: `${pfx}-blink`,
@@ -2164,7 +2208,7 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
               bg,
               bold: true,
             },
-            { text: isCorrupt ? "-×]~" : "--] ", color: hullMid, bg },
+            { text: isCorrupt ? "-×]~ " : "--]  ", color: hullMid, bg },
           ],
           [
             { text: "  ", color: hullMid },
@@ -2173,11 +2217,11 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
           ],
         ];
       } else if (b.variant === 1) {
-        // Split centrifuge pod
+        // Split centrifuge pod (uniform 11-char width)
         rows = [
           [{ text: "   .-==-.  ", color: hullHi, bg }],
           [
-            { text: isCorrupt ? "~<" : " <", color: hullHi, bg },
+            { text: isCorrupt ? " ~<" : "  <", color: hullHi, bg },
             { text: ":=", color: hullMid, bg },
             {
               id: `${pfx}-blink`,
@@ -2186,17 +2230,16 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
               color: blinkCol,
               bg,
             },
-            { text: isCorrupt ? "×>~" : "/] ", color: hullMid, bg },
+            { text: isCorrupt ? "×>~  " : "/]   ", color: hullMid, bg },
           ],
           [{ text: "   '--\\_'  ", color: hullMid, bg }],
         ];
       } else if (b.variant === 2) {
-        // Skeletal Solar-Sail Barge (delicate spars + opaque hull core)
-        estCols = 13;
+        // Skeletal Solar-Sail Barge (uniform 13-char width)
         rows = [
           [{ text: "  \\  .─.  /  ", color: hullMid }],
           [
-            { text: " ══[", color: hullHi, bg },
+            { text: " ═══[", color: hullHi, bg },
             { text: "─", color: hullMid, bg },
             {
               id: `${pfx}-blink`,
@@ -2206,13 +2249,12 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
               bg,
             },
             { text: "─", color: hullMid, bg },
-            { text: "]══ ", color: hullHi, bg },
+            { text: "]═══ ", color: hullHi, bg },
           ],
           [{ text: "  /  '─'  \\  ", color: pal.voidDeep }],
         ];
       } else {
-        // Cracked Diving-Bell Ark with hollow porthole
-        estCols = 9;
+        // Cracked Diving-Bell Ark with hollow porthole (uniform 9-char width)
         rows = [
           [{ text: "  .───.  ", color: hullHi, bg }],
           [
@@ -2230,8 +2272,7 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
         ];
       }
     } else if (b.variant === 0) {
-      // Asteroid 0: Heavy jagged 5-row basalt crag
-      estCols = 11;
+      // Asteroid 0: Heavy jagged 5-row basalt crag (uniform 10-char width)
       const hi = isCorrupt ? pal.voidBone : pal.rockHi;
       const mid = isCorrupt ? pal.voidRim : pal.rockMid;
       const sh = isCorrupt ? pal.voidDeep : pal.rockShade;
@@ -2271,12 +2312,11 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
         ],
       ];
     } else if (b.variant === 2) {
-      // Asteroid 2: Hollowed porous bone-rock with flickering ember fissure
-      estCols = 10;
+      // Asteroid 2: Hollowed porous bone-rock with flickering ember fissure (uniform 9-char width)
       const hi = isCorrupt ? pal.voidBone : pal.lunarHi;
       const sh = isCorrupt ? pal.voidDeep : pal.rockShade;
       rows = [
-        [{ text: "  .--~-.  ", color: hi, bg }],
+        [{ text: "  .-~-.  ", color: hi, bg }],
         [
           { text: " /  ", color: hi, bg },
           {
@@ -2292,12 +2332,11 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
         [{ text: "  '--'   ", color: sh, bg }],
       ];
     } else if (b.variant === 3) {
-      // Asteroid 3: Twin tumbling binary rocklets
-      estCols = 10;
+      // Asteroid 3: Twin tumbling binary rocklets (uniform 10-char width, both capped!)
       const hi = isCorrupt ? pal.voidRim : pal.rockHi;
       const sh = isCorrupt ? pal.voidDeep : pal.rockShade;
       rows = [
-        [{ text: " .-.      ", color: hi, bg }],
+        [{ text: " .-.  .-. ", color: hi, bg }],
         [
           { text: "(", color: hi, bg },
           {
@@ -2312,14 +2351,13 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
         [{ text: " '-'  '-' ", color: sh, bg }],
       ];
     } else if (b.variant === 4) {
-      // Asteroid 4: Ringed iron-core fragment
-      estCols = 11;
+      // Asteroid 4: Ringed iron-core fragment (exact 11-char symmetric grid)
       const hi = isCorrupt ? pal.voidRim : pal.ringMid;
       const core = isCorrupt ? pal.voidEmberHi : pal.lunarHi;
       rows = [
-        [{ text: "   .──.    ", color: core, bg }],
+        [{ text: "   .───.   ", color: core, bg }],
         [
-          { text: "~─(", color: hi, bg },
+          { text: " ~─(", color: hi, bg },
           {
             id: `${pfx}-ring`,
             frames: [" o ", " · ", " * "],
@@ -2329,11 +2367,10 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
           },
           { text: ")─~ ", color: hi, bg },
         ],
-        [{ text: "   '──'    ", color: pal.voidDeep, bg }],
+        [{ text: "   '───'   ", color: pal.voidDeep, bg }],
       ];
     } else {
-      // Asteroid 1: Compact tumbling mineral chunk (3 rows)
-      estCols = 8;
+      // Asteroid 1: Compact tumbling mineral chunk (uniform 7-char width)
       const hi = isCorrupt ? pal.voidRim : pal.lunarHi;
       const mid = isCorrupt ? pal.voidEmber : pal.lunarMid;
       const sh = isCorrupt ? pal.voidDeep : pal.lunarShade;
@@ -2359,14 +2396,13 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
       lineHeight: lhBody,
       color: pal.lunarMid,
     });
-    const estW = estCols * 6.6 * z;
-    const estH = rows.length * lhBodyNum;
+    const sz = measureSculpture(rows, fBody, lhBodyNum);
     els.push(
       div()
         .id(pfx)
         .absolute()
-        .left(sx - estW / 2)
-        .top(sy - estH / 2)
+        .left(sx - sz.width / 2)
+        .top(sy - sz.height / 2)
         .opacity(op)
         .bg(CLEAR)
         .cursor_pointer()
@@ -2408,26 +2444,26 @@ export function renderAbyssalLeviathan(leviathan, pal, fgX = 0, fgY = 0, z = 1.0
 
     let rows;
     if (species === 1) {
-      // Species 1: Crowned Void Eel / Seraph-Serpent (7 sleek undulating violet segments + twin ember eyes)
+      // Species 1: Crowned Void Eel / Seraph-Serpent (uniform-width segments + twin ember eyes)
       if (s === 0) {
         rows = goingRight
           ? [
-              [{ text: "  .-~═~-. ", color: pal.voidRim, bg }],
+              [{ text: "  .-~═~-.  ", color: pal.voidRim, bg }],
               [
-                { text: " < ", color: pal.voidRim, bg },
+                { text: " <  ", color: pal.voidRim, bg },
                 { text: shudder ? "◉◉" : "··", color: pal.voidEmberHi, bg, bold: true },
-                { text: "═>", color: pal.voidBone, bg },
+                { text: " ══> ", color: pal.voidBone, bg },
               ],
-              [{ text: "  '-~═~-' ", color: pal.voidRim, bg }],
+              [{ text: "  '-~═~-'  ", color: pal.voidRim, bg }],
             ]
           : [
-              [{ text: " .-~═~-.  ", color: pal.voidRim, bg }],
+              [{ text: "  .-~═~-.  ", color: pal.voidRim, bg }],
               [
-                { text: "<═", color: pal.voidBone, bg },
+                { text: " <══ ", color: pal.voidBone, bg },
                 { text: shudder ? "◉◉" : "··", color: pal.voidEmberHi, bg, bold: true },
-                { text: " > ", color: pal.voidRim, bg },
+                { text: "  > ", color: pal.voidRim, bg },
               ],
-              [{ text: " '-~═~-'  ", color: pal.voidRim, bg }],
+              [{ text: "  '-~═~-'  ", color: pal.voidRim, bg }],
             ];
       } else if (s < segCount - 1) {
         rows = [
@@ -2446,36 +2482,36 @@ export function renderAbyssalLeviathan(leviathan, pal, fgX = 0, fgY = 0, z = 1.0
         ];
       }
     } else if (species === 2) {
-      // Species 2: Dreadnought Whale-Husk (5 heavy armored shadow hull segments + cold-teal rib slits)
+      // Species 2: Dreadnought Whale-Husk (uniform 12-char armored segments + cold-teal rib slits)
       if (s === 0) {
         rows = goingRight
           ? [
-              [{ text: " .──════─.  ", color: pal.voidObeliskHi, bg }],
+              [{ text: " .──════──. ", color: pal.voidObeliskHi, bg }],
               [
                 { text: "( ", color: pal.voidObeliskMid, bg },
                 { text: "≡≡  ", color: pal.voidDeep, bg },
                 { text: shudder ? "◉" : "◈", color: pal.voidTealHi, bg, bold: true },
-                { text: "  \\ ", color: pal.voidObeliskHi, bg },
+                { text: "   \\ ", color: pal.voidObeliskHi, bg },
               ],
-              [{ text: " '──════─'  ", color: pal.voidObeliskMid, bg }],
+              [{ text: " '──════──' ", color: pal.voidObeliskMid, bg }],
             ]
           : [
-              [{ text: "  .─════──. ", color: pal.voidObeliskHi, bg }],
+              [{ text: " .──════──. ", color: pal.voidObeliskHi, bg }],
               [
-                { text: " /  ", color: pal.voidObeliskHi, bg },
+                { text: " /   ", color: pal.voidObeliskHi, bg },
                 { text: shudder ? "◉" : "◈", color: pal.voidTealHi, bg, bold: true },
                 { text: "  ≡≡", color: pal.voidDeep, bg },
                 { text: " )", color: pal.voidObeliskMid, bg },
               ],
-              [{ text: "  '─════──' ", color: pal.voidObeliskMid, bg }],
+              [{ text: " '──════──' ", color: pal.voidObeliskMid, bg }],
             ];
       } else if (s < segCount - 1) {
         rows = [
           [{ text: " .─══════─. ", color: pal.voidObeliskMid, bg }],
           [
-            { text: "[ ", color: pal.voidObeliskHi, bg },
+            { text: "[  ", color: pal.voidObeliskHi, bg },
             { text: s === 1 ? "║·║·║" : "│·│·│", color: pal.voidTealHi, bg },
-            { text: " ]", color: pal.voidObeliskHi, bg },
+            { text: "  ] ", color: pal.voidObeliskHi, bg },
           ],
           [{ text: " '─══════─' ", color: pal.voidDeep, bg }],
         ];
@@ -2486,34 +2522,34 @@ export function renderAbyssalLeviathan(leviathan, pal, fgX = 0, fgY = 0, z = 1.0
         ];
       }
     } else {
-      // Species 0: Bone-Ribbed Abyssal Leviathan (classic bleached arches + crimson slit eye)
+      // Species 0: Bone-Ribbed Abyssal Leviathan (uniform 12-char segments + crimson slit eye)
       if (s === 0) {
         rows = goingRight
           ? [
-              [{ text: "  .-===--.", color: pal.voidRim, bg }],
+              [{ text: "  .-====-.  ", color: pal.voidRim, bg }],
               [
                 { text: " (  ", color: pal.voidDeep, bg },
                 { text: shudder ? "◉  ◉" : "·  ◉", color: pal.voidEmberHi, bg, bold: shudder },
-                { text: "  >", color: pal.voidBone, bg },
+                { text: "  > ", color: pal.voidBone, bg },
               ],
-              [{ text: "  '-===--'", color: pal.voidRim, bg }],
+              [{ text: "  '-====-'  ", color: pal.voidRim, bg }],
             ]
           : [
-              [{ text: ".--===-.  ", color: pal.voidRim, bg }],
+              [{ text: "  .-====-.  ", color: pal.voidRim, bg }],
               [
-                { text: "<  ", color: pal.voidBone, bg },
+                { text: " <  ", color: pal.voidBone, bg },
                 { text: shudder ? "◉  ◉" : "◉  ·", color: pal.voidEmberHi, bg, bold: shudder },
                 { text: "  ) ", color: pal.voidDeep, bg },
               ],
-              [{ text: "'--===-'  ", color: pal.voidRim, bg }],
+              [{ text: "  '-====-'  ", color: pal.voidRim, bg }],
             ];
       } else if (s < segCount - 1) {
         rows = [
           [{ text: "  .─(  )─.  ", color: pal.voidDeep, bg }],
           [
-            { text: " ( ", color: pal.voidRim, bg },
-            { text: s === 1 ? "═══" : "───", color: pal.voidBone, bg },
-            { text: " ) ", color: pal.voidRim, bg },
+            { text: "  ( ", color: pal.voidRim, bg },
+            { text: s === 1 ? "════" : "────", color: pal.voidBone, bg },
+            { text: " )  ", color: pal.voidRim, bg },
           ],
           [{ text: "  '─(  )─'  ", color: pal.voidDeep, bg }],
         ];
@@ -2531,11 +2567,12 @@ export function renderAbyssalLeviathan(leviathan, pal, fgX = 0, fgY = 0, z = 1.0
       lineHeight: lhLev,
       color: pal.voidRim,
     });
+    const segSz = measureSculpture(rows, fLev, lhLevNum);
     let segNode = div()
       .id(`orrery-lev-${leviathan.id}-s${s}`)
       .absolute()
-      .left(sx - 42 * z)
-      .top(sy - 22 * z)
+      .left(sx - segSz.width / 2)
+      .top(sy - segSz.height / 2)
       .opacity(segOp)
       .bg(CLEAR)
       .child(art);
@@ -2562,6 +2599,21 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
   const lhRing = `${lhRingNum.toFixed(2)}px`;
   const pad = 180 * z + 80;
 
+  const pushCenteredScar = (pfx, rows, sx, sy, op, color, offsetY = 0) => {
+    const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color });
+    const sz = measureSculpture(rows, fRing, lhRingNum);
+    els.push(
+      div()
+        .id(pfx)
+        .absolute()
+        .left(sx - sz.width / 2)
+        .top(sy - sz.height / 2 + offsetY)
+        .opacity(op)
+        .bg(CLEAR)
+        .child(art)
+    );
+  };
+
   for (const sc of scars) {
     if (!sc || now >= sc.endsAt) continue;
     const sx = sc.x * z + fgX;
@@ -2573,28 +2625,16 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
     const pfx = `orrery-scar-${sc.id}`;
 
     if (sc.kind === "dust-wake") {
-      // Delicate glittering stardust scatter left when a comet slingshots past a Space planetoid
       const op = Number((0.76 * (1 - prog)).toFixed(2));
       const rows =
         prog < 0.45
           ? [[{ text: " ·  ✦  · ", color: pal.beacon }], [{ text: "·  *  ·  ", color: pal.starCool }]]
           : [[{ text: "·   +   ·", color: pal.starCool }], [{ text: "  ·   ·  ", color: pal.starMid }]];
-      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.starCool });
-      els.push(
-        div()
-          .id(pfx)
-          .absolute()
-          .left(sx - 28 * z)
-          .top(sy - 14 * z)
-          .opacity(op)
-          .bg(CLEAR)
-          .child(art)
-      );
+      pushCenteredScar(pfx, rows, sx, sy, op, pal.starCool);
       continue;
     }
 
     if (sc.kind === "rift-scar") {
-      // Subtle lingering void wound etched in space where a Rift collapsed
       const op = Number((0.34 * (1 - prog * 0.85)).toFixed(2));
       const rows = [
         [{ text: "  · ░ ·  ", color: pal.voidDeep }],
@@ -2608,17 +2648,7 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
         ],
         [{ text: "  ' ░ '  ", color: pal.voidDeep }],
       ];
-      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.voidRim });
-      els.push(
-        div()
-          .id(pfx)
-          .absolute()
-          .left(sx - 32 * z)
-          .top(sy - 22 * z)
-          .opacity(op)
-          .bg(CLEAR)
-          .child(art)
-      );
+      pushCenteredScar(pfx, rows, sx, sy, op, pal.voidRim);
       continue;
     }
 
@@ -2632,22 +2662,12 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
           : stage === 1
             ? [[{ text: "·  +  ·", color: col }], [{ text: "+  ×  +", color: col }], [{ text: "·  +  ·", color: col }]]
             : [[{ text: "·     ·", color: pal.starMid }], [{ text: "   ·   ", color: pal.starDust }], [{ text: "·     ·", color: pal.starMid }]];
-      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: col });
-      els.push(
-        div()
-          .id(pfx)
-          .absolute()
-          .left(sx - 25 * z)
-          .top(sy - 22 * z)
-          .opacity(op)
-          .bg(CLEAR)
-          .child(art)
-      );
+      pushCenteredScar(pfx, rows, sx, sy, op, col);
       continue;
     }
 
     if (sc.kind === "bh-jet") {
-      // Twin relativistic polar jets erupting above & below the Wandering Singularity!
+      // Twin relativistic polar jets erupting symmetrically above & below the Singularity
       const hot = sc.variant === 1;
       const coreCol = hot ? "#fff0d6" : pal.voidEmberGlow;
       const beamCol = hot ? pal.voidDreadHi : pal.voidEmberHi;
@@ -2678,22 +2698,22 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
                   [{ text: "  ·  ", color: pal.voidDeep }],
                 ];
       const botRows = topRows.slice().reverse();
-      const topH = topRows.length * lhRingNum;
+      const topSz = measureSculpture(topRows, fRing, lhRingNum);
       const topArt = renderSculpture(`${pfx}-jet-t`, topRows, { fontSize: fRing, lineHeight: lhRing, color: beamCol });
       const botArt = renderSculpture(`${pfx}-jet-b`, botRows, { fontSize: fRing, lineHeight: lhRing, color: beamCol });
       els.push(
         div()
           .id(`${pfx}-top`)
           .absolute()
-          .left(sx - 18 * z)
-          .top(sy - 62 * z - topH)
+          .left(sx - topSz.width / 2)
+          .top(sy - 62 * z - topSz.height)
           .opacity(op)
           .bg(CLEAR)
           .child(topArt),
         div()
           .id(`${pfx}-bot`)
           .absolute()
-          .left(sx - 18 * z)
+          .left(sx - topSz.width / 2)
           .top(sy + 58 * z)
           .opacity(op)
           .bg(CLEAR)
@@ -2703,7 +2723,6 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
     }
 
     if (sc.kind === "obelisk-beam") {
-      // Rising eldritch cold-teal rune pillar streaming upward from the fractured Obelisk!
       const op = Number((0.90 * (1 - prog * 0.85)).toFixed(2));
       const stage = prog < 0.3 ? 0 : prog < 0.65 ? 1 : 2;
       const rows =
@@ -2729,22 +2748,11 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
                 [{ text: "   '   ", color: pal.voidDeep }],
               ];
       const riseY = prog * 36 * z;
-      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.voidTealHi });
-      els.push(
-        div()
-          .id(pfx)
-          .absolute()
-          .left(sx - 25 * z)
-          .top(sy - 72 * z - riseY)
-          .opacity(op)
-          .bg(CLEAR)
-          .child(art)
-      );
+      pushCenteredScar(pfx, rows, sx, sy, op, pal.voidTealHi, -36 * z - riseY);
       continue;
     }
 
     if (sc.kind === "bone-echo") {
-      // Rising bleached-bone phantom rib-arches & marrow ash from the Leviathan Ribcage
       const op = Number((0.82 * (1 - prog * 0.85)).toFixed(2));
       const stage = prog < 0.35 ? 0 : prog < 0.7 ? 1 : 2;
       const rows =
@@ -2765,30 +2773,19 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
                 [{ text: "  ·    .    ·  ", color: pal.voidDeep }],
               ];
       const riseY = prog * 26 * z;
-      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.voidBone });
-      els.push(
-        div()
-          .id(pfx)
-          .absolute()
-          .left(sx - 54 * z)
-          .top(sy - 26 * z - riseY)
-          .opacity(op)
-          .bg(CLEAR)
-          .child(art)
-      );
+      pushCenteredScar(pfx, rows, sx, sy, op, pal.voidBone, -riseY);
       continue;
     }
 
     if (sc.kind === "dyson-arc") {
-      // Crackling golden electrical arc bolts bridging the broken Shattered Dyson Arc!
       const op = Number((0.95 * (1 - prog * 0.8)).toFixed(2));
       const stage = Math.min(3, Math.floor(prog * 4));
       const rows =
         stage === 0
           ? [
               [{ text: "  ~=/\\*=~  ", color: "#fff0d6", bold: true }],
-              [{ text: " *  \\/  * ", color: pal.beacon, bold: true }],
-              [{ text: "  ~\\/*=~  ", color: pal.ringHi }],
+              [{ text: "  *  \\/  * ", color: pal.beacon, bold: true }],
+              [{ text: "  ~\\/*=~   ", color: pal.ringHi }],
             ]
           : stage === 1
             ? [
@@ -2806,34 +2803,25 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
                   [{ text: "  ·   ·   ", color: pal.ringDim }],
                   [{ text: "    ·   · ", color: pal.starDust }],
                 ];
-      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.beacon });
-      els.push(
-        div()
-          .id(pfx)
-          .absolute()
-          .left(sx - 38 * z)
-          .top(sy - 24 * z)
-          .opacity(op)
-          .bg(CLEAR)
-          .child(art)
-      );
+      pushCenteredScar(pfx, rows, sx, sy, op, pal.beacon);
       continue;
     }
 
     if (sc.kind === "radio-ping") {
-      // Directional horizontal expanding chevron radio waves `(((   )))` from the Silent Array!
       const op = Number((0.88 * (1 - prog * 0.85)).toFixed(2));
       const spread = (24 + prog * 115) * z;
       const stage = prog < 0.35 ? 0 : prog < 0.7 ? 1 : 2;
       const leftTxt = stage === 0 ? "(((" : stage === 1 ? "( ( (" : "· ( ·";
       const rightTxt = stage === 0 ? ")))" : stage === 1 ? ") ) )" : "· ) ·";
       const col = stage === 0 ? "#d6fff6" : pal.voidTealHi;
+      const leftW = [...leftTxt].length * fRing * 0.6;
+      const halfH = lhRingNum * 0.5;
       els.push(
         div()
           .id(`${pfx}-l`)
           .absolute()
-          .left(sx - spread - 24 * z)
-          .top(sy - 8 * z)
+          .left(sx - spread - leftW)
+          .top(sy - halfH)
           .opacity(op)
           .font_family(MONO)
           .text_size(fRing)
@@ -2847,7 +2835,7 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
           .id(`${pfx}-r`)
           .absolute()
           .left(sx + spread)
-          .top(sy - 8 * z)
+          .top(sy - halfH)
           .opacity(op)
           .font_family(MONO)
           .text_size(fRing)
@@ -2862,7 +2850,6 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
     }
 
     if (sc.kind === "astro-align") {
-      // Rotating geometric brass & teal cardinal star-cross alignment glow on the Drowned Astrolabe
       const op = Number((0.90 * (1 - prog * 0.82)).toFixed(2));
       const stage = Math.min(3, Math.floor(prog * 4));
       const rows =
@@ -2870,7 +2857,7 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
           ? [
               [{ text: "     |     ", color: pal.beacon }],
               [{ text: "   · + ·   ", color: pal.ringHi }],
-              [{ text: " ── ◈ ──  ", color: "#fff0d6", bold: true }],
+              [{ text: " ──  ◈  ── ", color: "#fff0d6", bold: true }],
               [{ text: "   · + ·   ", color: pal.ringHi }],
               [{ text: "     |     ", color: pal.beacon }],
             ]
@@ -2895,22 +2882,11 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
                   [{ text: "     ·     ", color: pal.voidTeal }],
                   [{ text: "·         ·", color: pal.ringDim }],
                 ];
-      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.beacon });
-      els.push(
-        div()
-          .id(pfx)
-          .absolute()
-          .left(sx - 40 * z)
-          .top(sy - 36 * z)
-          .opacity(op)
-          .bg(CLEAR)
-          .child(art)
-      );
+      pushCenteredScar(pfx, rows, sx, sy, op, pal.beacon);
       continue;
     }
 
     if (sc.kind === "gate-breach") {
-      // Cascading vertical static curtain surging out of the Weeping Gate!
       const op = Number((0.92 * (1 - prog * 0.82)).toFixed(2));
       const stage = Math.min(3, Math.floor(prog * 4));
       const rows =
@@ -2935,22 +2911,11 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
                   [{ text: "  ·░·  ", color: pal.voidDeep }],
                 ]
               : [[{ text: " · · · ", color: pal.voidDeep }]];
-      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.voidRim });
-      els.push(
-        div()
-          .id(pfx)
-          .absolute()
-          .left(sx - 26 * z)
-          .top(sy - 30 * z)
-          .opacity(op)
-          .bg(CLEAR)
-          .child(art)
-      );
+      pushCenteredScar(pfx, rows, sx, sy, op, pal.voidRim);
       continue;
     }
 
     if (sc.kind === "ark-sos") {
-      // Flickering gold ASCII morse distress beacon rising cleanly above the Derelict Ark!
       const op = Number((0.94 * (1 - prog * 0.78)).toFixed(2));
       const riseY = prog * 22 * z;
       const blink = Math.floor(prog * 7) % 2 === 0;
@@ -2964,22 +2929,11 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
         ],
         [{ text: "        \\ | /        ", color: pal.ringMid }],
       ];
-      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.beacon });
-      els.push(
-        div()
-          .id(pfx)
-          .absolute()
-          .left(sx - 76 * z)
-          .top(sy - 16 * z - riseY)
-          .opacity(op)
-          .bg(CLEAR)
-          .child(art)
-      );
+      pushCenteredScar(pfx, rows, sx, sy, op, pal.beacon, -riseY);
       continue;
     }
 
     if (sc.kind === "hull-breach") {
-      // Asymmetric amber hull spark shower & drifting smoke when a Derelict Vessel is breached
       const col = sc.variant === 1 ? pal.voidEmberHi : pal.beacon;
       const op = Number((0.92 * (1 - prog * 0.85)).toFixed(2));
       const stage = prog < 0.35 ? 0 : prog < 0.7 ? 1 : 2;
@@ -3000,22 +2954,12 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
                 [{ text: "·   ~   ·", color: pal.starMid }],
                 [{ text: "  ·   ·  ", color: pal.starDust }],
               ];
-      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: col });
-      els.push(
-        div()
-          .id(pfx)
-          .absolute()
-          .left(sx - 34 * z)
-          .top(sy - 22 * z)
-          .opacity(op)
-          .bg(CLEAR)
-          .child(art)
-      );
+      pushCenteredScar(pfx, rows, sx, sy, op, col);
       continue;
     }
 
     if (sc.kind === "rune-shatter") {
-      // Sharp expanding geometric diamond burst on Monolith & Gravity Ghost shatters!
+      // Razor-symmetric 7-char expanding diamond burst
       const col = sc.variant === 1 ? pal.voidEmberHi : pal.voidTealHi;
       const hiCol = sc.variant === 1 ? "#fff0d6" : "#d6fff6";
       const op = Number((0.92 * (1 - prog * 0.85)).toFixed(2));
@@ -3023,39 +2967,28 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
       const rows =
         stage === 0
           ? [
-              [{ text: "   /\\   ", color: hiCol, bold: true }],
+              [{ text: "   ^   ", color: hiCol, bold: true }],
               [{ text: "  <◈>  ", color: hiCol, bold: true }],
-              [{ text: "   \\/   ", color: col }],
+              [{ text: "   v   ", color: col }],
             ]
           : stage === 1
             ? [
-                [{ text: "   ^    ", color: col }],
-                [{ text: " / · \\  ", color: col }],
-                [{ text: "<  ✦  > ", color: hiCol, bold: true }],
-                [{ text: " \\ · /  ", color: col }],
-                [{ text: "   v    ", color: pal.voidRim }],
+                [{ text: "   ^   ", color: col }],
+                [{ text: " / · \\ ", color: col }],
+                [{ text: "<  ✦  >", color: hiCol, bold: true }],
+                [{ text: " \\ · / ", color: col }],
+                [{ text: "   v   ", color: pal.voidRim }],
               ]
             : [
-                [{ text: "   ·    ", color: col }],
-                [{ text: "·  ◇  · ", color: pal.voidRim }],
-                [{ text: "   ·    ", color: pal.voidDeep }],
+                [{ text: "   ·   ", color: col }],
+                [{ text: "·  ◇  ·", color: pal.voidRim }],
+                [{ text: "   ·   ", color: pal.voidDeep }],
               ];
-      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: col });
-      els.push(
-        div()
-          .id(pfx)
-          .absolute()
-          .left(sx - 28 * z)
-          .top(sy - (stage === 1 ? 36 : 22) * z)
-          .opacity(op)
-          .bg(CLEAR)
-          .child(art)
-      );
+      pushCenteredScar(pfx, rows, sx, sy, op, col);
       continue;
     }
 
     if (sc.kind === "lantern-flare") {
-      // Warm golden star-cross flare when a Void Lantern / Ghost Probe is ignited!
       const op = Number((0.95 * (1 - prog * 0.8)).toFixed(2));
       const stage = prog < 0.35 ? 0 : prog < 0.7 ? 1 : 2;
       const rows =
@@ -3075,22 +3008,11 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
                 [{ text: "·   ·   ·", color: pal.ringDim }],
                 [{ text: "    ·    ", color: pal.starMid }],
               ];
-      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: pal.beacon });
-      els.push(
-        div()
-          .id(pfx)
-          .absolute()
-          .left(sx - 34 * z)
-          .top(sy - 22 * z)
-          .opacity(op)
-          .bg(CLEAR)
-          .child(art)
-      );
+      pushCenteredScar(pfx, rows, sx, sy, op, pal.beacon);
       continue;
     }
 
     if (sc.kind === "abyss-ink") {
-      // Swirling dark-violet/crimson abyssal ink plume left behind a startled Leviathan!
       const inkCol = sc.variant === 2 ? pal.voidTealHi : sc.variant === 1 ? pal.voidRim : pal.voidEmber;
       const op = Number((0.80 * (1 - prog * 0.85)).toFixed(2));
       const stage = prog < 0.35 ? 0 : prog < 0.7 ? 1 : 2;
@@ -3111,44 +3033,22 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
                 [{ text: "·  ~   ·  ·", color: pal.voidDeep }],
                 [{ text: "  ·   ~  · ", color: pal.voidRim }],
               ];
-      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: inkCol });
-      els.push(
-        div()
-          .id(pfx)
-          .absolute()
-          .left(sx - 40 * z)
-          .top(sy - 22 * z)
-          .opacity(op)
-          .bg(CLEAR)
-          .child(art)
-      );
+      pushCenteredScar(pfx, rows, sx, sy, op, inkCol);
       continue;
     }
 
     if (sc.kind === "shield-glint") {
-      // Delicate curved deflection glint when a meteor/comet grazes a Space orbit or landmark
       const col = sc.variant === 1 ? pal.beacon : pal.doneHi;
       const op = Number((0.72 * (1 - prog)).toFixed(2));
       const rows =
         prog < 0.45
           ? [[{ text: "· )✦( ·", color: col, bold: true }], [{ text: " · ~ · ", color: pal.starCool }]]
           : [[{ text: "·  ·  ·", color: col }]];
-      const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: col });
-      els.push(
-        div()
-          .id(pfx)
-          .absolute()
-          .left(sx - 24 * z)
-          .top(sy - 12 * z)
-          .opacity(op)
-          .bg(CLEAR)
-          .child(art)
-      );
+      pushCenteredScar(pfx, rows, sx, sy, op, col);
       continue;
     }
 
     if (sc.kind === "skirmish-hit") {
-      // Crisp micro-flash when a distant skirmish bolt strikes a ship or hull
       const col = sc.variant === 1 ? pal.voidEmberHi : pal.beacon;
       const op = Number((0.86 * (1 - prog)).toFixed(2));
       const glyph = prog < 0.4 ? "✦" : prog < 0.75 ? "+" : "·";
@@ -3156,8 +3056,8 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
         div()
           .id(pfx)
           .absolute()
-          .left(sx - 5 * z)
-          .top(sy - 7 * z)
+          .left(sx - fRing * 0.3)
+          .top(sy - lhRingNum * 0.5)
           .opacity(op)
           .font_family(MONO)
           .text_size(fRing)
@@ -3170,7 +3070,7 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
       continue;
     }
 
-    // Exclusively for `done-ripple` (Agent working -> done): crisp 5-row circular ASCII star-halo
+    // Exclusively for `done-ripple` (Agent working -> done): crisp circular ASCII star-halo
     const ringCol = sc.kind === "done-ripple" ? pal.doneHi : pal.voidTealHi;
     const op = Number((0.72 * (1 - prog * 0.9)).toFixed(2));
     const stageIdx = Math.min(3, Math.floor(prog * 4));
@@ -3181,17 +3081,7 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
       ["·      ·      ·", "               ", "·             ·", "               ", "·      ·      ·"],
     ];
     const rows = haloStages[stageIdx].map((ln) => [{ text: ln, color: ringCol }]);
-    const art = renderSculpture(`${pfx}-art`, rows, { fontSize: fRing, lineHeight: lhRing, color: ringCol });
-    els.push(
-      div()
-        .id(pfx)
-        .absolute()
-        .left(sx - 56 * z)
-        .top(sy - (stageIdx === 0 ? 22 : 36) * z)
-        .opacity(op)
-        .bg(CLEAR)
-        .child(art)
-    );
+    pushCenteredScar(pfx, rows, sx, sy, op, ringCol);
   }
   return els;
 }
@@ -3209,9 +3099,13 @@ export function renderSpaceEncounters(encounters, pal, fgX = 0, fgY = 0, z = 1.0
   if (!Array.isArray(encounters) || encounters.length === 0) return [];
   const els = [];
   const fShip = Math.max(3.5, 10.5 * z);
-  const lhShip = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+  const lhShipNum = Math.max(4.5, 13 * z);
+  const lhShip = `${lhShipNum.toFixed(2)}px`;
   const fBolt = Math.max(3.5, 10 * z);
-  const lhBolt = `${Math.max(4.5, 12.5 * z).toFixed(2)}px`;
+  const lhBoltNum = Math.max(4.5, 12.5 * z);
+  const lhBolt = `${lhBoltNum.toFixed(2)}px`;
+  const boltHalfW = fBolt * 0.3;
+  const boltHalfH = lhBoltNum * 0.5;
   const pad = 160 * z + 80;
 
   for (const enc of encounters) {
@@ -3221,7 +3115,7 @@ export function renderSpaceEncounters(encounters, pal, fgX = 0, fgY = 0, z = 1.0
     const encOp = Number((0.74 * fadeIn * fadeOut).toFixed(2));
     if (encOp < 0.04) continue;
 
-    // Render skirmish craft (tiny crisp non-intrusive silhouettes — never stop mouse_down!)
+    // Render skirmish craft (distinct patrol interceptors vs void raiders, accurately centered!)
     for (const ship of enc.ships || []) {
       if (!ship || ship.dead) continue;
       const sx = ship.x * z + fgX;
@@ -3230,13 +3124,19 @@ export function renderSpaceEncounters(encounters, pal, fgX = 0, fgY = 0, z = 1.0
 
       const isVoid = ship.faction === "void";
       const facingRight = (ship.vx || 0) >= 0;
+      const isLeader = ship.id % 2 === 0;
       const shipGlyph = isVoid
-        ? facingRight ? "={>" : "<}="
-        : facingRight ? "─◈>" : "<◈─";
+        ? isLeader
+          ? facingRight ? "={✦>" : "<✦}="
+          : facingRight ? "={>" : "<}="
+        : isLeader
+          ? facingRight ? "═◈>" : "<◈═"
+          : facingRight ? "─◈>" : "<◈─";
+      const shipW = [...shipGlyph].length * fShip * 0.6;
       const shipCol = isVoid ? pal.voidEmberHi : pal.doneHi;
       const hitFlash = simNow < (ship.hitUntil || 0);
 
-      // Subtle thruster trail dots
+      // Centered thruster trail dots
       for (let ti = 0; ti < (ship.trail || []).length; ti++) {
         const pt = ship.trail[ti];
         const tsx = pt.x * z + fgX;
@@ -3247,8 +3147,8 @@ export function renderSpaceEncounters(encounters, pal, fgX = 0, fgY = 0, z = 1.0
           div()
             .id(`orrery-enc-${enc.id}-s${ship.id}-tr-${ti}`)
             .absolute()
-            .left(tsx)
-            .top(tsy)
+            .left(tsx - boltHalfW)
+            .top(tsy - boltHalfH)
             .opacity(Number((encOp * 0.42 * frac).toFixed(2)))
             .font_family(MONO)
             .text_size(fBolt)
@@ -3263,8 +3163,8 @@ export function renderSpaceEncounters(encounters, pal, fgX = 0, fgY = 0, z = 1.0
         div()
           .id(`orrery-enc-${enc.id}-s${ship.id}`)
           .absolute()
-          .left(sx - 10 * z)
-          .top(sy - 6 * z)
+          .left(sx - shipW / 2)
+          .top(sy - lhShipNum / 2)
           .opacity(encOp)
           .font_family(MONO)
           .text_size(fShip)
@@ -3277,7 +3177,7 @@ export function renderSpaceEncounters(encounters, pal, fgX = 0, fgY = 0, z = 1.0
       );
     }
 
-    // Render live directional ASCII tracer bolts
+    // Render live directional ASCII tracer bolts (centered cleanly!)
     for (const bolt of enc.bolts || []) {
       if (!bolt || simNow >= bolt.endsAt) continue;
       const bx = bolt.x * z + fgX;
@@ -3288,8 +3188,8 @@ export function renderSpaceEncounters(encounters, pal, fgX = 0, fgY = 0, z = 1.0
         div()
           .id(`orrery-enc-${enc.id}-b${bolt.id}`)
           .absolute()
-          .left(bx - 3 * z)
-          .top(by - 5 * z)
+          .left(bx - boltHalfW)
+          .top(by - boltHalfH)
           .opacity(Number(Math.min(0.9, encOp * 1.15).toFixed(2)))
           .font_family(MONO)
           .text_size(fBolt)
