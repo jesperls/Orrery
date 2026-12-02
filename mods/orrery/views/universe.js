@@ -12,7 +12,7 @@
 
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, focused, panes, run, settings, spaces, terminals, theme, window as win } from "herdr";
+import { agents, focused, layout, panes, run, settings, spaces, terminals, theme, window as win } from "herdr";
 import { computePlanetPositions, renderCosmos } from "../cosmos.js";
 import {
   agentActivity,
@@ -857,7 +857,9 @@ export function renderUniverse(view, cx) {
   });
 
   const appSettings = settings?.() ?? {};
-  const baseTermFont = Number(appSettings?.font_size) || 14.0;
+  const layFont = Number(layout?.()?.font_size);
+  const baseTermFont =
+    (Number.isFinite(layFont) && layFont > 4 ? layFont : 0) || Number(appSettings?.font_size) || 14.0;
   const worldWindows = buildWorldWindowsList({
     openWins,
     openTools,

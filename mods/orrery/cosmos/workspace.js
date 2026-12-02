@@ -2411,9 +2411,10 @@ export function renderWorldWindowCard(win, pal, fgX, fgY, z, handlers, isDraggin
       )
     );
 
-  // Coherent, spatially-stable absolute cell-grid terminal renderer:
-  // Uses exact PTY `(cols, rows)` and absolute row positioning `top = idx * rowH` so Taffy
-  // flexbox NEVER shrinks/displaces lines, rows NEVER double-space, and width scales 1:1!
+  // Exact 1:1 linear font scaling matching native Herdr `{ terminal }` (`baseFont * z`):
+  // NEVER shrink the font to squeeze stale/oversized PTY `(cols, rows)` or long notes into
+  // smaller frames — clip cleanly via `.overflow_hidden()` so font size stays 100% consistent
+  // across active, suspended, panned, reloaded, and newly opened windows!
   const baseFont = Number(win.baseTermFont) || 14.0;
   const sourceLines =
     Array.isArray(win.screenLines) && win.screenLines.length > 0
@@ -2422,30 +2423,20 @@ export function renderWorldWindowCard(win, pal, fgX, fgY, z, handlers, isDraggin
         ? win.lines
         : [win.meta || "live terminal"];
 
-  let longestLine = 0;
-  for (let i = 0; i < sourceLines.length; i++) {
-    const ln = sourceLines[i];
-    if (typeof ln === "string" && ln.length > longestLine) longestLine = ln.length;
-  }
-  const ptyRows = Math.max(1, Number(win.ptyRows) || sourceLines.length);
-  const ptyCols = isTerm
-    ? Math.max(20, Number(win.ptyCols) || longestLine || 80)
-    : Math.max(32, Math.min(88, longestLine || 54));
-
-  // Never stretch rowH taller than true scaled cell height (`baseFont * 1.295 * z`),
-  // and fit all ptyRows cleanly within gridH.
-  const naturalRowH = baseFont * 1.295 * z;
-  const rowH = Math.min(naturalRowH, gridH / ptyRows);
-  const cellW = gridW / ptyCols;
-  // JetBrains Mono advance width is ~0.602 * fontSize in GPUI text layout
-  const fontByW = cellW / 0.602;
-  const fontByH = rowH / 1.295;
-  const termFont = Math.max(2.0, Math.min(baseFont * z, fontByW, fontByH));
+  const termFont = Math.max(2.0, baseFont * z);
+  const rowH = termFont * 1.24;
   const termLH = `${Math.max(2.6, rowH).toFixed(2)}px`;
+  const maxVisibleRows = Math.max(1, Math.floor(gridH / Math.max(1, rowH)));
+  const visibleLines =
+    sourceLines.length > maxVisibleRows
+      ? isTerm
+        ? sourceLines.slice(-maxVisibleRows)
+        : sourceLines.slice(0, maxVisibleRows)
+      : sourceLines;
 
   const rowNodes = [];
-  for (let idx = 0; idx < sourceLines.length; idx++) {
-    const rawLine = sourceLines[idx];
+  for (let idx = 0; idx < visibleLines.length; idx++) {
+    const rawLine = visibleLines[idx];
     if (typeof rawLine !== "string" || rawLine.length === 0 || rawLine.trim().length === 0) {
       continue; // Empty rows occupy exact `rowH` via absolute positioning — zero wasted divs!
     }

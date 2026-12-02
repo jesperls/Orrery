@@ -379,15 +379,12 @@ export default class Orrery extends View {
                   const isLive = Boolean(rec?.overlayId) && !rec?.suspended;
                   const prev = this.termSnapshots.get(addr);
 
-                  // Keep exact pre-zoom live snapshot frozen while zoomed out
+                  // Keep pre-zoom live snapshot frozen while zoomed out (only refresh when live or missing)
                   if (!isLive && prev?.fromLiveOverlay && prev.lines?.length > 0) {
                     return;
                   }
 
-                  const dimsKey = `${rec?.screenW || rec?.width || 0}x${rec?.screenH || rec?.height || 0}`;
-                  const needDims = !prev || !prev.cols || !prev.rows || prev.dimsKey !== dimsKey;
                   const readRes = await hc(["read", "--lines", "0", addr]);
-                  const infoRes = needDims ? await hc(["get", "--json", addr]).catch(() => null) : null;
                   if (this._closed) return;
 
                   if (readRes && readRes.code === 0 && typeof readRes.stdout === "string") {
@@ -395,37 +392,13 @@ export default class Orrery extends View {
                     const lines = normalized.endsWith("\n")
                       ? normalized.slice(0, -1).split("\n")
                       : normalized.split("\n");
-                    let cols = prev?.cols || 0;
-                    let rows = prev?.rows || lines.length;
-                    if (infoRes && infoRes.code === 0 && typeof infoRes.stdout === "string") {
-                      try {
-                        const parsed = JSON.parse(infoRes.stdout);
-                        if (typeof parsed?.cols === "number" && parsed.cols > 0) cols = parsed.cols;
-                        if (typeof parsed?.rows === "number" && parsed.rows > 0) rows = parsed.rows;
-                      } catch (_e) {
-                        // Ignore JSON parse hiccup
-                      }
-                    }
 
                     const postRec = readOpenWins()[addr];
                     const stillLive = Boolean(postRec?.overlayId) && !postRec?.suspended;
-                    if (
-                      !stillLive &&
-                      prev?.fromLiveOverlay &&
-                      prev.cols > 0 &&
-                      cols > 0 &&
-                      (cols !== prev.cols || rows !== prev.rows)
-                    ) {
-                      return;
-                    }
-
-                    const sig = `${cols}x${rows}\0${lines.join("\n")}`;
+                    const sig = lines.join("\n");
                     if (!prev || prev.sig !== sig || (stillLive && !prev.fromLiveOverlay)) {
                       this.termSnapshots.set(addr, {
                         lines,
-                        cols,
-                        rows,
-                        dimsKey,
                         fromLiveOverlay: stillLive,
                         sig,
                         updatedAt: Date.now(),
@@ -457,9 +430,9 @@ export default class Orrery extends View {
 
       this.refreshTermSnapshotsNow = (tickCx) => refreshTermSnapshots(tickCx, true);
 
-      // Warm initial terminal snapshots right after startup reconcile
+      // Warm initial terminal snapshots quickly after startup reconcile
       this._trackTimer(
-        cx.timer.after(700, (tickCx) => {
+        cx.timer.after(250, (tickCx) => {
           refreshTermSnapshots(tickCx, false);
         })
       );
