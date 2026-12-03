@@ -786,17 +786,32 @@ export function renderUniverse(view, cx) {
     view._lastUiZoom = curUiZoom;
     view.vpW = nextW;
     view.vpH = nextH;
-    setViewportDims(nextW, nextH);
-    if (!isFocusMode()) {
-      reconcileWindowsToViewport(nextW, nextH);
-      const clamped = clampCameraToBounds(view.camX || 0, view.camY || 0, view.zoom || 1.0, nextW, nextH, {
-        snapToOne: false,
+    // Defer shared() / overlay mutations out of render() onto a 0ms timer!
+    if (cx?.timer?.after) {
+      if (view._uiZoomTimer) {
+        try {
+          view._uiZoomTimer.cancel();
+        } catch (_err) {
+          // ignore
+        }
+      }
+      view._uiZoomTimer = cx.timer.after(0, (tickCx) => {
+        view._uiZoomTimer = null;
+        if (view._closed) return;
+        setViewportDims(nextW, nextH);
+        if (!isFocusMode()) {
+          reconcileWindowsToViewport(nextW, nextH);
+          const clamped = clampCameraToBounds(view.camX || 0, view.camY || 0, view.zoom || 1.0, nextW, nextH, {
+            snapToOne: false,
+          });
+          view.camX = clamped.camX;
+          view.camY = clamped.camY;
+          view.zoom = clamped.zoom;
+          ensureMenuButtonOnTop(nextW, nextH);
+          scheduleCameraSync(view, tickCx, 80);
+          tickCx?.notify?.();
+        }
       });
-      view.camX = clamped.camX;
-      view.camY = clamped.camY;
-      view.zoom = clamped.zoom;
-      ensureMenuButtonOnTop(nextW, nextH);
-      scheduleCameraSync(view, cx, 80);
     }
   }
   const vpW = Math.max(480, view.vpW || 1600);

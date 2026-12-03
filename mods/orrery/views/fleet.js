@@ -710,10 +710,10 @@ export function renderFleet(view, _cx) {
                 actionChip(
                   "orrery-fleet-tile",
                   "tile",
-                  "Tile all open terminal windows (Alt+T)",
+                  "Tile all open windows",
                   { color: t.muted || "#8b93a6" },
                   (_e, c) => {
-                    tileAllOpenWindows(vp.w, vp.h);
+                    run("orrery.tile-all");
                     c.notify();
                   }
                 )
@@ -817,7 +817,7 @@ export function renderFleet(view, _cx) {
         .w_full()
         .p(10)
         .gap(14)
-        .overflow_y_scroll()
+        .overflow_y_scrollbar()
         // --- SECTION 1: MACHINES ---
         .child(
           v_flex()

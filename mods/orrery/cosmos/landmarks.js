@@ -32,7 +32,7 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
     return node.child(art);
   };
 
-  // 1. The Leviathan Ribcage (NW Outer Dark) — colossal bleached-bone arches with solid void interior
+  // 1. The Leviathan Ribcage (NW Outer Dark) — colossal bleached-bone arches (transparent outer margins!)
   {
     const wx = -1460;
     const wy = -640;
@@ -40,44 +40,70 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
     const sy = wy * z + fgY;
     if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
       const rows = [
-        [{ text: "       .-'         '-.       ", color: pal.voidDeep }],
         [
-          { text: "    .-(   ", color: pal.voidRim, bg },
+          { text: "       ", color: pal.voidDeep },
+          { text: ".-'         '-.", color: pal.voidDeep },
+          { text: "       ", color: pal.voidDeep },
+        ],
+        [
+          { text: "    ", color: pal.voidRim },
+          { text: ".─(   ", color: pal.voidRim, bg },
           { text: ".-'   '-.", color: pal.voidDeep, bg },
-          { text: "   )-.    ", color: pal.voidRim, bg },
+          { text: "   )─.", color: pal.voidRim, bg },
+          { text: "    ", color: pal.voidRim },
         ],
         [
-          { text: "  .(  (  ", color: pal.voidBone, bg },
-          { text: "(    ·    )", color: pal.voidRim, bg },
-          { text: "  )  ).  ", color: pal.voidBone, bg },
+          { text: "  ", color: pal.voidBone },
+          { text: ".(  (  ", color: pal.voidBone, bg },
+          { text: "(    ", color: pal.voidRim, bg },
+          {
+            id: "orrery-landmark-lev-mote",
+            frames: ["·", " ", "·", "."],
+            framesMs: 2100,
+            color: pal.voidBone,
+            bg,
+          },
+          { text: "    )", color: pal.voidRim, bg },
+          { text: "  )  ).", color: pal.voidBone, bg },
+          { text: "  ", color: pal.voidBone },
         ],
         [
-          { text: " (  (  ( ", color: pal.voidBone, bg },
+          { text: " ", color: pal.voidBone },
+          { text: "(  (  ( ", color: pal.voidBone, bg },
           { text: "  .  :  .  ", color: pal.voidDeep, bg },
-          { text: " )  )  ) ", color: pal.voidBone, bg },
+          { text: " )  )  )", color: pal.voidBone, bg },
+          { text: " ", color: pal.voidBone },
         ],
         [
-          { text: "  '(  (  ", color: pal.voidRim, bg },
+          { text: "  ", color: pal.voidRim },
+          { text: "'(  (  ", color: pal.voidRim, bg },
           { text: "'    ·    '", color: pal.voidDeep, bg },
-          { text: "  )  )'  ", color: pal.voidRim, bg },
+          { text: "  )  )'", color: pal.voidRim, bg },
+          { text: "  ", color: pal.voidRim },
         ],
         [
-          { text: "    '-(   ", color: pal.voidDeep, bg },
+          { text: "    ", color: pal.voidDeep },
+          { text: "'─(   ", color: pal.voidDeep, bg },
           { text: "'-.   .-'", color: pal.voidDeep, bg },
-          { text: "   )-'    ", color: pal.voidDeep, bg },
+          { text: "   )─'", color: pal.voidDeep, bg },
+          { text: "    ", color: pal.voidDeep },
         ],
-        [{ text: "       '-.         .-'       ", color: pal.voidDeep }],
+        [
+          { text: "       ", color: pal.voidDeep },
+          { text: "'-.         .-'", color: pal.voidDeep },
+          { text: "       ", color: pal.voidDeep },
+        ],
       ];
       const art = renderSculpture("orrery-landmark-leviathan-art", rows, {
         fontSize: fMain,
         lineHeight: lhMain,
         color: pal.voidRim,
       });
-      els.push(wrapLandmark("orrery-landmark-leviathan", "leviathan-ruin", wx + 90, wy + 50, sx, sy, 0.36, 0.62, 11400, art));
+      els.push(wrapLandmark("orrery-landmark-leviathan", "leviathan-ruin", wx + 108, wy + 54, sx, sy, 0.36, 0.62, 11400, art));
     }
   }
 
-  // 2. The Shattered Dyson Arc (NE Outer Dark) — broken brass/slate ring segments around a dead dot
+  // 2. The Shattered Dyson Arc (NE Outer Dark) — broken brass/slate ring segments around a dead dot (open right gap!)
   {
     const wx = 2780;
     const wy = -480;
@@ -85,33 +111,58 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
     const sy = wy * z + fgY;
     if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
       const rows = [
-        [{ text: "      .--===--..       ", color: pal.ringMid, bg }],
-        [{ text: "   .-'          '-.    ", color: pal.voidRim, bg }],
         [
-          { text: "  /   .  ", color: pal.ringHi, bg },
+          { text: "      ", color: pal.ringMid },
+          { text: ".--===--..", color: pal.ringMid, bg },
+          { text: "       ", color: pal.ringMid },
+        ],
+        [
+          { text: "   ", color: pal.voidRim },
+          { text: ".-'", color: pal.voidRim, bg },
+          { text: "          ", color: pal.voidRim },
+          { text: "'-.", color: pal.voidRim, bg },
+          { text: "    ", color: pal.voidRim },
+        ],
+        [
+          { text: "  ", color: pal.ringHi },
+          { text: "/", color: pal.ringHi, bg },
+          { text: "   .  ", color: pal.ringHi },
           {
             id: "orrery-landmark-dyson-weld",
-            frames: ["·", "·", "·", "+", "·", "·"],
-            framesMs: 1850,
+            frames: ["·", "·", "·", "+", "✦", "·"],
+            framesMs: 1650,
             color: pal.voidEmberHi,
-            bg,
           },
-          { text: "         \\   ", color: pal.voidDeep, bg },
+          { text: "         ", color: pal.voidDeep },
+          { text: "\\", color: pal.voidDeep, bg },
+          { text: "   ", color: pal.voidDeep },
         ],
         [
-          { text: " (          ", color: pal.ringMid, bg },
+          { text: " ", color: pal.ringMid },
+          { text: "(", color: pal.ringMid, bg },
+          { text: "          ", color: pal.ringMid },
           { text: "◉", color: pal.voidBone, bg },
-          { text: "          ", color: pal.voidDeep, bg },
+          { text: "          ", color: pal.voidDeep },
         ],
-        [{ text: "  \\               .'   ", color: pal.voidRim, bg }],
-        [{ text: "   '-.  ..---===--'    ", color: pal.ringMid, bg }],
+        [
+          { text: "  ", color: pal.voidRim },
+          { text: "\\", color: pal.voidRim, bg },
+          { text: "               ", color: pal.voidRim },
+          { text: ".'", color: pal.voidRim, bg },
+          { text: "   ", color: pal.voidRim },
+        ],
+        [
+          { text: "   ", color: pal.ringMid },
+          { text: "'-.  ..---===--'", color: pal.ringMid, bg },
+          { text: "    ", color: pal.ringMid },
+        ],
       ];
       const art = renderSculpture("orrery-landmark-dyson-art", rows, {
         fontSize: fMain,
         lineHeight: lhMain,
         color: pal.voidRim,
       });
-      els.push(wrapLandmark("orrery-landmark-dyson", "dyson", wx + 80, wy + 45, sx, sy, 0.42, 0.72, 9600, art));
+      els.push(wrapLandmark("orrery-landmark-dyson", "dyson", wx + 86, wy + 46, sx, sy, 0.42, 0.72, 9600, art));
     }
   }
 
@@ -134,19 +185,43 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
           },
           { text: "     ", color: pal.voidDeep },
         ],
-        [{ text: "    /|\\    ", color: pal.voidObeliskHi, bg }],
-        [{ text: "   / | \\   ", color: pal.voidObeliskMid, bg }],
-        [{ text: "     |     ", color: pal.voidObeliskHi, bg }],
-        [{ text: "   --|--   ", color: pal.voidRim, bg }],
-        [{ text: "     |     ", color: pal.voidObeliskMid, bg }],
-        [{ text: "   __|__   ", color: pal.voidDeep, bg }],
+        [
+          { text: "    ", color: pal.voidObeliskHi },
+          { text: "/|\\", color: pal.voidObeliskHi, bg },
+          { text: "    ", color: pal.voidObeliskHi },
+        ],
+        [
+          { text: "   ", color: pal.voidObeliskMid },
+          { text: "/ | \\", color: pal.voidObeliskMid, bg },
+          { text: "   ", color: pal.voidObeliskMid },
+        ],
+        [
+          { text: "     ", color: pal.voidObeliskHi },
+          { text: "|", color: pal.voidObeliskHi, bg },
+          { text: "     ", color: pal.voidObeliskHi },
+        ],
+        [
+          { text: "   ", color: pal.voidRim },
+          { text: "--|--", color: pal.voidRim, bg },
+          { text: "   ", color: pal.voidRim },
+        ],
+        [
+          { text: "     ", color: pal.voidObeliskMid },
+          { text: "|", color: pal.voidObeliskMid, bg },
+          { text: "     ", color: pal.voidObeliskMid },
+        ],
+        [
+          { text: "   ", color: pal.voidDeep },
+          { text: "__|__", color: pal.voidDeep, bg },
+          { text: "   ", color: pal.voidDeep },
+        ],
       ];
       const art = renderSculpture("orrery-landmark-array-art", rows, {
         fontSize: fMain,
         lineHeight: lhMain,
         color: pal.voidObeliskMid,
       });
-      els.push(wrapLandmark("orrery-landmark-array", "array", wx + 40, wy + 50, sx, sy, 0.44, 0.74, 8800, art));
+      els.push(wrapLandmark("orrery-landmark-array", "array", wx + 41, wy + 54, sx, sy, 0.44, 0.74, 8800, art));
     }
   }
 
@@ -158,14 +233,21 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
     const sy = wy * z + fgY;
     if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
       const rows = [
-        [{ text: "       .---===---.       ", color: pal.ringDim, bg }],
         [
-          { text: "    .-'   ", color: pal.ringMid, bg },
-          { text: ".---.", color: pal.voidRim, bg },
-          { text: "   '-.    ", color: pal.ringMid, bg },
+          { text: "       ", color: pal.ringDim },
+          { text: ".---===---.", color: pal.ringDim, bg },
+          { text: "       ", color: pal.ringDim },
         ],
         [
-          { text: "  .'   .-'  ", color: pal.ringHi, bg },
+          { text: "    ", color: pal.ringMid },
+          { text: ".-'   ", color: pal.ringMid, bg },
+          { text: ".---.", color: pal.voidRim, bg },
+          { text: "   '-.", color: pal.ringMid, bg },
+          { text: "    ", color: pal.ringMid },
+        ],
+        [
+          { text: "  ", color: pal.ringHi },
+          { text: ".'   .-'  ", color: pal.ringHi, bg },
           {
             id: "orrery-landmark-astro-top",
             frames: ["·", "+", "·", "◇"],
@@ -173,31 +255,42 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
             color: pal.voidTealHi,
             bg,
           },
-          { text: "  '-.   '.  ", color: pal.ringHi, bg },
+          { text: "  '-.   '.", color: pal.ringHi, bg },
+          { text: "  ", color: pal.ringHi },
         ],
         [
-          { text: " (   (   (  ", color: pal.ringMid, bg },
+          { text: " ", color: pal.ringMid },
+          { text: "(   (   (  ", color: pal.ringMid, bg },
           { text: "◉", color: pal.beacon, bg, bold: true },
-          { text: "  )   )   ) ", color: pal.ringMid, bg },
+          { text: "  )   )   )", color: pal.ringMid, bg },
+          { text: " ", color: pal.ringMid },
         ],
         [
-          { text: "  '.   '-.  ", color: pal.ringDim, bg },
+          { text: "  ", color: pal.ringDim },
+          { text: "'.   '-.  ", color: pal.ringDim, bg },
           { text: "·", color: pal.voidRim, bg },
-          { text: "  .-'   .'  ", color: pal.ringDim, bg },
+          { text: "  .-'   .'", color: pal.ringDim, bg },
+          { text: "  ", color: pal.ringDim },
         ],
         [
-          { text: "    '-.   ", color: pal.ringDim, bg },
+          { text: "    ", color: pal.ringDim },
+          { text: "'-.   ", color: pal.ringDim, bg },
           { text: "'---'", color: pal.voidDeep, bg },
-          { text: "   .-'    ", color: pal.ringDim, bg },
+          { text: "   .-'", color: pal.ringDim, bg },
+          { text: "    ", color: pal.ringDim },
         ],
-        [{ text: "       '---===---'       ", color: pal.voidDeep, bg }],
+        [
+          { text: "       ", color: pal.voidDeep },
+          { text: "'---===---'", color: pal.voidDeep, bg },
+          { text: "       ", color: pal.voidDeep },
+        ],
       ];
       const art = renderSculpture("orrery-landmark-astrolabe-art", rows, {
         fontSize: fMain,
         lineHeight: lhMain,
         color: pal.ringMid,
       });
-      els.push(wrapLandmark("orrery-landmark-astrolabe", "astrolabe", wx + 90, wy + 52, sx, sy, 0.40, 0.70, 10600, art));
+      els.push(wrapLandmark("orrery-landmark-astrolabe", "astrolabe", wx + 94, wy + 54, sx, sy, 0.40, 0.70, 10600, art));
     }
   }
 
@@ -210,12 +303,16 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
     if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
       const rows = [
         [
-          { text: "  /|\\ ", color: pal.voidObeliskHi, bg },
-          { text: " .---. ", color: pal.voidDeep },
-          { text: " /|\\  ", color: pal.voidObeliskHi, bg },
+          { text: "  ", color: pal.voidObeliskHi },
+          { text: "/|\\", color: pal.voidObeliskHi, bg },
+          { text: "  .---.  ", color: pal.voidDeep },
+          { text: "/|\\", color: pal.voidObeliskHi, bg },
+          { text: "  ", color: pal.voidObeliskHi },
         ],
         [
-          { text: "  | | ", color: pal.voidObeliskHi, bg },
+          { text: "  ", color: pal.voidObeliskHi },
+          { text: "| |", color: pal.voidObeliskHi, bg },
+          { text: " ", color: pal.voidDeep },
           {
             id: "orrery-landmark-gate-v0",
             frames: [" ░ · ░ ", " · ░ · ", " ░ ▒ ░ ", " · ░ · "],
@@ -223,10 +320,14 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
             color: pal.voidRim,
             bg,
           },
-          { text: " | |  ", color: pal.voidObeliskMid, bg },
+          { text: " ", color: pal.voidDeep },
+          { text: "| |", color: pal.voidObeliskMid, bg },
+          { text: "  ", color: pal.voidObeliskMid },
         ],
         [
-          { text: "  |:| ", color: pal.voidObeliskMid, bg },
+          { text: "  ", color: pal.voidObeliskMid },
+          { text: "|:|", color: pal.voidObeliskMid, bg },
+          { text: " ", color: pal.voidDeep },
           {
             id: "orrery-landmark-gate-v1",
             frames: [" · ▒ · ", " ░ ◈ ░ ", " · ▒ · ", " ░ · ░ "],
@@ -234,10 +335,14 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
             color: pal.voidTealHi,
             bg,
           },
-          { text: " |:|  ", color: pal.voidObeliskMid, bg },
+          { text: " ", color: pal.voidDeep },
+          { text: "|:|", color: pal.voidObeliskMid, bg },
+          { text: "  ", color: pal.voidObeliskMid },
         ],
         [
-          { text: "  | | ", color: pal.voidObeliskHi, bg },
+          { text: "  ", color: pal.voidObeliskHi },
+          { text: "| |", color: pal.voidObeliskHi, bg },
+          { text: " ", color: pal.voidDeep },
           {
             id: "orrery-landmark-gate-v2",
             frames: [" ░ · ░ ", " ▒ ░ ▒ ", " · ░ · ", " ░ · ░ "],
@@ -245,17 +350,23 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
             color: pal.voidRim,
             bg,
           },
-          { text: " | |  ", color: pal.voidObeliskMid, bg },
+          { text: " ", color: pal.voidDeep },
+          { text: "| |", color: pal.voidObeliskMid, bg },
+          { text: "  ", color: pal.voidObeliskMid },
         ],
         [
-          { text: "  |_| ", color: pal.voidObeliskMid, bg },
-          { text: " '---' ", color: pal.voidDeep },
-          { text: " |_|  ", color: pal.voidDeep, bg },
+          { text: "  ", color: pal.voidObeliskMid },
+          { text: "|_|", color: pal.voidObeliskMid, bg },
+          { text: "  '---'  ", color: pal.voidDeep },
+          { text: "|_|", color: pal.voidDeep, bg },
+          { text: "  ", color: pal.voidDeep },
         ],
         [
-          { text: " /___\\", color: pal.voidDeep, bg },
+          { text: " ", color: pal.voidDeep },
+          { text: "/___\\", color: pal.voidDeep, bg },
           { text: "       ", color: pal.voidDeep },
-          { text: "/___\\ ", color: pal.voidDeep, bg },
+          { text: "/___\\", color: pal.voidDeep, bg },
+          { text: " ", color: pal.voidDeep },
         ],
       ];
       const art = renderSculpture("orrery-landmark-gate-art", rows, {
@@ -263,7 +374,7 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
         lineHeight: lhMain,
         color: pal.voidObeliskMid,
       });
-      els.push(wrapLandmark("orrery-landmark-gate", "gate", wx + 65, wy + 46, sx, sy, 0.42, 0.72, 9200, art));
+      els.push(wrapLandmark("orrery-landmark-gate", "gate", wx + 71, wy + 46, sx, sy, 0.42, 0.72, 9200, art));
     }
   }
 
@@ -275,14 +386,21 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
     const sy = wy * z + fgY;
     if (sx >= -cull && sx <= vpW + cull && sy >= -cull && sy <= vpH + cull) {
       const rows = [
-        [{ text: "        .-===--..            ", color: pal.lunarMid, bg }],
         [
-          { text: "    .-'/  ", color: pal.lunarHi, bg },
-          { text: "||  ||", color: pal.voidRim, bg },
-          { text: "  \\--._      ", color: pal.lunarMid, bg },
+          { text: "        ", color: pal.lunarMid },
+          { text: ".-===--..", color: pal.lunarMid, bg },
+          { text: "            ", color: pal.lunarMid },
         ],
         [
-          { text: "  <===[ ", color: pal.lunarHi, bg },
+          { text: "    ", color: pal.lunarHi },
+          { text: ".-'/  ", color: pal.lunarHi, bg },
+          { text: "||  ||", color: pal.voidRim, bg },
+          { text: "  \\--._", color: pal.lunarMid, bg },
+          { text: "      ", color: pal.lunarMid },
+        ],
+        [
+          { text: "  ", color: pal.lunarHi },
+          { text: "<===[ ", color: pal.lunarHi, bg },
           { text: "===", color: pal.lunarMid, bg },
           {
             id: "orrery-landmark-ark-lamp",
@@ -293,22 +411,29 @@ export function renderOuterDarkLandmarks(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.
             bold: true,
           },
           { text: "====", color: pal.lunarMid, bg },
-          { text: " / / ", color: pal.voidDeep, bg },
-          { text: "===--.. ", color: pal.lunarShade, bg },
+          { text: " / / ", color: pal.voidDeep },
+          { text: "===--..", color: pal.lunarShade, bg },
+          { text: " ", color: pal.lunarShade },
         ],
         [
-          { text: "    '-.\\  ", color: pal.lunarMid, bg },
+          { text: "    ", color: pal.lunarMid },
+          { text: "'-.\\  ", color: pal.lunarMid, bg },
           { text: "||  ||", color: pal.voidDeep, bg },
-          { text: "  /--'   '·  ", color: pal.lunarShade, bg },
+          { text: "  /--'", color: pal.lunarShade, bg },
+          { text: "   '·  ", color: pal.lunarShade },
         ],
-        [{ text: "        '-===--''            ", color: pal.lunarShade, bg }],
+        [
+          { text: "        ", color: pal.lunarShade },
+          { text: "'-===--''", color: pal.lunarShade, bg },
+          { text: "            ", color: pal.lunarShade },
+        ],
       ];
       const art = renderSculpture("orrery-landmark-ark-art", rows, {
         fontSize: fMain,
         lineHeight: lhMain,
         color: pal.lunarMid,
       });
-      els.push(wrapLandmark("orrery-landmark-ark", "ark", wx + 100, wy + 38, sx, sy, 0.40, 0.68, 10900, art));
+      els.push(wrapLandmark("orrery-landmark-ark", "ark", wx + 108, wy + 38, sx, sy, 0.40, 0.68, 10900, art));
     }
   }
 
@@ -329,51 +454,24 @@ export function renderBinaryStarPair(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, s
   const rx = 22 * z;
   const ry = 9 * z;
 
-  // At 100% live zoom, run natively on GPUI's 60/120Hz animation loop (zero JS stutter!)
-  if (z >= 0.99) {
-    const buildStar = (id, frames, ms, col, bold, dir) => {
-      let glyph = div()
-        .id(`${id}-g`)
-        .font_family(MONO)
-        .text_size(fSmall)
-        .line_height(lhSmall)
-        .text_color(col)
-        .bg(CLEAR)
-        .frames(frames, ms);
-      if (bold) glyph = glyph.font_bold();
-      return div()
-        .id(id)
-        .absolute()
-        .left(cx - halfW)
-        .top(cy - halfH)
-        .bg(CLEAR)
-        .child(
-          div()
-            .id(`${id}-lx`)
-            .relative()
-            .bg(CLEAR)
-            .loop("left", { from: -22 * dir, to: 22 * dir, period: 9600, easing: "ease-in-out" })
-            .child(
-              div()
-                .id(`${id}-ly`)
-                .relative()
-                .bg(CLEAR)
-                .loop("top", { from: -9 * dir, to: 9 * dir, period: 6700, easing: "ease-in-out" })
-                .child(glyph)
-            )
-        );
-    };
-    return [
-      buildStar("orrery-binary-gold", ["*", "✦", "*", "+"], 1450, pal.binaryGold, true, 1),
-      buildStar("orrery-binary-blue", ["o", "◇", "o", "·"], 1820, pal.binaryBlue, false, -1),
-    ];
-  }
-
-  const now = simNow;
-  const gx = Math.cos((now / 9600) * Math.PI * 2) * rx;
-  const gy = Math.sin((now / 6700) * Math.PI * 2) * ry;
+  // True elliptical harmonic counter-orbit around the barycenter (stars never collide at (0,0)!)
+  const ang = (simNow / 9600) * Math.PI * 2;
+  const gx = Math.cos(ang) * rx;
+  const gy = Math.sin(ang) * ry;
 
   return [
+    div()
+      .id("orrery-binary-barycenter")
+      .absolute()
+      .left(cx - halfW)
+      .top(cy - halfH)
+      .opacity(0.32)
+      .font_family(MONO)
+      .text_size(fSmall)
+      .line_height(lhSmall)
+      .text_color(pal.starMid)
+      .bg(CLEAR)
+      .child("·"),
     div()
       .id("orrery-binary-gold")
       .absolute()
@@ -385,7 +483,7 @@ export function renderBinaryStarPair(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, s
       .font_bold()
       .text_color(pal.binaryGold)
       .bg(CLEAR)
-      .child("*"),
+      .frames(["*", "✦", "*", "+"], 1450),
     div()
       .id("orrery-binary-blue")
       .absolute()
@@ -396,7 +494,7 @@ export function renderBinaryStarPair(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, s
       .line_height(lhSmall)
       .text_color(pal.binaryBlue)
       .bg(CLEAR)
-      .child("o"),
+      .frames(["o", "◇", "o", "·"], 1820),
   ];
 }
 
@@ -407,18 +505,43 @@ export function renderPulsarBeacon(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
   const fSmall = Math.max(3.5, SMALL_FONT * z);
   const lhSmallNum = Math.max(4.5, 13 * z);
   const lhSmall = `${lhSmallNum.toFixed(2)}px`;
-  const halfW = 5 * fSmall * 0.3;
-  const halfH = lhSmallNum * 0.5;
+  const halfW = 7 * fSmall * 0.3;
+  const halfH = 3 * lhSmallNum * 0.5;
 
-  const glyph = div()
-    .id("orrery-pulsar-glyph")
-    .font_family(MONO)
-    .text_size(fSmall)
-    .line_height(lhSmall)
-    .text_color(pal.pulsar)
-    .bg(CLEAR)
-    .whitespace_nowrap()
-    .frames(["  ·  ", "  +  ", " -✦- ", "  +  ", "  ·  ", "  ·  "], 420);
+  // 3-row rotating twin-jet relativistic pulsar lighthouse (`/`, `|`, `\`, `─`)
+  const rows = [
+    [
+      {
+        id: "orrery-pulsar-r0",
+        frames: ["    /  ", "   |   ", "  \\    ", "       ", "    ·  ", "       "],
+        framesMs: 420,
+        color: pal.starCool,
+      },
+    ],
+    [
+      {
+        id: "orrery-pulsar-r1",
+        frames: ["  ·✦·  ", "  ·+·  ", "  ·✦·  ", " ─═✦═─ ", "  ·+·  ", "   ·   "],
+        framesMs: 420,
+        color: pal.pulsar,
+        bold: true,
+      },
+    ],
+    [
+      {
+        id: "orrery-pulsar-r2",
+        frames: ["  /    ", "   |   ", "    \\  ", "       ", "  ·    ", "       "],
+        framesMs: 420,
+        color: pal.starCool,
+      },
+    ],
+  ];
+
+  const art = renderSculpture("orrery-pulsar-art", rows, {
+    fontSize: fSmall,
+    lineHeight: lhSmall,
+    color: pal.pulsar,
+  });
 
   return div()
     .id("orrery-pulsar-beacon")
@@ -426,8 +549,8 @@ export function renderPulsarBeacon(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0) {
     .left(px - halfW)
     .top(py - halfH)
     .bg(CLEAR)
-    .loop("opacity", { from: 0.25, to: 0.85, period: 2520, easing: "ease-in-out" })
-    .child(glyph);
+    .loop("opacity", { from: 0.32, to: 0.90, period: 2520, easing: "ease-in-out" })
+    .child(art);
 }
 
 export function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, handlers = null, landmarkReact = null, simNow = Date.now()) {
@@ -463,7 +586,7 @@ export function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
     [
       { text: " ", color: pal.voidDeep },
       { text: "| ", color: pal.voidObeliskHi, bg },
-      { text: ":", color: awake ? "#d6fff6" : pal.voidRim, bg },
+      { text: ":", color: awake ? pal.voidTealGlow : pal.voidRim, bg },
       { text: " |", color: pal.voidObeliskMid, bg },
       { text: " ", color: pal.voidDeep },
     ],
@@ -478,7 +601,7 @@ export function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
       { text: "  ", color: pal.voidDeep },
       { text: ".", color: awake ? pal.voidTealHi : pal.voidDeep },
       awake
-        ? { text: "◈", color: "#d6fff6", bold: true }
+        ? { text: "◈", color: pal.voidTealGlow, bold: true }
         : {
             id: "orrery-obelisk-gap",
             text: "·",
@@ -505,7 +628,7 @@ export function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
     [
       { text: " ", color: pal.voidDeep },
       { text: "| ", color: pal.voidObeliskHi, bg },
-      { text: ":", color: awake ? "#d6fff6" : pal.voidRim, bg },
+      { text: ":", color: awake ? pal.voidTealGlow : pal.voidRim, bg },
       { text: " |", color: pal.voidObeliskMid, bg },
       { text: " ", color: pal.voidDeep },
     ],
@@ -549,7 +672,7 @@ export function renderObeliskHalo(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, hand
   // 2 orbiting geometric shards flanking the fractured monolith — native 60/120Hz `.loop` when calm!
   const speedScale = awake ? 0.38 : 1.0;
   const shardSpecs = [
-    { id: "orrery-obelisk-shard-0", rx: 46, ry: 22, dirX: 1, dirY: -1, periodX: 14200 * speedScale, periodY: 10800 * speedScale, color: awake ? "#d6fff6" : pal.voidBone },
+    { id: "orrery-obelisk-shard-0", rx: 46, ry: 22, dirX: 1, dirY: -1, periodX: 14200 * speedScale, periodY: 10800 * speedScale, color: awake ? pal.voidTealGlow : pal.voidBone },
     { id: "orrery-obelisk-shard-1", rx: 56, ry: 34, dirX: -1, dirY: 1, periodX: 17600 * speedScale, periodY: 12900 * speedScale, color: awake ? pal.voidTealHi : pal.voidRim },
   ];
 

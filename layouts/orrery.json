@@ -14,7 +14,6 @@
   "preview": "layouts/orrery.svg",
   "toast": "orrery-toast",
   "terminal_menu": "orrery-menu",
-  "divider": { "width": 1, "color": "border" },
   "children": [
     {
       "id": "cosmos",
@@ -48,6 +47,7 @@
           "type": "row",
           "size": { "weight": 1 },
           "background": "background",
+          "divider": { "width": 1, "color": "border" },
           "children": [
             {
               "id": "main",

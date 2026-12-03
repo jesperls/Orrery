@@ -12,7 +12,7 @@
 
 import { div } from "gpui-kit";
 import { v_flex } from "gpui-base";
-import { MONO } from "./ascii.js";
+import { CLEAR, MONO } from "./ascii.js";
 import {
   COSMIC_LANDMARKS,
   FONT_SIZE,
@@ -211,35 +211,68 @@ export function renderCosmos({
 
   const planetCullPad = 260 * z + 180;
   if (spaceList.length === 0) {
-    const ucW = Math.max(110, Math.round(240 * z));
+    const ucW = Math.max(130, Math.round(280 * z));
+    const fEmpty = Math.max(4, FONT_SIZE * z);
+    const lhEmpty = `${Math.max(5.5, 16 * z).toFixed(2)}px`;
+    const compassRose = div()
+      .id("orrery-uncharted-rose")
+      .bg(CLEAR)
+      .loop("opacity", { from: 0.45, to: 0.92, period: 4200, easing: "ease-in-out" })
+      .child(
+        v_flex()
+          .items_center()
+          .bg(CLEAR)
+          .child(
+            div()
+              .font_family(MONO)
+              .text_size(fEmpty)
+              .line_height(lhEmpty)
+              .text_color(pal.ringMid)
+              .child("  .─+─.  ")
+          )
+          .child(
+            div()
+              .font_family(MONO)
+              .text_size(fEmpty)
+              .line_height(lhEmpty)
+              .text_color(pal.accent)
+              .font_bold()
+              .child("· ( ✦ ) ·")
+          )
+          .child(
+            div()
+              .font_family(MONO)
+              .text_size(fEmpty)
+              .line_height(lhEmpty)
+              .text_color(pal.ringMid)
+              .child("  '─+─'  ")
+          )
+      );
     children.push(
       v_flex()
         .id("orrery-uncharted")
         .absolute()
         .left(Math.round(focalCenter.x - ucW / 2))
-        .top(Math.round(focalCenter.y - 36 * z))
+        .top(Math.round(focalCenter.y - 48 * z))
         .w(ucW)
         .items_center()
-        .gap(Math.max(2, Math.round(4 * z)))
-        .bg(pal.canvas)
-        .child(
-          div()
-            .font_family(MONO)
-            .text_size(Math.max(4, FONT_SIZE * z))
-            .line_height(`${Math.max(5.5, 16 * z).toFixed(2)}px`)
-            .text_color(pal.starMid)
-            .child("·  +  ·")
-        )
+        .gap(Math.max(3, Math.round(6 * z)))
+        .bg(CLEAR)
+        .child(compassRose)
         .child(
           div()
             .font_family(MONO)
             .text_size(Math.max(4, SMALL_FONT * z))
             .line_height(`${Math.max(5.5, 14 * z).toFixed(2)}px`)
             .text_color(pal.muted)
+            .bg(pal.canvas)
+            .px(Math.max(3, Math.round(6 * z)))
             .child("no spaces yet · right-click to begin")
         )
     );
   } else {
+    // Hoist actively dragged planetoid to the end of Layer 2 so it floats cleanly above sibling spaces!
+    const draggedPlanetNodes = [];
     for (let i = 0; i < spaceList.length; i++) {
       const sp = spaceList[i];
       const pos = positions[i];
@@ -269,9 +302,15 @@ export function renderCosmos({
         handlers,
         singleSpace: spaceList.length === 1,
         z,
+        simNow,
       });
-      for (const node of planetNodes) children.push(node);
+      if (isDragging) {
+        for (const node of planetNodes) draggedPlanetNodes.push(node);
+      } else {
+        for (const node of planetNodes) children.push(node);
+      }
     }
+    for (const node of draggedPlanetNodes) children.push(node);
   }
 
   // LAYER 3: Continuously Orbiting Agent Spacecraft & Sub-Agent Probes
@@ -289,7 +328,7 @@ export function renderCosmos({
     for (let k = 0; k < spAgents.length; k++) {
       const ag = spAgents[k];
       const isOpen = isAddressOpen(openWindowAddrs, ag.address) || (focusedAddr && focusedAddr === ag.address);
-      children.push(renderAgentCraft(ag, k, centerPos, Boolean(isOpen), pal, handlers, z));
+      children.push(renderAgentCraft(ag, k, centerPos, Boolean(isOpen), pal, handlers, z, simNow));
     }
   }
 
@@ -307,12 +346,13 @@ export function renderCosmos({
     ) {
       continue;
     }
-    children.push(renderSubAgentProbe(sub, s, centerPos, pal, handlers, z));
+    children.push(renderSubAgentProbe(sub, s, centerPos, pal, handlers, z, simNow));
   }
 
-  // LAYER 4: Physical Floating Scratchpad Note Slates in Space
+  // LAYER 4: Physical Floating Scratchpad Note Slates in Space (dragged note hoisted on top!)
   const noteCullW = 220 * z + 60;
   const noteCullH = 140 * z + 60;
+  let draggedNoteNode = null;
   for (let nIdx = 0; nIdx < noteList.length; nIdx++) {
     const note = noteList[nIdx];
     const isDragging = Boolean(draggingNoteId && note.id && draggingNoteId === note.id);
@@ -321,8 +361,14 @@ export function renderCosmos({
     if (!isDragging && (nx < -noteCullW || nx > width + 60 || ny < -noteCullH || ny > height + 60)) {
       continue;
     }
-    children.push(renderNoteObject(note, nIdx, fgX, fgY, pal, handlers, draggingNoteId, z));
+    const noteNode = renderNoteObject(note, nIdx, fgX, fgY, pal, handlers, draggingNoteId, z);
+    if (isDragging) {
+      draggedNoteNode = noteNode;
+    } else {
+      children.push(noteNode);
+    }
   }
+  if (draggedNoteNode) children.push(draggedNoteNode);
 
   // LAYER 5: Scaled World-Space Window Objects (ONLY when suspended/zoomed/dragging)
   for (const winObj of worldWinList) {

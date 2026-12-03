@@ -69,7 +69,12 @@ export const DARK_PAL = {
   facetHi: "#7f92b3",
   facetMid: "#4a5975",
   facetShade: "#273347",
-  // Collar & UI
+  // Collar & UI (aligned 1:1 with themes/orrery.json)
+  background: "#080c16",
+  chrome: "#0c1220",
+  surface: "#0e1526",
+  hover: "#1c2b47",
+  foreground: "#ebe6dc",
   accent: "#e8aa4c",
   title: "#ebe6dc",
   titleActive: "#f4c574",
@@ -81,7 +86,7 @@ export const DARK_PAL = {
   remote: "#82add4",
   collarBg: "#050810e6",
   collarBorder: "#21304a",
-  collarHover: "#152038",
+  collarHover: "#1c2b47",
   // Agent Spacecraft
   working: "#e8aa4c",
   workingHi: "#ffe296",
@@ -92,7 +97,7 @@ export const DARK_PAL = {
   done: "#5ad6ba",
   doneHi: "#94f2db",
   doneBg: "#0a1f1be6",
-  idle: "#8f9bb3",
+  idle: "#727f99",
   idleHi: "#c2cbdb",
   idleBg: "#0c1220e0",
   openTag: "#5ad6ba",
@@ -113,13 +118,14 @@ export const DARK_PAL = {
   voidDreadHi: "#e8545c",
   voidTeal: "#2d6e6c",
   voidTealHi: "#4ea39e",
+  voidTealGlow: "#d6fff6",
   voidObeliskHi: "#6d6687",
   voidObeliskMid: "#3e3759",
   // Multi-Machine Star-System Relay Markers
-  machineConnected: "#5fd4b8",
-  machineLoading: "#e8a849",
-  machineLogin: "#f06449",
-  machineOffline: "#4d5870",
+  machineConnected: "#5ad6ba",
+  machineLoading: "#e8aa4c",
+  machineLogin: "#f06850",
+  machineOffline: "#54627d",
   machineBg: "#080d18e6",
 };
 
@@ -134,15 +140,49 @@ export function withAlpha(hex, aa) {
 export function resolvePalette(theme) {
   const base = DARK_PAL;
   if (!theme || typeof theme !== "object") return base;
+  const canvas = safeHex(theme.canvas, base.canvas);
+  const background = safeHex(theme.background, base.background);
+  const chrome = safeHex(theme.chrome, base.chrome);
+  const surface = safeHex(theme.surface, base.surface);
+  const hover = safeHex(theme.hover, base.hover);
+  const foreground = safeHex(theme.foreground, base.foreground);
+  const muted = safeHex(theme.muted, base.muted);
+  const dim = safeHex(theme.dim, base.dim);
+  const idle = safeHex(theme.idle || theme.muted, base.idle);
+  const accent = safeHex(theme.accent, base.accent);
+  const working = safeHex(theme.working || theme.accent, base.working);
+  const blocked = safeHex(theme.blocked, base.blocked);
+  const done = safeHex(theme.done, base.done);
+  const border = safeHex(theme.border, base.collarBorder);
   return {
     ...base,
-    canvas: safeHex(theme.canvas, base.canvas),
-    accent: safeHex(theme.accent, base.accent),
-    working: safeHex(theme.working || theme.accent, base.working),
-    blocked: safeHex(theme.blocked, base.blocked),
-    done: safeHex(theme.done, base.done),
-    collarBg: withAlpha(safeHex(theme.canvas, base.canvas), "E4"),
-    collarBorder: safeHex(theme.border, base.collarBorder),
+    canvas,
+    background,
+    chrome,
+    surface,
+    hover,
+    foreground,
+    title: foreground,
+    titleActive: accent,
+    branch: done,
+    dirty: accent,
+    tabActive: accent,
+    openTag: done,
+    muted,
+    dim,
+    idle,
+    accent,
+    working,
+    blocked,
+    done,
+    collarBg: withAlpha(canvas, "E4"),
+    collarBorder: border,
+    collarHover: hover,
+    machineConnected: done,
+    machineLoading: working,
+    machineLogin: blocked,
+    machineOffline: dim,
+    machineBg: withAlpha(background, "E8"),
   };
 }
 

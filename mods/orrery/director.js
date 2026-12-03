@@ -208,12 +208,39 @@ function pickSingularityWaypoint({ vpW, vpH, camX, camY, z = 1.0, planetCenters 
   return best || { x: Math.round(worldLeft + worldW * 0.76), y: Math.round(worldTop + worldH * 0.22) };
 }
 
+// Home-viewport celestial hazards (Binary Star Pair & Pulsar Beacon) so impacts happen right in normal view!
+const HOME_HAZARDS = [
+  { id: "binary-star", x: 864, y: 110, radius: 42 },
+  { id: "pulsar", x: 768, y: 820, radius: 36 },
+];
+
+const MICRO_SCAR_KINDS = new Set(["skirmish-hit", "shield-glint", "dust-wake"]);
+
+function segmentHitsCircle(x0, y0, x1, y1, cx, cy, r) {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-6) {
+    return (x0 - cx) * (x0 - cx) + (y0 - cy) * (y0 - cy) <= r * r;
+  }
+  const t = Math.max(0, Math.min(1, ((cx - x0) * dx + (cy - y0) * dy) / lenSq));
+  const px = x0 + dx * t;
+  const py = y0 + dy * t;
+  return (px - cx) * (px - cx) + (py - cy) * (py - cy) <= r * r;
+}
+
+function pointInEllipse(px, py, cx, cy, rx, ry) {
+  const nx = (px - cx) / Math.max(1, rx);
+  const ny = (py - cy) / Math.max(1, ry);
+  return nx * nx + ny * ny <= 1;
+}
+
 export function createCosmicDirector() {
   let seq = 1;
   let lastMajorKind = "";
   let lastLeviathanVariant = -1;
   let lastEncounterKind = "";
-  let lastTickAt = 0;
+  let lastWallAt = 0;
   const events = [];
   const bodies = [];
   const scars = [];
@@ -222,35 +249,47 @@ export function createCosmicDirector() {
   let leviathan = null;
   let lastTickCtx = { vpW: 1600, vpH: 1000, camX: 0, camY: 0, z: 1.0, planetCenters: [], openRects: [], hasBlocked: false };
 
+  // Monotonic simulation clock (immune to Focus Mode pauses, drags, and OS sleep!)
   const now0 = Date.now();
   let simNow = now0;
   // Balanced initial timers: serene opening, life awakens organically without clutter
-  let nextMajorAt = now0 + randInt(7500, 13000);
-  let nextAmbientAt = now0 + randInt(11000, 19000);
-  let nextStarAt = now0 + randInt(10000, 18000);
-  let nextCometAt = now0 + randInt(18000, 32000);
-  let nextLeviathanAt = now0 + randInt(32000, 54000);
-  let nextDrifterAt = now0 + randInt(8500, 15000);
-  let nextEncounterAt = now0 + randInt(24000, 42000);
+  let nextMajorAt = simNow + randInt(7500, 13000);
+  let nextAmbientAt = simNow + randInt(11000, 19000);
+  let nextStarAt = simNow + randInt(10000, 18000);
+  let nextCometAt = simNow + randInt(18000, 32000);
+  let nextLeviathanAt = simNow + randInt(34000, 56000);
+  let nextDrifterAt = simNow + randInt(8500, 15000);
+  let nextEncounterAt = simNow + randInt(20000, 36000);
+  let nextCourierAt = simNow + randInt(26000, 44000);
 
   // Wandering Singularity (heavy gravitational predator in pure world coordinates)
   let singularity = null;
-  let nextBhMoveAt = now0 + randInt(18000, 28000);
+  let nextBhMoveAt = simNow + randInt(18000, 28000);
   let bodiesSeeded = false;
 
-  function addScar(kind, x, y, now, opts = {}) {
-    if (typeof now === "number" && now > simNow) simNow = now;
-    if (scars.length >= 6) scars.shift();
+  function addScar(kind, x, y, now = simNow, opts = {}) {
+    const ts = typeof now === "number" ? now : simNow;
+    const isMicro = MICRO_SCAR_KINDS.has(kind);
+    const cap = isMicro ? 8 : 6;
+    let count = 0;
+    let oldestIdx = -1;
+    for (let i = 0; i < scars.length; i++) {
+      if (MICRO_SCAR_KINDS.has(scars[i].kind) === isMicro) {
+        count++;
+        if (oldestIdx < 0) oldestIdx = i;
+      }
+    }
+    if (count >= cap && oldestIdx >= 0) {
+      scars.splice(oldestIdx, 1);
+    }
     scars.push({
       id: seq++,
       kind,
       x: Math.round(x),
       y: Math.round(y),
-      createdAt: now,
-      endsAt: now + (opts.durationMs || 2400),
-      color: opts.color || "",
+      createdAt: ts,
+      endsAt: ts + (opts.durationMs || 2400),
       variant: opts.variant ?? 0,
-      maxRadius: opts.maxRadius || 120,
     });
   }
 
@@ -412,8 +451,22 @@ export function createCosmicDirector() {
     const y = fromTop
       ? worldTop + randRange(worldH * 0.08, worldH * 0.48)
       : worldTop + randRange(worldH * 0.55, worldH * 0.88);
-    const vx = (fromLeft ? 1 : -1) * randRange(145, 225);
-    const vy = (fromTop ? 1 : -1) * randRange(34, 88);
+    let vx = (fromLeft ? 1 : -1) * randRange(145, 225);
+    let vy = (fromTop ? 1 : -1) * randRange(34, 88);
+
+    // Bias ~65% of comets to skim 130–210px past the Singularity for real curved gravitational slingshots!
+    if (singularity && Math.random() < 0.65) {
+      const aimOff = (Math.random() < 0.5 ? 1 : -1) * randRange(130, 210);
+      const tx = singularity.curX + randRange(-40, 40);
+      const ty = singularity.curY + aimOff;
+      const dx = tx - x;
+      const dy = ty - y;
+      const dist = Math.max(1, Math.hypot(dx, dy));
+      const spd = randRange(168, 225);
+      vx = (dx / dist) * spd;
+      vy = (dy / dist) * spd;
+    }
+
     bodies.push({
       id: seq++,
       kind: "comet",
@@ -428,7 +481,7 @@ export function createCosmicDirector() {
       lastWakeAt: 0,
       trail: [],
       spawnedAt: now,
-      endsAt: now + randInt(7500, 11500),
+      endsAt: now + randInt(8000, 12500),
       fadeInMs: 220,
       spinPeriod: 240,
     });
@@ -451,9 +504,12 @@ export function createCosmicDirector() {
     const startX = fromLeft ? worldLeft - 280 : worldLeft + worldW + 280;
     const baseY = worldTop + randRange(worldH * 0.16, worldH * 0.82);
     const dir = fromLeft ? 1 : -1;
-    const speed = variant === 2 ? randRange(32, 42) : variant === 1 ? randRange(44, 58) : randRange(38, 50);
+    // Scale Leviathan pace gently when zoomed out so it crosses within ~55s instead of locking out encounters for 3min
+    const zoomPace = Math.max(1, Math.min(2.6, worldW / 1800));
+    const speed =
+      (variant === 2 ? randRange(32, 42) : variant === 1 ? randRange(44, 58) : randRange(38, 50)) * zoomPace;
     const travel = worldW + 660;
-    const durationMs = Math.round((travel / speed) * 1000);
+    const durationMs = Math.min(62000, Math.round((travel / speed) * 1000));
     const segments = [];
     for (let i = 0; i < segCount; i++) {
       segments.push({ x: startX - dir * i * segSpacing, y: baseY });
@@ -704,8 +760,14 @@ export function createCosmicDirector() {
 
     if (kind === "wraith") {
       const fromLeft = Math.random() < 0.5;
-      const startX = Math.round(fromLeft ? worldLeft + worldW * randRange(0.06, 0.28) : worldLeft + worldW * randRange(0.72, 0.94));
-      const startY = Math.round(worldTop + worldH * randRange(0.14, 0.84));
+      const startX =
+        typeof ctx.originX === "number"
+          ? Math.round(ctx.originX)
+          : Math.round(fromLeft ? worldLeft + worldW * randRange(0.06, 0.28) : worldLeft + worldW * randRange(0.72, 0.94));
+      const startY =
+        typeof ctx.originY === "number"
+          ? Math.round(ctx.originY)
+          : Math.round(worldTop + worldH * randRange(0.14, 0.84));
       const dx = Math.round((fromLeft ? 1 : -1) * randRange(240, 420));
       const dy = Math.round(randRange(-90, 90));
       const fadeInMs = 2200;
@@ -737,20 +799,23 @@ export function createCosmicDirector() {
 
     if (kind === "phantom") {
       // Rotating non-Euclidean geometric Gravity Ghost — gently tugs shards, dissolves into dust on hover!
-      const spot = pickOpenSpot({
-        vpW,
-        vpH,
-        camX,
-        camY,
-        z,
-        planetCenters,
-        openRects,
-        activeEvents: events,
-        marginX: 140,
-        marginTop: 90,
-        marginBottom: 115,
-        clearance: 185,
-      });
+      const spot =
+        typeof ctx.originX === "number" && typeof ctx.originY === "number"
+          ? { x: Math.round(ctx.originX), y: Math.round(ctx.originY) }
+          : pickOpenSpot({
+              vpW,
+              vpH,
+              camX,
+              camY,
+              z,
+              planetCenters,
+              openRects,
+              activeEvents: events,
+              marginX: 140,
+              marginTop: 90,
+              marginBottom: 115,
+              clearance: 185,
+            });
       const dx = Math.round(randRange(-38, 38));
       const dy = Math.round(randRange(-26, 26));
       const fadeInMs = 1500;
@@ -865,24 +930,28 @@ export function createCosmicDirector() {
   }
 
   // Interactive: hover directly over a Void Eye, Rift, Tendril, or Gravity Ghost -> startles/recoils it!
-  function dismissEvent(evId, now = Date.now()) {
+  function dismissEvent(evId) {
     const ev = events.find((e) => e.id === evId);
     if (!ev || ev.phase === "exit" || ev.scared) return false;
     if (ev.kind !== "eye" && ev.kind !== "tear" && ev.kind !== "tendril" && ev.kind !== "phantom") return false;
-    if (typeof now === "number" && now > simNow) simNow = now;
+    const now = simNow;
     ev.scared = true;
     if (ev.kind === "eye") {
-      // Brief 180ms wide flinch ("it knows you saw it"), then snaps shut into ash!
+      // Keep phase === "active" during the 180ms wide-eyed caught flinch so it plays at full opacity before shutting!
       ev.flinchUntil = now + 180;
-      ev.phase = "exit";
+      ev.phase = "active";
       ev.exitAt = now + 180;
       ev.fadeOutMs = 460;
-      ev.endsAt = now + 680;
+      ev.endsAt = now + 660;
     } else if (ev.kind === "tendril") {
+      // Snapshot current extension fraction so hovering mid-extension retracts smoothly instead of teleporting forward!
+      const curP =
+        now > ev.activeAt ? easeInOut((now - ev.activeAt) / Math.max(1, ev.moveMs)) : 0;
+      ev.retractFromP = Math.max(0.05, Math.min(1, curP));
       ev.phase = "exit";
       ev.exitAt = now;
-      ev.fadeOutMs = 750;
-      ev.endsAt = now + 780;
+      ev.fadeOutMs = Math.max(320, Math.round(750 * ev.retractFromP));
+      ev.endsAt = now + ev.fadeOutMs + 40;
     } else if (ev.kind === "phantom") {
       // Gravity Ghost collapses into a crisp geometric rune-shatter + 2 drifting teal shards!
       ev.phase = "exit";
@@ -904,10 +973,11 @@ export function createCosmicDirector() {
   }
 
   // Interactive: click physical drifting bodies — EVERY body type has its own bespoke reaction!
-  function shatterBody(bodyId, now = Date.now()) {
+  function shatterBody(bodyId) {
     const idx = bodies.findIndex((b) => b.id === bodyId);
     if (idx < 0) return false;
     const b = bodies[idx];
+    const now = simNow;
 
     // Void Lantern / Ghost Probe: DOES NOT shatter! Ignites its beacon, boosts away from the Singularity & scares Eyes!
     if (b.kind === "lantern") {
@@ -990,8 +1060,9 @@ export function createCosmicDirector() {
   }
 
   // Interactive: click the Wandering Singularity -> relativistic twin polar jets, eye snap, gravity yank & overcharge rift!
-  function interactSingularity(now = Date.now()) {
+  function interactSingularity() {
     if (!singularity) return false;
+    const now = simNow;
     singularity.flareUntil = now + 2400;
     singularity.eyeUntil = now + 2200;
     singularity.charge = Math.min(1, (singularity.charge || 0) + 0.42);
@@ -1025,8 +1096,9 @@ export function createCosmicDirector() {
   }
 
   // Interactive: click the Abyssal Leviathan -> startles the beast with a speed-whip shudder & dark abyssal ink plume!
-  function interactLeviathan(now = Date.now()) {
+  function interactLeviathan() {
     if (!leviathan || !Array.isArray(leviathan.segments) || leviathan.segments.length === 0) return false;
+    const now = simNow;
     leviathan.shudderUntil = now + 2200;
     const head = leviathan.segments[0];
     addScar("abyss-ink", head.x - leviathan.dir * 26, head.y, now, {
@@ -1048,20 +1120,18 @@ export function createCosmicDirector() {
   }
 
   // Interactive: click the Obelisk or any of the 6 Outer Dark Landmarks — EVERY ONE has its own bespoke effect!
-  function resonateLandmark(landmarkIdOrX, wxOrY, wyOrNow, maybeNow) {
+  function resonateLandmark(landmarkIdOrX, wxOrY, wyOrNow) {
     let landmarkId = "obelisk";
     let wx = 0;
     let wy = 0;
-    let now = Date.now();
+    const now = simNow;
     if (typeof landmarkIdOrX === "string") {
       landmarkId = landmarkIdOrX;
       wx = wxOrY;
       wy = wyOrNow;
-      if (typeof maybeNow === "number") now = maybeNow;
     } else {
       wx = landmarkIdOrX;
       wy = wxOrY;
-      if (typeof wyOrNow === "number") now = wyOrNow;
     }
     if (typeof wx !== "number" || typeof wy !== "number") return false;
     landmarkReact[landmarkId] = now + 2800;
@@ -1142,9 +1212,9 @@ export function createCosmicDirector() {
           vy: randRange(22, 42),
         });
       } else if (!events.some((e) => e.kind === "wraith")) {
-        spawnEvent("wraith", now, lastTickCtx);
+        spawnEvent("wraith", now, { ...lastTickCtx, originX: wx, originY: wy + 12 });
       } else if (!events.some((e) => e.kind === "phantom")) {
-        spawnEvent("phantom", now, lastTickCtx);
+        spawnEvent("phantom", now, { ...lastTickCtx, originX: wx, originY: wy + 16 });
       }
       return true;
     }
@@ -1186,11 +1256,12 @@ export function createCosmicDirector() {
     return true;
   }
 
-  // Reactive: agent `working -> done` emits a teal shockwave that pushes drifters & heals nearby void scars
-  function triggerDoneRipple(wx, wy, now = Date.now()) {
+  // Reactive: agent `working -> done` emits a teal shockwave that pushes drifters, heals scars & dispatches an inter-space courier!
+  function triggerDoneRipple(wx, wy) {
     if (typeof wx !== "number" || typeof wy !== "number" || !Number.isFinite(wx) || !Number.isFinite(wy)) {
       return false;
     }
+    const now = simNow;
     addScar("done-ripple", wx, wy, now, { durationMs: 1750 });
     for (const b of bodies) {
       const dx = b.x - wx;
@@ -1209,6 +1280,64 @@ export function createCosmicDirector() {
         scars.splice(i, 1);
       }
     }
+    // Dispatch an inter-Space courier spark if another Space planetoid exists!
+    const pcs = lastTickCtx.planetCenters || [];
+    if (pcs.length >= 2 && !encounters.some((e) => e.kind === "courier")) {
+      const dest = pcs.find((p) => p && Math.hypot(p.x - wx, p.y - wy) > 180) || null;
+      if (dest) {
+        spawnCourier(now, { x: wx, y: wy, orbitRx: 145, orbitRy: 95 }, dest);
+      }
+    }
+    return true;
+  }
+
+  function spawnCourier(now, fromP, toP) {
+    if (!fromP || !toP) return false;
+    const dx = toP.x - fromP.x;
+    const dy = toP.y - fromP.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 160) return false;
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const startX = fromP.x + ux * ((fromP.orbitRx || 140) * 0.85);
+    const startY = fromP.y + uy * ((fromP.orbitRy || 95) * 0.85);
+    const endX = toP.x - ux * ((toP.orbitRx || 140) * 0.85);
+    const endY = toP.y - uy * ((toP.orbitRy || 95) * 0.85);
+    const arcDist = Math.hypot(endX - startX, endY - startY);
+    const durationMs = Math.max(3200, Math.min(7200, Math.round((arcDist / 118) * 1000)));
+    const bend = (Math.random() < 0.5 ? 1 : -1) * Math.min(110, arcDist * 0.22);
+    encounters.push({
+      id: seq++,
+      kind: "courier",
+      cx: (startX + endX) * 0.5,
+      cy: (startY + endY) * 0.5,
+      startX,
+      startY,
+      endX,
+      endY,
+      ctrlX: (startX + endX) * 0.5 - uy * bend,
+      ctrlY: (startY + endY) * 0.5 + ux * bend,
+      ships: [
+        {
+          id: seq++,
+          faction: "courier",
+          role: "courier",
+          x: startX,
+          y: startY,
+          vx: ux * 95,
+          vy: uy * 95,
+          hp: 2,
+          dead: false,
+          hitUntil: 0,
+          nextFireAt: now + 999999,
+          trail: [],
+        },
+      ],
+      bolts: [],
+      beams: [],
+      spawnedAt: now,
+      endsAt: now + durationMs,
+    });
     return true;
   }
 
@@ -1221,39 +1350,135 @@ export function createCosmicDirector() {
     const worldH = vpH * invZ;
 
     if (kind === "meteor-stream") {
-      // 2–3 small fast tumbling meteors streaking across an open lane (can hit derelicts, asteroids, or landmarks!)
+      // 2–3 fast fiery tumbling meteors purposefully aimed toward drifters, derelicts, planetoid rings, or home hazards!
       const fromLeft = Math.random() < 0.5;
-      const startX = fromLeft ? worldLeft - 50 : worldLeft + worldW + 50;
-      const startY = worldTop + randRange(worldH * 0.14, worldH * 0.78);
-      const baseVx = (fromLeft ? 1 : -1) * randRange(58, 86);
-      const baseVy = randRange(-26, 26);
+      const startX = fromLeft ? worldLeft - 60 : worldLeft + worldW + 60;
+      const startY = worldTop + randRange(worldH * 0.14, worldH * 0.80);
+
+      // Pick a real in-view target (drifter/derelict, home hazard, or Space perimeter) so impacts actually happen!
+      const targets = [];
+      for (const b of bodies) {
+        if (
+          b &&
+          b.kind !== "shard" &&
+          b.kind !== "comet" &&
+          b.x > worldLeft + 80 &&
+          b.x < worldLeft + worldW - 80 &&
+          b.y > worldTop + 60 &&
+          b.y < worldTop + worldH - 60
+        ) {
+          targets.push({ x: b.x + b.vx * 2.2, y: b.y + b.vy * 2.2, weight: 3.2 });
+        }
+      }
+      for (const hz of HOME_HAZARDS) {
+        if (hz.x > worldLeft + 40 && hz.x < worldLeft + worldW - 40 && hz.y > worldTop + 40 && hz.y < worldTop + worldH - 40) {
+          targets.push({ x: hz.x, y: hz.y, weight: 2.0 });
+        }
+      }
+      for (const p of planetCenters) {
+        if (p && p.x > worldLeft + 60 && p.x < worldLeft + worldW - 60) {
+          const edgeAng = fromLeft ? Math.PI + randRange(-0.6, 0.6) : randRange(-0.6, 0.6);
+          targets.push({
+            x: p.x + Math.cos(edgeAng) * ((p.orbitRx || 150) + 12),
+            y: p.y + Math.sin(edgeAng) * ((p.orbitRy || 100) + 12),
+            weight: 1.8,
+          });
+        }
+      }
+
+      let baseVx = (fromLeft ? 1 : -1) * randRange(98, 136);
+      let baseVy = randRange(-30, 30);
+      if (targets.length > 0 && Math.random() < 0.82) {
+        const chosenT = pickWeighted(targets.map((t) => ({ value: t, weight: t.weight })));
+        const dx = chosenT.x - startX;
+        const dy = chosenT.y - startY;
+        const dist = Math.max(1, Math.hypot(dx, dy));
+        const spd = randRange(102, 138);
+        baseVx = (dx / dist) * spd;
+        baseVy = (dy / dist) * spd;
+      }
+
       const count = randInt(2, 3);
       for (let i = 0; i < count; i++) {
-        if (bodies.length >= 10) break;
+        if (bodies.length >= 11) break;
+        const scatter = i === 0 ? 0.04 : 0.14;
+        const ang = Math.atan2(baseVy, baseVx) + randRange(-scatter, scatter);
+        const spd = Math.hypot(baseVx, baseVy) + randRange(-10, 12);
         bodies.push({
           id: seq++,
           kind: "asteroid",
+          isMeteor: true,
           variant: randInt(1, 4),
-          x: startX - (fromLeft ? 1 : -1) * i * randRange(52, 84),
-          y: startY + randRange(-42, 42),
-          vx: baseVx + randRange(-8, 8),
-          vy: baseVy + randRange(-8, 8),
+          x: startX - Math.cos(ang) * i * randRange(58, 92),
+          y: startY - Math.sin(ang) * i * randRange(24, 48) + randRange(-26, 26),
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
           radius: 17,
           corrupted: false,
           lastPulseAt: 0,
           trail: [],
           spawnedAt: now,
-          endsAt: now + randInt(14000, 20000),
-          fadeInMs: 360,
-          spinPeriod: randInt(520, 860),
+          endsAt: now + randInt(12000, 18000),
+          fadeInMs: 260,
+          spinPeriod: randInt(420, 740),
         });
       }
       return true;
     }
 
-    if (kind === "skirmish") {
-      // Distant micro-skirmish: 1–2 Orbital Patrol craft vs. 1–2 Void Raiders circling & trading tracer fire
-      const spot = pickOpenSpot({
+    if (kind === "salvage") {
+      // Quiet brass Salvage Tug harvesting floating shards or inspecting a derelict
+      const targetBody =
+        bodies.find(
+          (b) =>
+            (b.kind === "derelict" || b.kind === "shard") &&
+            b.x > worldLeft + 90 &&
+            b.x < worldLeft + worldW - 90 &&
+            b.y > worldTop + 80 &&
+            b.y < worldTop + worldH - 80
+        ) || null;
+      if (!targetBody) return false;
+      const fromLeft = targetBody.x < worldLeft + worldW * 0.5;
+      const startX = fromLeft ? worldLeft - 45 : worldLeft + worldW + 45;
+      const startY = Math.max(worldTop + 70, Math.min(worldTop + worldH - 70, targetBody.y + randRange(-90, 90)));
+      encounters.push({
+        id: seq++,
+        kind: "salvage",
+        cx: targetBody.x,
+        cy: targetBody.y,
+        targetBodyId: targetBody.id,
+        exitX: fromLeft ? worldLeft - 90 : worldLeft + worldW + 90,
+        exitY: startY,
+        orbitDir: Math.random() < 0.5 ? 1 : -1,
+        ships: [
+          {
+            id: seq++,
+            faction: "salvage",
+            role: "tug",
+            x: startX,
+            y: startY,
+            vx: (fromLeft ? 1 : -1) * 48,
+            vy: 0,
+            hp: 4,
+            dead: false,
+            hitUntil: 0,
+            nextFireAt: now + 999999,
+            harvestUntil: 0,
+            trail: [],
+          },
+        ],
+        bolts: [],
+        beams: [],
+        spawnedAt: now,
+        endsAt: now + randInt(13000, 17500),
+      });
+      return true;
+    }
+
+    if (kind === "convoy") {
+      // Armored Freighter + Patrol Escort crossing a peripheral lane; Void Raiders tear in mid-transit!
+      const fromLeft = Math.random() < 0.5;
+      const laneSpot = pickOpenSpot({
         vpW,
         vpH,
         camX,
@@ -1263,53 +1488,233 @@ export function createCosmicDirector() {
         openRects,
         activeEvents: events,
         marginX: 160,
-        marginTop: 110,
-        marginBottom: 130,
-        clearance: 210,
+        marginTop: 100,
+        marginBottom: 120,
+        clearance: 195,
       });
+      const dir = fromLeft ? 1 : -1;
+      const startX = Math.max(worldLeft + 40, Math.min(worldLeft + worldW - 40, laneSpot.x - dir * 180));
+      const laneY = laneSpot.y;
       const encId = seq++;
-      const durationMs = randInt(13500, 19500);
       const ships = [
         {
           id: seq++,
           faction: "patrol",
-          x: spot.x - 68,
-          y: spot.y - 24,
-          vx: 38,
-          vy: 14,
+          role: "freighter",
+          x: startX,
+          y: laneY,
+          vx: dir * 32,
+          vy: 0,
+          hp: 5,
+          dead: false,
+          hitUntil: 0,
+          nextFireAt: now + 999999,
+          trail: [],
+        },
+        {
+          id: seq++,
+          faction: "patrol",
+          role: "escort",
+          x: startX + dir * 48,
+          y: laneY - 26,
+          vx: dir * 36,
+          vy: 4,
           hp: 3,
           dead: false,
           hitUntil: 0,
-          nextFireAt: now + randInt(900, 1600),
+          nextFireAt: now + randInt(900, 1500),
+          trail: [],
+        },
+      ];
+      if (Math.random() < 0.5) {
+        ships.push({
+          id: seq++,
+          faction: "patrol",
+          role: "escort",
+          x: startX - dir * 44,
+          y: laneY + 26,
+          vx: dir * 34,
+          vy: -4,
+          hp: 2,
+          dead: false,
+          hitUntil: 0,
+          nextFireAt: now + randInt(1200, 1900),
+          trail: [],
+        });
+      }
+      encounters.push({
+        id: encId,
+        kind: "convoy",
+        dir,
+        cx: laneSpot.x,
+        cy: laneY,
+        orbitDir: Math.random() < 0.5 ? 1 : -1,
+        ambushed: false,
+        ambushAt: now + randInt(2600, 4200),
+        ships,
+        bolts: [],
+        beams: [],
+        spawnedAt: now,
+        endsAt: now + randInt(17500, 23500),
+      });
+      return true;
+    }
+
+    if (kind === "duel") {
+      // Heavy Corvette Duel: Patrol Frigate + wingman vs Void Gunship + wingman
+      const spot = pickOpenSpot({
+        vpW,
+        vpH,
+        camX,
+        camY,
+        z,
+        planetCenters,
+        openRects,
+        activeEvents: events,
+        marginX: 170,
+        marginTop: 110,
+        marginBottom: 130,
+        clearance: 215,
+      });
+      const orbitDir = Math.random() < 0.5 ? 1 : -1;
+      encounters.push({
+        id: seq++,
+        kind: "duel",
+        cx: spot.x,
+        cy: spot.y,
+        orbitDir,
+        ships: [
+          {
+            id: seq++,
+            faction: "patrol",
+            role: "flagship",
+            x: spot.x - 84,
+            y: spot.y - 18,
+            vx: 26,
+            vy: 14 * orbitDir,
+            hp: 6,
+            dead: false,
+            hitUntil: 0,
+            nextFireAt: now + randInt(800, 1400),
+            trail: [],
+          },
+          {
+            id: seq++,
+            faction: "patrol",
+            role: "wingman",
+            x: spot.x - 56,
+            y: spot.y - 52,
+            vx: 38,
+            vy: 18 * orbitDir,
+            hp: 2,
+            dead: false,
+            hitUntil: 0,
+            nextFireAt: now + randInt(1100, 1800),
+            trail: [],
+          },
+          {
+            id: seq++,
+            faction: "void",
+            role: "flagship",
+            x: spot.x + 84,
+            y: spot.y + 18,
+            vx: -26,
+            vy: -14 * orbitDir,
+            hp: 6,
+            dead: false,
+            hitUntil: 0,
+            nextFireAt: now + randInt(950, 1600),
+            trail: [],
+          },
+          {
+            id: seq++,
+            faction: "void",
+            role: "wingman",
+            x: spot.x + 56,
+            y: spot.y + 52,
+            vx: -38,
+            vy: -18 * orbitDir,
+            hp: 2,
+            dead: false,
+            hitUntil: 0,
+            nextFireAt: now + randInt(1250, 2000),
+            trail: [],
+          },
+        ],
+        bolts: [],
+        beams: [],
+        spawnedAt: now,
+        endsAt: now + randInt(16500, 22500),
+      });
+      return true;
+    }
+
+    if (kind === "skirmish") {
+      // Micro-skirmish: 2–3 Orbital Patrol craft vs 2–3 Void Raiders genuinely counter-orbiting & trading fire!
+      const spot =
+        typeof ctx.originX === "number" && typeof ctx.originY === "number"
+          ? { x: Math.round(ctx.originX), y: Math.round(ctx.originY) }
+          : pickOpenSpot({
+              vpW,
+              vpH,
+              camX,
+              camY,
+              z,
+              planetCenters,
+              openRects,
+              activeEvents: events,
+              marginX: 160,
+              marginTop: 110,
+              marginBottom: 130,
+              clearance: 210,
+            });
+      const encId = seq++;
+      const durationMs = randInt(14000, 20000);
+      const orbitDir = Math.random() < 0.5 ? 1 : -1;
+      const ships = [
+        {
+          id: seq++,
+          faction: "patrol",
+          role: "fighter",
+          x: spot.x - 68,
+          y: spot.y - 24,
+          vx: 36,
+          vy: 20 * orbitDir,
+          hp: 3,
+          dead: false,
+          hitUntil: 0,
+          nextFireAt: now + randInt(750, 1350),
           trail: [],
         },
         {
           id: seq++,
           faction: "void",
+          role: "fighter",
           x: spot.x + 68,
           y: spot.y + 24,
-          vx: -38,
-          vy: -14,
+          vx: -36,
+          vy: -20 * orbitDir,
           hp: 3,
           dead: false,
           hitUntil: 0,
-          nextFireAt: now + randInt(1100, 1900),
+          nextFireAt: now + randInt(900, 1550),
           trail: [],
         },
       ];
-      if (Math.random() < 0.45) {
+      if (Math.random() < 0.6) {
         const extraFaction = Math.random() < 0.5 ? "patrol" : "void";
         ships.push({
           id: seq++,
           faction: extraFaction,
+          role: "fighter",
           x: spot.x + (extraFaction === "void" ? 86 : -86),
           y: spot.y - 44,
-          vx: extraFaction === "void" ? -32 : 32,
-          vy: 18,
+          vx: extraFaction === "void" ? -34 : 34,
+          vy: 18 * orbitDir,
           hp: 2,
           dead: false,
           hitUntil: 0,
-          nextFireAt: now + randInt(1400, 2300),
+          nextFireAt: now + randInt(1100, 1900),
           trail: [],
         });
       }
@@ -1318,8 +1723,10 @@ export function createCosmicDirector() {
         kind: "skirmish",
         cx: spot.x,
         cy: spot.y,
+        orbitDir,
         ships,
         bolts: [],
+        beams: [],
         spawnedAt: now,
         endsAt: now + durationMs,
       });
@@ -1339,74 +1746,224 @@ export function createCosmicDirector() {
         continue;
       }
 
-      const alivePatrol = enc.ships.filter((s) => !s.dead && s.faction === "patrol");
-      const aliveVoid = enc.ships.filter((s) => !s.dead && s.faction === "void");
-      const disengaged = alivePatrol.length === 0 || aliveVoid.length === 0;
-      if (disengaged && enc.endsAt - now > 2200) {
-        enc.endsAt = now + 2200;
+      enc.beams = [];
+
+      // Special lightweight archetype: Inter-Space Courier arcing smoothly between two Space rings
+      if (enc.kind === "courier") {
+        const ship = enc.ships[0];
+        if (ship && !ship.dead) {
+          const p = clamp01((now - enc.spawnedAt) / Math.max(1, enc.endsAt - enc.spawnedAt));
+          const omt = 1 - p;
+          const nx = omt * omt * enc.startX + 2 * omt * p * enc.ctrlX + p * p * enc.endX;
+          const ny = omt * omt * enc.startY + 2 * omt * p * enc.ctrlY + p * p * enc.endY;
+          ship.vx = (nx - ship.x) / Math.max(0.01, dt);
+          ship.vy = (ny - ship.y) / Math.max(0.01, dt);
+          ship.x = nx;
+          ship.y = ny;
+          const lastPt = ship.trail[ship.trail.length - 1];
+          if (!lastPt || Math.hypot(ship.x - lastPt.x, ship.y - lastPt.y) >= 14) {
+            ship.trail.push({ x: Math.round(ship.x), y: Math.round(ship.y) });
+            if (ship.trail.length > 5) ship.trail.shift();
+          }
+          anyChanged = true;
+        }
+        continue;
       }
 
-      // Move craft in tight banking dogfight arcs around `enc.cx, enc.cy` (or break away when over)
+      // Special archetype: Salvage Tug gliding to derelict/shards & pulsing a subtle harvest beam
+      if (enc.kind === "salvage") {
+        const tug = enc.ships[0];
+        if (tug && !tug.dead) {
+          const target =
+            bodies.find((b) => b.id === enc.targetBodyId) ||
+            bodies.find((b) => b.kind === "shard" || b.kind === "derelict") ||
+            null;
+          const departing = now > enc.endsAt - 3200 || !target;
+          const tx = departing ? enc.exitX : target.x;
+          const ty = departing ? enc.exitY : target.y;
+          const dx = tx - tug.x;
+          const dy = ty - tug.y;
+          const dist = Math.max(1, Math.hypot(dx, dy));
+          if (!departing && dist < 82) {
+            // Hold near debris and pulse gentle harvest tractor beam
+            tug.vx *= Math.pow(0.25, dt);
+            tug.vy *= Math.pow(0.25, dt);
+            enc.beams.push({ x0: tug.x, y0: tug.y, x1: target.x, y1: target.y, faction: "salvage" });
+            if (target.kind === "shard") {
+              target.vx += (-dx / dist) * 42 * dt;
+              target.vy += (-dy / dist) * 42 * dt;
+              if (dist < 24) {
+                const idxB = bodies.findIndex((b) => b.id === target.id);
+                if (idxB >= 0) bodies.splice(idxB, 1);
+                addScar("dust-wake", tug.x, tug.y, now, { durationMs: 900 });
+              }
+            }
+          } else {
+            const desiredSpd = departing ? 72 : 52;
+            tug.vx += ((dx / dist) * desiredSpd - tug.vx) * Math.min(1, dt * 2.8);
+            tug.vy += ((dy / dist) * desiredSpd - tug.vy) * Math.min(1, dt * 2.8);
+          }
+          tug.x += tug.vx * dt;
+          tug.y += tug.vy * dt;
+          const lastPt = tug.trail[tug.trail.length - 1];
+          if (!lastPt || Math.hypot(tug.x - lastPt.x, tug.y - lastPt.y) >= 16) {
+            tug.trail.push({ x: Math.round(tug.x), y: Math.round(tug.y) });
+            if (tug.trail.length > 4) tug.trail.shift();
+          }
+          anyChanged = true;
+        }
+        continue;
+      }
+
+      // Convoy ambush trigger: mid-transit Void Raiders tear in via rift-scar!
+      if (enc.kind === "convoy" && !enc.ambushed && now >= (enc.ambushAt || 0)) {
+        enc.ambushed = true;
+        const freighter = enc.ships.find((s) => !s.dead && s.role === "freighter") || enc.ships[0];
+        if (freighter) {
+          const rx = freighter.x + (enc.dir || 1) * 90;
+          const ry = freighter.y - 68;
+          addScar("rift-scar", rx, ry, now, { durationMs: 6500 });
+          enc.cx = freighter.x;
+          enc.cy = freighter.y;
+          enc.ships.push(
+            {
+              id: seq++,
+              faction: "void",
+              role: "fighter",
+              x: rx - 14,
+              y: ry,
+              vx: -(enc.dir || 1) * 34,
+              vy: 28,
+              hp: 3,
+              dead: false,
+              hitUntil: 0,
+              nextFireAt: now + randInt(700, 1200),
+              trail: [],
+            },
+            {
+              id: seq++,
+              faction: "void",
+              role: "fighter",
+              x: rx + 24,
+              y: ry + 16,
+              vx: -(enc.dir || 1) * 28,
+              vy: 24,
+              hp: 2,
+              dead: false,
+              hitUntil: 0,
+              nextFireAt: now + randInt(1000, 1600),
+              trail: [],
+            }
+          );
+          anyChanged = true;
+        }
+      }
+
+      const alivePatrol = enc.ships.filter((s) => !s.dead && s.faction === "patrol");
+      const aliveVoid = enc.ships.filter((s) => !s.dead && s.faction === "void");
+      const waitingAmbush = enc.kind === "convoy" && !enc.ambushed;
+      const disengaged = !waitingAmbush && (alivePatrol.length === 0 || aliveVoid.length === 0);
+      if (disengaged && enc.endsAt - now > 2400) {
+        enc.endsAt = now + 2400;
+      }
+
+      const orbitDir = enc.orbitDir || 1;
+      const freighter = enc.ships.find((s) => !s.dead && s.role === "freighter") || null;
+
+      // Move craft in genuine counter-orbiting dogfight arcs (fixed swirlSign!) or convoy formation
       for (const ship of enc.ships) {
         if (ship.dead) continue;
         const enemies = ship.faction === "patrol" ? aliveVoid : alivePatrol;
-        const target = enemies[0] || null;
-        if (target && !disengaged) {
+        const target =
+          ship.faction === "void" && freighter && Math.random() < 0.72
+            ? freighter
+            : enemies[0] || null;
+
+        if (ship.role === "freighter") {
+          // Freighter holds steady convoy heading through space
+          const targetVx = (enc.dir || 1) * 28;
+          ship.vx += (targetVx - ship.vx) * Math.min(1, dt * 1.6);
+          ship.vy *= Math.pow(0.6, dt);
+          enc.cx = ship.x;
+          enc.cy = ship.y;
+        } else if (waitingAmbush && freighter) {
+          // Patrol escorts cruise cleanly alongside the freighter before the ambush
+          const offX = ship.id % 2 === 0 ? (enc.dir || 1) * 48 : -(enc.dir || 1) * 42;
+          const offY = ship.id % 2 === 0 ? -28 : 28;
+          ship.vx += (freighter.x + offX - ship.x) * 1.4 * dt;
+          ship.vy += (freighter.y + offY - ship.y) * 1.4 * dt;
+        } else if (target && !disengaged) {
           const dx = target.x - ship.x;
           const dy = target.y - ship.y;
           const dist = Math.max(1, Math.hypot(dx, dy));
-          // Orbit/bank around opponent at ~75–115px range
-          const desiredDist = 92;
-          const radial = dist > desiredDist ? 1 : -0.7;
-          const swirlSign = ship.faction === "patrol" ? 1 : -1;
-          const ax = ((dx / dist) * radial * 52 - (dy / dist) * swirlSign * 64);
-          const ay = ((dy / dist) * radial * 52 + (dx / dist) * swirlSign * 64);
+          // Counter-orbit around opponent at ~80–125px range using SHARED orbitDir so both ships truly circle!
+          const desiredDist = ship.role === "flagship" ? 118 : 94;
+          const radial = dist > desiredDist ? 1 : -0.75;
+          const tangAccel = ship.role === "flagship" ? 44 : 68;
+          const radAccel = ship.role === "flagship" ? 38 : 54;
+          const ax = (dx / dist) * radial * radAccel - (dy / dist) * orbitDir * tangAccel;
+          const ay = (dy / dist) * radial * radAccel + (dx / dist) * orbitDir * tangAccel;
           ship.vx += ax * dt;
           ship.vy += ay * dt;
 
-          // Keep skirmish gently anchored near its open patch of sky
+          // Keep skirmish anchored gently near its open patch of sky
           const cxDx = enc.cx - ship.x;
           const cxDy = enc.cy - ship.y;
           const cxDist = Math.hypot(cxDx, cxDy);
-          if (cxDist > 160) {
-            ship.vx += (cxDx / cxDist) * 44 * dt;
-            ship.vy += (cxDy / cxDist) * 44 * dt;
+          if (cxDist > 165) {
+            ship.vx += (cxDx / cxDist) * 46 * dt;
+            ship.vy += (cxDy / cxDist) * 46 * dt;
           }
 
-          // Sparse directional tracer fire (max 4 bolts at once to stay subtle)
-          if (now >= ship.nextFireAt && dist < 240 && enc.bolts.length < 4) {
-            ship.nextFireAt = now + randInt(1200, 2200);
-            const boltSpd = 210;
-            const spread = randRange(-0.14, 0.14);
-            const ang = Math.atan2(dy, dx) + spread;
+          // Directional tracer fire WITH target velocity lead prediction (max 6 bolts so backdrop stays serene)
+          if (now >= ship.nextFireAt && dist < 260 && enc.bolts.length < 6) {
+            const isHeavy = ship.role === "flagship";
+            ship.nextFireAt = now + (isHeavy ? randInt(1350, 2100) : randInt(1050, 1900));
+            const boltSpd = isHeavy ? 235 : 215;
+            const leadT = Math.min(0.85, (dist / boltSpd) * 0.62);
+            const aimX = target.x + (target.vx || 0) * leadT - ship.x;
+            const aimY = target.y + (target.vy || 0) * leadT - ship.y;
+            const spread = randRange(-0.1, 0.1);
+            const ang = Math.atan2(aimY, aimX) + spread;
             enc.bolts.push({
               id: seq++,
               faction: ship.faction,
+              heavy: isHeavy,
               x: ship.x + Math.cos(ang) * 14,
               y: ship.y + Math.sin(ang) * 14,
               vx: Math.cos(ang) * boltSpd,
               vy: Math.sin(ang) * boltSpd,
-              endsAt: now + 1250,
+              endsAt: now + 1300,
             });
             anyChanged = true;
           }
         }
 
-        // Deflect away from any Space planetoid so skirmishes never intrude on user workspaces
+        // Deflect away from Space planetoid ellipses so encounters never intrude on user workspaces
         for (const p of planetCenters) {
           if (!p) continue;
-          const dxP = ship.x - p.x;
-          const dyP = ship.y - p.y;
-          const distP = Math.hypot(dxP, dyP);
-          const safeR = Math.max(175, (p.orbitRx || 150) + 48);
-          if (distP > 1 && distP < safeR) {
-            ship.vx += (dxP / distP) * 120 * dt;
-            ship.vy += (dyP / distP) * 120 * dt;
+          const rx = Math.max(165, (p.orbitRx || 150) + 42);
+          const ry = Math.max(120, (p.orbitRy || 100) + 42);
+          if (pointInEllipse(ship.x, ship.y, p.x, p.y, rx, ry)) {
+            const dxP = ship.x - p.x;
+            const dyP = ship.y - p.y;
+            const distP = Math.max(1, Math.hypot(dxP, dyP));
+            ship.vx += (dxP / distP) * 135 * dt;
+            ship.vy += (dyP / distP) * 135 * dt;
           }
         }
 
         const spd = Math.hypot(ship.vx, ship.vy);
-        const maxSpd = disengaged ? 78 : 54;
+        const maxSpd =
+          ship.role === "freighter"
+            ? 34
+            : ship.role === "flagship"
+              ? disengaged
+                ? 56
+                : 42
+              : disengaged
+                ? 82
+                : 58;
         if (spd > maxSpd) {
           ship.vx = (ship.vx / spd) * maxSpd;
           ship.vy = (ship.vy / spd) * maxSpd;
@@ -1422,7 +1979,7 @@ export function createCosmicDirector() {
         anyChanged = true;
       }
 
-      // Advance bolts and resolve hits on enemy craft or passing asteroids
+      // Advance bolts using SWEPT segment-to-circle collisions against enemy craft, asteroids/bodies & planetoid shields!
       for (let bIdx = enc.bolts.length - 1; bIdx >= 0; bIdx--) {
         const bolt = enc.bolts[bIdx];
         if (!bolt || now >= bolt.endsAt) {
@@ -1430,39 +1987,100 @@ export function createCosmicDirector() {
           anyChanged = true;
           continue;
         }
+        const prevX = bolt.x;
+        const prevY = bolt.y;
         bolt.x += bolt.vx * dt;
         bolt.y += bolt.vy * dt;
         anyChanged = true;
 
         let hit = false;
+        // 1. Enemy craft hit (swept!)
         for (const ship of enc.ships) {
           if (ship.dead || ship.faction === bolt.faction) continue;
-          if (Math.hypot(ship.x - bolt.x, ship.y - bolt.y) < 16) {
+          const hitR = ship.role === "freighter" || ship.role === "flagship" ? 24 : 18;
+          if (segmentHitsCircle(prevX, prevY, bolt.x, bolt.y, ship.x, ship.y, hitR)) {
             hit = true;
-            ship.hp -= 1;
-            ship.hitUntil = now + 220;
+            ship.hp -= bolt.heavy ? 2 : 1;
+            ship.hitUntil = now + 240;
             addScar("skirmish-hit", ship.x, ship.y, now, {
               durationMs: 420,
               variant: bolt.faction === "void" ? 1 : 0,
             });
             if (ship.hp <= 0) {
               ship.dead = true;
+              const isCapital = ship.role === "freighter" || ship.role === "flagship";
               addScar("hull-breach", ship.x, ship.y, now, {
-                durationMs: 1100,
+                durationMs: isCapital ? 1450 : 1100,
                 variant: ship.faction === "void" ? 1 : 0,
               });
-              spawnShardBurst(ship.x, ship.y, 2, now, {
+              spawnShardBurst(ship.x, ship.y, isCapital ? 4 : 2, now, {
                 corrupted: ship.faction === "void",
                 teal: ship.faction === "patrol",
                 baseVx: ship.vx,
                 baseVy: ship.vy,
                 minSpeed: 24,
-                maxSpeed: 54,
+                maxSpeed: 58,
               });
+              // Destroyed freighters & flagships leave a REAL persistent drifting derelict in the cosmos!
+              if (isCapital && bodies.length < 10) {
+                spawnDrifter(now, lastTickCtx, {
+                  kind: "derelict",
+                  corrupted: ship.faction === "void",
+                  x: ship.x,
+                  y: ship.y,
+                  vx: ship.vx * 0.45,
+                  vy: ship.vy * 0.45,
+                });
+              }
             }
             break;
           }
         }
+
+        // 2. Stray bolt hitting a drifting asteroid / derelict / monolith!
+        if (!hit) {
+          for (let bi = bodies.length - 1; bi >= 0; bi--) {
+            const body = bodies[bi];
+            if (!body || body.kind === "shard" || body.kind === "comet") continue;
+            if (segmentHitsCircle(prevX, prevY, bolt.x, bolt.y, body.x, body.y, (body.radius || 18) + 4)) {
+              hit = true;
+              addScar("skirmish-hit", body.x, body.y, now, {
+                durationMs: 420,
+                variant: bolt.faction === "void" ? 1 : 0,
+              });
+              body.vx += bolt.vx * 0.08;
+              body.vy += bolt.vy * 0.08;
+              if (body.kind === "asteroid" && (bolt.heavy || Math.random() < 0.45)) {
+                bodies.splice(bi, 1);
+                addScar("impact", body.x, body.y, now, { durationMs: 920, variant: body.corrupted ? 1 : 0 });
+                spawnShardBurst(body.x, body.y, 3, now, {
+                  corrupted: body.corrupted,
+                  baseVx: body.vx,
+                  baseVy: body.vy,
+                });
+              }
+              break;
+            }
+          }
+        }
+
+        // 3. Stray bolt deflected by a Space planetoid's elliptical orbital shield!
+        if (!hit) {
+          for (const p of planetCenters) {
+            if (!p) continue;
+            const rx = Math.max(135, (p.orbitRx || 150) + 12);
+            const ry = Math.max(92, (p.orbitRy || 100) + 12);
+            if (pointInEllipse(bolt.x, bolt.y, p.x, p.y, rx, ry)) {
+              hit = true;
+              addScar("shield-glint", bolt.x, bolt.y, now, {
+                durationMs: 680,
+                variant: bolt.faction === "void" ? 1 : 0,
+              });
+              break;
+            }
+          }
+        }
+
         if (hit) {
           enc.bolts.splice(bIdx, 1);
         }
@@ -1472,7 +2090,7 @@ export function createCosmicDirector() {
   }
 
   function tick(
-    now,
+    wallNow,
     {
       vpW = 1440,
       vpH = 900,
@@ -1487,9 +2105,11 @@ export function createCosmicDirector() {
     } = {}
   ) {
     let changed = false;
-    simNow = now;
-    const dt = lastTickAt > 0 ? Math.min(0.16, Math.max(0.01, (now - lastTickAt) / 1000)) : 0.05;
-    lastTickAt = now;
+    // Advance monotonic simNow clock so Focus Mode pauses / drags / OS sleep NEVER cause spawn storms!
+    const dt = lastWallAt > 0 ? Math.min(0.16, Math.max(0.01, (wallNow - lastWallAt) / 1000)) : 0.05;
+    lastWallAt = wallNow;
+    simNow += Math.round(dt * 1000);
+    const now = simNow;
     const z = typeof zoom === "number" && zoom > 0 ? zoom : 1.0;
     lastTickCtx = { vpW, vpH, camX, camY, z, planetCenters, openRects, hasBlocked };
     const invZ = 1 / Math.max(0.25, z);
@@ -1558,10 +2178,10 @@ export function createCosmicDirector() {
       }
     }
 
-    // 2. Seed 3 varied persistent bodies at startup (asteroid + derelict + monolith/lantern)
+    // 2. Seed 3 varied persistent bodies at startup (asteroid + derelict + monolith/lantern), respecting openRects!
     if (!bodiesSeeded) {
       bodiesSeeded = true;
-      const ctx = { vpW, vpH, camX, camY, z, planetCenters };
+      const ctx = { vpW, vpH, camX, camY, z, planetCenters, openRects };
       spawnDrifter(now, ctx, { inView: true, kind: "asteroid" });
       spawnDrifter(now, ctx, { inView: true, kind: "derelict" });
       spawnDrifter(now, ctx, { inView: true, kind: Math.random() < 0.55 ? "monolith" : "lantern" });
@@ -1624,37 +2244,90 @@ export function createCosmicDirector() {
         }
       }
 
-      // 3b. Orbital deflection / slingshot around Space planetoids so bodies interact gracefully with your Spaces!
+      // 3b. Elliptical orbital deflection / shield glint / point-defense around Space planetoids!
+      let shatteredOnShield = false;
       for (const p of planetCenters) {
         if (!p) continue;
         const dxP = b.x - p.x;
         const dyP = b.y - p.y;
-        const distP = Math.hypot(dxP, dyP);
-        const safeR = Math.max(150, (p.orbitRx || 150) + 28);
-        if (distP > 1 && distP < safeR) {
+        const rx = Math.max(135, (p.orbitRx || 150) + 16);
+        const ry = Math.max(92, (p.orbitRy || 100) + 16);
+        const normSq = (dxP / rx) * (dxP / rx) + (dyP / ry) * (dyP / ry);
+        if (normSq < 1 && normSq > 1e-5) {
+          const distP = Math.max(1, Math.hypot(dxP, dyP));
           const nx = dxP / distP;
           const ny = dyP / distP;
-          const push = ((safeR - distP) / safeR) * 95;
-          // Lanterns & comets curve tangentially around planetoids like a gravitational slingshot
+          const pen = 1 - Math.sqrt(normSq);
+          const spdCur = Math.hypot(b.vx, b.vy);
+          // Fast incoming meteor striking a Space's orbital shield: crisp shield-glint + shatter/ricochet outside the ring!
+          if (b.isMeteor && spdCur > 65) {
+            shatteredOnShield = true;
+            addScar("shield-glint", b.x, b.y, now, { durationMs: 820, variant: 0 });
+            spawnShardBurst(b.x, b.y, 3, now, {
+              corrupted: b.corrupted,
+              teal: true,
+              baseVx: nx * 42,
+              baseVy: ny * 42,
+              minSpeed: 28,
+              maxSpeed: 64,
+            });
+            break;
+          }
+          const push = Math.max(24, pen * 145);
           const swirl = b.kind === "lantern" ? 36 : b.kind === "comet" ? 24 : 12;
           b.vx += (nx * push - ny * swirl) * dt;
           b.vy += (ny * push + nx * swirl) * dt;
-          // Monoliths emit a quiet geometric rune glint when grazing a Space planetoid
           if (b.kind === "monolith" && now - (b.lastPulseAt || 0) > 6500) {
             b.lastPulseAt = now;
             addScar("rune-shatter", b.x, b.y, now, { durationMs: 1100, variant: 0 });
           }
-          // Comets leave a tiny glittering stardust wake when grazing a Space
           if (b.kind === "comet" && now - (b.lastWakeAt || 0) > 2800) {
             b.lastWakeAt = now;
             addScar("dust-wake", b.x, b.y, now, { durationMs: 1100 });
           }
-          // Fast asteroids glancing off a Space's orbital perimeter spark a subtle shield glint
-          if (b.kind === "asteroid" && Math.hypot(b.vx, b.vy) > 38 && now - (b.lastGlintAt || 0) > 4500) {
+          if (b.kind === "asteroid" && spdCur > 28 && now - (b.lastGlintAt || 0) > 3800) {
             b.lastGlintAt = now;
             addScar("shield-glint", b.x, b.y, now, { durationMs: 750, variant: 0 });
           }
         }
+      }
+      if (shatteredOnShield) {
+        bodies.splice(i, 1);
+        changed = true;
+        continue;
+      }
+
+      // 3b-i. Home-viewport celestial hazards: Binary Star Pair vaporizes meteors; Pulsar gives a kinetic kick!
+      let hitHomeHazard = false;
+      for (const hz of HOME_HAZARDS) {
+        const dxH = b.x - hz.x;
+        const dyH = b.y - hz.y;
+        const dH = Math.hypot(dxH, dyH);
+        if (hz.id === "binary-star" && dH < hz.radius && (b.kind === "asteroid" || b.kind === "comet")) {
+          hitHomeHazard = true;
+          addScar("impact", b.x, b.y, now, { durationMs: 1050, variant: 0 });
+          spawnShardBurst(b.x, b.y, 3, now, {
+            corrupted: false,
+            teal: false,
+            baseVx: -b.vx * 0.25,
+            baseVy: -b.vy * 0.25,
+            minSpeed: 30,
+            maxSpeed: 68,
+          });
+          break;
+        } else if (hz.id === "pulsar" && dH > 4 && dH < hz.radius * 2.4 && now - (b.lastPulsarAt || 0) > 2400) {
+          b.lastPulsarAt = now;
+          const nx = dxH / dH;
+          const ny = dyH / dH;
+          b.vx += nx * 38;
+          b.vy += ny * 38;
+          addScar("dust-wake", b.x, b.y, now, { durationMs: 950 });
+        }
+      }
+      if (hitHomeHazard) {
+        bodies.splice(i, 1);
+        changed = true;
+        continue;
       }
 
       // 3b-ii. Real meteor / comet impacts against ancient Outer Dark Landmarks & Obelisk!
@@ -1687,10 +2360,7 @@ export function createCosmicDirector() {
         }
       }
 
-      // 3c. Anomaly-to-body interactions:
-      //   - Void Eyes corrupt bodies passing under their gaze
-      //   - Spacetime Tears tug & corrupt passing bodies
-      //   - Gravity Ghosts gently orbit-pull passing shards & drifters
+      // 3c. Anomaly-to-body interactions (Void Eyes, Tears, Gravity Ghosts, Starburst shockwaves & Eclipse drag!)
       for (const ev of events) {
         if (ev.phase !== "active") continue;
         const ex = ev.curX ?? ev.x;
@@ -1698,8 +2368,13 @@ export function createCosmicDirector() {
         const dxE = ex - b.x;
         const dyE = ey - b.y;
         const dEv = Math.hypot(dxE, dyE);
-        if (ev.kind === "eye" && !ev.scared && dEv < 140 && b.kind !== "comet") {
-          b.corrupted = true;
+        if (ev.kind === "eye" && !ev.scared) {
+          // Fast meteor/comet grazing an open Void Eye startles it shut!
+          if ((b.isMeteor || b.kind === "comet") && dEv < 98) {
+            dismissEvent(ev.id);
+          } else if (dEv < 140 && b.kind !== "comet") {
+            b.corrupted = true;
+          }
         } else if (ev.kind === "tear" && !ev.scared && dEv < 190) {
           if (dEv > 18) {
             const tug = (1 - dEv / 190) * 32;
@@ -1711,25 +2386,59 @@ export function createCosmicDirector() {
           const pull = (1 - dEv / 210) * 26;
           b.vx += ((dxE / dEv) * pull - (dyE / dEv) * pull * 0.45) * dt;
           b.vy += ((dyE / dEv) * pull + (dxE / dEv) * pull * 0.45) * dt;
+        } else if (ev.kind === "starburst" && dEv > 8 && dEv < 230) {
+          // Dying star nova gently pushes nearby debris outward!
+          const novaPush = (1 - dEv / 230) * 44;
+          b.vx -= (dxE / dEv) * novaPush * dt;
+          b.vy -= (dyE / dEv) * novaPush * dt;
+        } else if (ev.kind === "eclipse" && dEv < 130) {
+          // Eclipse umbra softly damps & calms bodies passing through its shadow
+          b.vx *= Math.pow(0.72, dt);
+          b.vy *= Math.pow(0.72, dt);
         }
       }
 
-      // 3d. Abyssal Leviathan physical wake: gently parts & corrupts nearby drifters as it swims past!
+      // 3d. Abyssal Leviathan physical wake & armored hide meteor impacts!
+      let hitLeviathan = false;
       if (leviathan && Array.isArray(leviathan.segments) && leviathan.segments.length > 0) {
-        const head = leviathan.segments[0];
-        const dxL = b.x - head.x;
-        const dyL = b.y - head.y;
-        const distL = Math.hypot(dxL, dyL);
-        if (distL > 4 && distL < 145) {
-          const wakePush = ((145 - distL) / 145) * 78;
-          b.vx += (dxL / distL) * wakePush * dt;
-          b.vy += (dyL / distL) * wakePush * dt;
-          if (distL < 85 && b.kind !== "comet") b.corrupted = true;
+        if (b.isMeteor || b.kind === "comet") {
+          for (const seg of leviathan.segments) {
+            if (Math.hypot(b.x - seg.x, b.y - seg.y) < 34) {
+              hitLeviathan = true;
+              leviathan.shudderUntil = now + 2400;
+              addScar("impact", b.x, b.y, now, { durationMs: 1050, variant: 1 });
+              spawnShardBurst(b.x, b.y, 3, now, {
+                corrupted: true,
+                baseVx: -b.vx * 0.3,
+                baseVy: -b.vy * 0.3,
+                minSpeed: 28,
+                maxSpeed: 64,
+              });
+              break;
+            }
+          }
+        }
+        if (!hitLeviathan) {
+          const head = leviathan.segments[0];
+          const dxL = b.x - head.x;
+          const dyL = b.y - head.y;
+          const distL = Math.hypot(dxL, dyL);
+          if (distL > 4 && distL < 145) {
+            const wakePush = ((145 - distL) / 145) * 78;
+            b.vx += (dxL / distL) * wakePush * dt;
+            b.vy += (dyL / distL) * wakePush * dt;
+            if (distL < 85 && b.kind !== "comet") b.corrupted = true;
+          }
         }
       }
+      if (hitLeviathan) {
+        bodies.splice(i, 1);
+        changed = true;
+        continue;
+      }
 
-      // Soft speed cap & velocity damping
-      const maxSpd = b.kind === "comet" ? 235 : b.kind === "shard" ? 88 : 62;
+      // Soft speed cap & velocity damping (fast meteor-stream rocks keep high kinetic speed!)
+      const maxSpd = b.kind === "comet" ? 235 : b.isMeteor ? 155 : b.kind === "shard" ? 88 : 62;
       const spd = Math.hypot(b.vx, b.vy);
       if (spd > maxSpd) {
         b.vx = (b.vx / spd) * maxSpd;
@@ -1740,12 +2449,13 @@ export function createCosmicDirector() {
         b.vy *= Math.pow(0.92, dt);
       }
 
-      // Record world-space curved dust trail for comets & fast spiraling drifters
-      if (b.kind === "comet" || (distBh < 240 && spd > 34)) {
+      // Record world-space curved dust trail for comets, fast meteors & spiraling drifters
+      if (b.kind === "comet" || b.isMeteor || (distBh < 240 && spd > 34)) {
         const lastPt = b.trail[b.trail.length - 1];
-        if (!lastPt || Math.hypot(b.x - lastPt.x, b.y - lastPt.y) >= (b.kind === "comet" ? 15 : 22)) {
+        const minStep = b.kind === "comet" ? 15 : b.isMeteor ? 17 : 22;
+        if (!lastPt || Math.hypot(b.x - lastPt.x, b.y - lastPt.y) >= minStep) {
           b.trail.push({ x: Math.round(b.x), y: Math.round(b.y) });
-          const maxTrail = b.kind === "comet" ? 8 : 4;
+          const maxTrail = b.kind === "comet" ? 8 : b.isMeteor ? 5 : 4;
           if (b.trail.length > maxTrail) b.trail.shift();
         }
       } else if (b.trail.length > 0) {
@@ -1830,17 +2540,38 @@ export function createCosmicDirector() {
       nextCometAt = now + randInt(24000, 42000);
     }
 
-    // 3f. Advance & spawn living-cosmos Encounters (micro-skirmishes & meteor streams — max 1 at a time)
+    // 3f. Advance & spawn living-cosmos Encounters (4 rotating battle/salvage/meteor archetypes + inter-space couriers)
     if (tickEncounters(now, dt, planetCenters)) {
       changed = true;
     }
-    if (encounters.length === 0 && !leviathan && now >= nextEncounterAt) {
-      const nextKind = lastEncounterKind === "skirmish" ? "meteor-stream" : Math.random() < 0.58 ? "skirmish" : "meteor-stream";
+    const activeFeatureEnc = encounters.some((e) => e.kind !== "courier");
+    if (!activeFeatureEnc && !leviathan && now >= nextEncounterAt) {
+      const hasSalvageTarget = bodies.some((b) => b.kind === "derelict" || b.kind === "shard");
+      const pool = [
+        { value: "skirmish", weight: lastEncounterKind === "skirmish" ? 0.5 : 2.6 },
+        { value: "meteor-stream", weight: lastEncounterKind === "meteor-stream" ? 0.5 : 2.6 },
+        { value: "convoy", weight: lastEncounterKind === "convoy" ? 0.4 : 2.0 },
+        { value: "duel", weight: lastEncounterKind === "duel" ? 0.3 : 1.5 },
+        { value: "salvage", weight: hasSalvageTarget && lastEncounterKind !== "salvage" ? 1.8 : 0 },
+      ].filter((item) => item.weight > 0);
+      const nextKind = pickWeighted(pool);
       if (spawnEncounter(nextKind, now, { vpW, vpH, camX, camY, z, planetCenters, openRects })) {
         lastEncounterKind = nextKind;
         changed = true;
       }
-      nextEncounterAt = now + randInt(34000, 58000);
+      nextEncounterAt = now + randInt(26000, 44000);
+    }
+
+    // Gentle Inter-Space Courier linking multiple Space planetoids
+    if (planetCenters.length >= 2 && now >= nextCourierAt) {
+      if (!encounters.some((e) => e.kind === "courier")) {
+        const i0 = randInt(0, planetCenters.length - 1);
+        const i1 = (i0 + randInt(1, planetCenters.length - 1)) % planetCenters.length;
+        if (spawnCourier(now, planetCenters[i0], planetCenters[i1])) {
+          changed = true;
+        }
+      }
+      nextCourierAt = now + randInt(32000, 54000);
     }
 
     // 4. Advance Abyssal Leviathan (3 colossal articulated species — smoothly accelerates when startled!)
@@ -1869,7 +2600,7 @@ export function createCosmicDirector() {
         leviathan.segments = nextSegs;
         changed = true;
       }
-    } else if (now >= nextLeviathanAt) {
+    } else if (!activeFeatureEnc && now >= nextLeviathanAt) {
       spawnLeviathan(now, { vpW, vpH, camX, camY, z });
       nextLeviathanAt = now + randInt(44000, 72000);
       changed = true;
@@ -1911,10 +2642,25 @@ export function createCosmicDirector() {
         changed = true;
       }
 
-      // Spacetime Tear births a corrupted drifting asteroid or monolith if space isn't crowded
+      // Spacetime Tear births either a Rift Incursion skirmish (~30% when quiet) or a corrupted drifter!
       if (ev.kind === "tear" && ev.phase === "active" && !ev.birthed && now >= (ev.birthAt || 0)) {
         ev.birthed = true;
-        if (solidCount < 5) {
+        if (!activeFeatureEnc && !leviathan && Math.random() < 0.30) {
+          spawnEncounter("skirmish", now, {
+            vpW,
+            vpH,
+            camX,
+            camY,
+            z,
+            planetCenters,
+            openRects,
+            originX: ev.curX ?? ev.x,
+            originY: ev.curY ?? ev.y,
+          });
+          lastEncounterKind = "skirmish";
+          nextEncounterAt = now + randInt(28000, 44000);
+          changed = true;
+        } else if (solidCount < 5) {
           spawnDrifter(now, { vpW, vpH, camX, camY, z, planetCenters }, {
             kind: Math.random() < 0.35 ? "monolith" : "asteroid",
             corrupted: true,
@@ -1929,7 +2675,8 @@ export function createCosmicDirector() {
         let p = 0;
         if (ev.kind === "tendril") {
           if (ev.phase === "exit") {
-            p = 1 - easeInOut((now - ev.exitAt) / Math.max(1, ev.fadeOutMs));
+            const fromP = typeof ev.retractFromP === "number" ? ev.retractFromP : 1;
+            p = fromP * (1 - easeInOut((now - ev.exitAt) / Math.max(1, ev.fadeOutMs)));
           } else if (now > ev.activeAt) {
             p = easeInOut((now - ev.activeAt) / Math.max(1, ev.moveMs));
           }
@@ -2024,11 +2771,15 @@ export function createCosmicDirector() {
   }
 
   // Tells the adaptive scheduler in `main.js` when fast-moving visuals benefit from ~30fps vs ~15fps
-  function needsHighFps(now = simNow) {
+  function needsHighFps() {
+    const now = simNow;
     if (encounters.length > 0) return true;
     if (leviathan && now < (leviathan.shudderUntil || 0)) return true;
+    for (const ev of events) {
+      if (ev.scared) return true;
+    }
     for (const b of bodies) {
-      if (b.kind === "comet" || b.kind === "shard") return true;
+      if (b.kind === "comet" || b.kind === "shard" || b.isMeteor) return true;
     }
     for (const sc of scars) {
       if (sc.kind !== "rift-scar" && now < sc.endsAt) return true;

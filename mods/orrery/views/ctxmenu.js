@@ -154,7 +154,7 @@ export function renderCtxmenu(view, _cx) {
       .bg(t.popover || "#0e1524")
       .border_1()
       .border_color(borderCol)
-      .overflow_y_scroll()
+      .overflow_y_scrollbar()
       .on_mouse_down("left", stopProp)
       .on_mouse_down("right", stopProp)
       .on_mouse_down("middle", stopProp)
@@ -1050,7 +1050,7 @@ export function renderCtxmenu(view, _cx) {
             forceMove: true,
           });
         }),
-        row("orrery-tbm-max", "Maximize Full-Screen", "Alt+O", {}, () => {
+        row("orrery-tbm-max", "Maximize Full-Screen", isMac ? "⌘⇧U" : "Alt+O", {}, () => {
           dismiss();
           enterFocusMode(targetId);
         })
@@ -1202,6 +1202,8 @@ export function renderCtxmenu(view, _cx) {
   const activeSpaceLabel = activeSpace ? spaceDisplayName(activeSpace) : "Space";
   const isMoved = camX !== 0 || camY !== 0 || Math.abs(zoom - 1.0) >= 0.01;
 
+  const isMac = (win()?.platform || "linux") === "macos";
+
   const desktopItems = [
     section("SPACES & TERMINALS"),
     row(
@@ -1251,23 +1253,21 @@ export function renderCtxmenu(view, _cx) {
     }),
     divider(),
     section("APPS"),
-    row("orrery-ctx-files", "Files", "Alt+E", {}, () => {
+    row("orrery-ctx-files", "Files", isMac ? "⌘⇧E" : "Alt+E", {}, () => {
       dismiss();
       openToolWindow("files", vp.w, vp.h);
     }),
-    row("orrery-ctx-changes", "Git Changes", "Alt+G", {}, () => {
+    row("orrery-ctx-changes", "Git Changes", isMac ? "⌘⇧G" : "Alt+G", {}, () => {
       dismiss();
       openToolWindow("changes", vp.w, vp.h);
     }),
-    row("orrery-ctx-fleet", "Fleet Monitor", "Alt+F", {}, () => {
+    row("orrery-ctx-fleet", "Fleet Monitor", isMac ? "⌘⇧F" : "Alt+F", {}, () => {
       dismiss();
       openToolWindow("fleet", vp.w, vp.h);
     }),
     divider(),
     section("DESKTOP"),
   ];
-
-  const isMac = (win()?.platform || "linux") === "macos";
 
   if (isMoved) {
     desktopItems.push(
@@ -1300,7 +1300,7 @@ export function renderCtxmenu(view, _cx) {
   desktopItems.push(
     row("orrery-ctx-tile", "Tile Windows", isMac ? "⌘⇧T" : "Alt+T", {}, () => {
       dismiss();
-      tileAllOpenWindows(vp.w, vp.h);
+      run("orrery.tile-all");
     }),
     row("orrery-ctx-desktop", "Show Desktop", isMac ? "⌘⇧M" : "Alt+M", {}, () => {
       dismiss();

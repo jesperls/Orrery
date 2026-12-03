@@ -1459,8 +1459,10 @@ export function getOpenWindowAddrSet() {
 function getLoadingMachineSet() {
   const set = new Set();
   for (const m of machines() || []) {
-    if (m && m.layout === "loading") {
-      set.add(m.name || "");
+    // Preserve state for both loading AND temporarily offline/unavailable remote SSH hosts
+    // so reconnecting restores saved window layouts, planet positions, and custom callsigns!
+    if (m && m.name && m.layout !== "ready") {
+      set.add(m.name);
     }
   }
   return set;
@@ -1970,6 +1972,9 @@ function openTerminalWindowDirect(addr, opts = {}) {
     }
     if (!opts.skipFocus) {
       run("pane.focus", { terminal: addr });
+    }
+    if (!opts.preserveWorld && !opts.skipFocus && !opts.noZoomGlide) {
+      dispatchCosmosAction({ type: "focus-world-window", kind: "terminal", id: addr });
     }
     return null;
   }
@@ -2643,6 +2648,9 @@ export function openToolWindow(kind, vpW, vpH, opts = {}) {
       suspended: true,
     };
     setShared(OPEN_TOOLS_KEY, tools);
+    if (!opts.preserveWorld && !opts.noZoomGlide) {
+      dispatchCosmosAction({ type: "focus-world-window", kind: "tool", id: tool });
+    }
     return null;
   }
 
@@ -2887,6 +2895,9 @@ export function openNoteWindow(noteId, opts = {}) {
       suspended: true,
     };
     setShared(OPEN_NOTES_KEY, openNotes);
+    if (!opts.preserveWorld && !opts.noZoomGlide) {
+      dispatchCosmosAction({ type: "focus-world-window", kind: "note", id: noteId });
+    }
     return null;
   }
 
@@ -3070,8 +3081,8 @@ export function openOrCreateNoteInView(vpW, vpH, camX = 0, camY = 0) {
 
   const cam = readCamera();
   const z = cam.zoom || 1.0;
-  const cx = camX || cam.camX || 0;
-  const cy = camY || cam.camY || 0;
+  const cx = typeof camX === "number" && Number.isFinite(camX) ? camX : cam.camX || 0;
+  const cy = typeof camY === "number" && Number.isFinite(camY) ? camY : cam.camY || 0;
   const list = readNotesList();
   if (list.length > 0) {
     const latest = [...list].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
@@ -3645,9 +3656,9 @@ export function enterFocusMode(terminalAddr = null) {
   closeLauncherPopup(false);
   closeContextPopup();
   closeMenuButton();
-  closeAllTerminalWindows();
-  closeAllToolWindows();
-  closeAllNoteWindows();
+  // Suspend overlays cleanly instead of wiping OPEN_WINS/OPEN_TOOLS/OPEN_NOTES so returning
+  // to Cosmos Mode restores every floating window's exact position, size, and z-order!
+  suspendAllLiveOverlays();
   run("layout.select", { stack: "root", child: "focus" });
   if (terminalAddr) {
     const isAg = (agents() || []).some((a) => a.address === terminalAddr);
@@ -3662,7 +3673,9 @@ export function enterFocusMode(terminalAddr = null) {
 export function enterCosmosMode() {
   run("layout.select", { stack: "root", child: "cosmos" });
   const vp = getViewportDims();
-  ensureMenuButtonOnTop(vp.w, vp.h);
+  if (!isFocusMode()) {
+    ensureMenuButtonOnTop(vp.w, vp.h);
+  }
 }
 
 export function toggleMode() {

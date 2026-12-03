@@ -18,12 +18,14 @@ import {
   openContextPopup,
   openLaunchAgentDialog,
   readMachinesList,
+  setViewportDims,
   sortAgentsByUrgency,
   statusColor,
   statusGlyph,
   toggleSideDrawer,
   toggleToolSurface,
   windowToLayout,
+  withAlpha,
 } from "../state.js";
 
 function stopDrag(_e, cx) {
@@ -108,6 +110,8 @@ export function renderTopbar(view, _cx) {
       const layW = Math.round(windowToLayout(sz.width));
       if (Math.abs((view.vpW || 0) - layW) >= 12) {
         view.vpW = layW;
+        const curVp = getViewportDims();
+        setViewportDims(layW, curVp.h);
         c?.notify?.();
       }
     })
@@ -126,7 +130,7 @@ export function renderTopbar(view, _cx) {
             .flex_none()
             .px(8)
             .py(3)
-            .bg("#e8aa4c18")
+            .bg(withAlpha(t.accent || "#e8aa4c", "18"))
             .border_1()
             .border_color(t.accent || "#e8aa4c")
             .font_family(MONO)
@@ -135,7 +139,7 @@ export function renderTopbar(view, _cx) {
             .font_bold()
             .text_color(t.accent || "#e8aa4c")
             .cursor_pointer()
-            .hover((st) => st.bg("#e8aa4c30").text_color(t.foreground || "#ebe6dc"))
+            .hover((st) => st.bg(withAlpha(t.accent || "#e8aa4c", "30")).text_color(t.foreground || "#ebe6dc"))
             .tooltip(`Return to cosmos (${isMac ? "Cmd+Shift+U" : "Alt+O"})`)
             .on_mouse_down("left", stopDrag)
             .on_click((_e, c) => {
@@ -542,7 +546,7 @@ export function renderTopbar(view, _cx) {
             "orrery-tb-fleet",
             "fleet",
             fleetActive,
-            "toggle Fleet Monitor & Machines (Alt+F)",
+            `toggle Fleet Monitor & Machines (${isMac ? "Cmd+Shift+F" : "Alt+F"})`,
             () => {
               const vp = getViewportDims();
               toggleToolSurface("fleet", vp.w, vp.h);
@@ -554,7 +558,7 @@ export function renderTopbar(view, _cx) {
             "orrery-tb-files",
             "files",
             filesActive,
-            "toggle files drawer (Alt+E)",
+            `toggle files drawer (${isMac ? "Cmd+Shift+E" : "Alt+E"})`,
             () => toggleSideDrawer("side-files")
           )
         )
@@ -563,7 +567,7 @@ export function renderTopbar(view, _cx) {
             "orrery-tb-changes",
             "changes",
             changesActive,
-            `toggle git changes drawer (Alt+G / ${modShift}+G)`,
+            `toggle git changes drawer (${isMac ? "Cmd+Shift+G" : "Alt+G"})`,
             () => toggleSideDrawer("side-changes")
           )
         )

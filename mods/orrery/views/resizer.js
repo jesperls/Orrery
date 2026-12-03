@@ -113,7 +113,7 @@ function computePreviewRect(view, p, overridePos = null, shiftHeld = false) {
           tileMode: snap.tileMode,
         };
       }
-      if (curMY <= Math.max(10, Math.min(topM, 18)) && dy < -18) {
+      if (curMY <= Math.max(10, Math.min(topM, 18)) && (dy < -18 || (startY <= topM + 22 && dy < -4))) {
         const snap = computeSnapRect("full", vpW, vpH);
         return {
           newX: snap.x,

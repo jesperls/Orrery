@@ -122,6 +122,17 @@ export function renderPane(_cx) {
             )
             .child(sg)
         )
+        .when(Boolean(ag?.pinned), (pinEl) =>
+          pinEl.child(
+            div()
+              .flex_none()
+              .font_family(MONO)
+              .text_size(10)
+              .line_height("14px")
+              .text_color(accent)
+              .child("★")
+          )
+        )
         .child(
           div()
             .id(`orrery-pname-${info.pane}`)

@@ -146,8 +146,10 @@ export function renderNotes(view, _cx) {
                   .child("clear")
               )
             )
-            .when(Boolean(noteId), (el) =>
-              el.child(
+            .when(Boolean(noteId), (el) => {
+              const confirmingDelete =
+                Boolean(view._confirmDeleteUntil) && Date.now() < view._confirmDeleteUntil;
+              return el.child(
                 div()
                   .id(`orrery-notes-delete-${noteId}`)
                   .px(6)
@@ -155,13 +157,33 @@ export function renderNotes(view, _cx) {
                   .font_family(MONO)
                   .text_size(10)
                   .line_height("14px")
-                  .text_color(t.dim || "#4d5870")
+                  .when(confirmingDelete, (dEl) => dEl.bg(CLOSE_RED).font_bold())
+                  .text_color(confirmingDelete ? "#ffffff" : t.dim || "#4d5870")
                   .cursor_pointer()
                   .hover((st) => st.bg(CLOSE_RED).text_color("#ffffff"))
-                  .tooltip("Delete note from space")
+                  .tooltip(confirmingDelete ? "Click again to permanently delete note" : "Delete note from space")
                   .on_mouse_down("left", stopProp)
                   .on_click((_e, c) => {
                     c.stop_propagation();
+                    if (chars > 0 && !confirmingDelete) {
+                      view._confirmDeleteUntil = Date.now() + 3000;
+                      if (view._confirmTimer) {
+                        try {
+                          view._confirmTimer.cancel();
+                        } catch (_err) {
+                          // ignore
+                        }
+                      }
+                      if (c?.timer?.after) {
+                        view._confirmTimer = c.timer.after(3050, (asyncCx) => {
+                          view._confirmTimer = null;
+                          view._confirmDeleteUntil = 0;
+                          asyncCx.notify();
+                        });
+                      }
+                      c.notify();
+                      return;
+                    }
                     view._noteDeleted = true;
                     if (view._noteSaveTimer) {
                       try {
@@ -173,9 +195,9 @@ export function renderNotes(view, _cx) {
                     }
                     deleteNoteObject(noteId, overlayId);
                   })
-                  .child("delete")
-              )
-            )
+                  .child(confirmingDelete ? "del?" : "delete")
+              );
+            })
         )
     );
 }

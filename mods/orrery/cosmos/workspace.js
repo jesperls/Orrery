@@ -41,14 +41,14 @@ function buildPlanetoidRows(variant, spId, pal) {
           { text: "      ", color: pal.bodyHi },
           { text: ".-' . ", color: pal.bodyHi, bg },
           { text: "  o  ", color: pal.bodyMid, bg },
-          { text: " '-.", color: pal.bodyShade, bg },
+          { text: ":'-.", color: pal.bodyShade, bg },
           { text: "      ", color: pal.bodyShade },
         ],
         [
           { text: "     ", color: pal.bodyHi },
           { text: "/  o  ", color: pal.bodyHi, bg },
           { text: " .   . ", color: pal.bodyMid, bg },
-          { text: "   \\", color: pal.bodyShade, bg },
+          { text: ":· \\", color: pal.bodyShade, bg },
           { text: "     ", color: pal.bodyShade },
         ],
         [
@@ -56,7 +56,7 @@ function buildPlanetoidRows(variant, spId, pal) {
           { text: ".~-", color: pal.ringHi },
           { text: "|  .  ", color: pal.bodyHi, bg },
           { text: "  o   ", color: pal.bodyMid, bg },
-          { text: " .    |", color: pal.bodyShade, bg },
+          { text: " . : ·|", color: pal.bodyShade, bg },
           { text: "-~.", color: pal.ringDim },
           { text: " ", color: pal.ringDim },
         ],
@@ -81,14 +81,14 @@ function buildPlanetoidRows(variant, spId, pal) {
           { text: "'~-", color: pal.ringMid },
           { text: "|   . ", color: pal.bodyMid, bg },
           { text: "   o  ", color: pal.bodyShade, bg },
-          { text: "  .   |", color: pal.bodyShade, bg },
+          { text: "  .: ·|", color: pal.bodyShade, bg },
           { text: "-~'", color: pal.ringDim },
           { text: " ", color: pal.ringDim },
         ],
         [
           { text: "     ", color: pal.bodyMid },
           { text: "\\   . ", color: pal.bodyMid, bg },
-          { text: "    o   . /", color: pal.bodyShade, bg },
+          { text: "    o  :· /", color: pal.bodyShade, bg },
           { text: "     ", color: pal.bodyShade },
         ],
         [
@@ -225,7 +225,8 @@ function buildPlanetoidRows(variant, spId, pal) {
         ],
         [
           { text: "     ", color: pal.brassMid },
-          { text: "_[_______]_", color: pal.brassMid, bg },
+          { text: "_[______]_", color: pal.brassMid, bg },
+          { text: " ", color: pal.dish },
           { text: "|", color: pal.dish },
           { text: "      ", color: pal.dish },
         ],
@@ -233,27 +234,27 @@ function buildPlanetoidRows(variant, spId, pal) {
           { text: "    ", color: pal.lunarHi },
           { text: ".-' . ", color: pal.lunarHi, bg },
           { text: "  o  ", color: pal.lunarMid, bg },
-          { text: " '-.", color: pal.lunarShade, bg },
+          { text: ":'-.", color: pal.lunarShade, bg },
           { text: "    ", color: pal.lunarShade },
         ],
         [
           { text: "   ", color: pal.lunarHi },
           { text: "/ (o) ", color: pal.lunarHi, bg },
           { text: " .   . ", color: pal.lunarMid, bg },
-          { text: "   \\", color: pal.lunarShade, bg },
+          { text: ":· \\", color: pal.lunarShade, bg },
           { text: "   ", color: pal.lunarShade },
         ],
         [
           { text: "  ", color: pal.lunarHi },
           { text: "|  .  ", color: pal.lunarHi, bg },
           { text: "  .   o", color: pal.lunarMid, bg },
-          { text: "  .  |", color: pal.lunarShade, bg },
+          { text: " .:· |", color: pal.lunarShade, bg },
           { text: "  ", color: pal.lunarShade },
         ],
         [
           { text: "   ", color: pal.lunarMid },
           { text: "\\   o ", color: pal.lunarMid, bg },
-          { text: "  ( )  .  /", color: pal.lunarShade, bg },
+          { text: "  ( )  :· /", color: pal.lunarShade, bg },
           { text: "   ", color: pal.lunarShade },
         ],
         [
@@ -384,31 +385,32 @@ function buildPlanetoidRows(variant, spId, pal) {
         ],
         [
           { text: "  ", color: pal.voidObeliskHi },
-          { text: "|___.-", color: pal.voidObeliskHi, bg },
-          { text: "' ", color: pal.voidEmber, bg },
-          { text: "    '-.___|", color: pal.voidObeliskMid, bg },
+          { text: "|___.-'", color: pal.voidObeliskHi, bg },
+          { text: "     ", color: pal.voidEmber },
+          { text: "'-.___|", color: pal.voidObeliskMid, bg },
           { text: "  ", color: pal.voidObeliskMid },
         ],
         [
           { text: "    ", color: pal.voidDeep },
           { text: "·  ", color: pal.voidRim },
-          { text: "(_( ", color: pal.voidEmber },
+          { text: "(_( ", color: pal.voidEmber, bg },
           {
             id: `orrery-p4-core-${sid}`,
             frames: ["◇", "◈", "●", "◈"],
             framesMs: 1280,
             color: pal.voidEmberGlow,
+            bg,
             bold: true,
           },
-          { text: " )_)", color: pal.voidEmber },
+          { text: " )_)", color: pal.voidEmber, bg },
           { text: "  ·", color: pal.voidRim },
           { text: "    ", color: pal.voidDeep },
         ],
         [
           { text: "  ", color: pal.voidObeliskMid },
-          { text: "|‾‾‾'-", color: pal.voidObeliskMid, bg },
-          { text: ". ", color: pal.voidTeal, bg },
-          { text: "    .-'‾‾‾|", color: pal.voidDeep, bg },
+          { text: "|‾‾‾'-.", color: pal.voidObeliskMid, bg },
+          { text: "     ", color: pal.voidTeal },
+          { text: ".-'‾‾‾|", color: pal.voidDeep, bg },
           { text: "  ", color: pal.voidDeep },
         ],
         [
@@ -850,8 +852,8 @@ function computeRawPlanetSlots(n, vpW, vpH) {
   const leftZoneCenterX = Math.min(340, Math.max(185, Math.round(vpW * 0.21)));
   const heroX = Math.round(vpW * 0.5 * (1 - landscapeT) + leftZoneCenterX * landscapeT);
 
-  const clampRx = (x, desired) => Math.max(78, Math.min(desired, Math.max(78, x - 52)));
-  const clampRy = (desired) => Math.max(58, Math.min(desired, Math.round(usableH * 0.24)));
+  const clampRx = (x, desired) => Math.max(108, Math.min(desired, Math.max(108, x - 44)));
+  const clampRy = (desired) => Math.max(78, Math.min(desired, Math.round(usableH * 0.24)));
 
   // 1 Space: heroically centered in left hemisphere on landscape, centered on narrow/portrait
   if (n === 1) {
@@ -876,7 +878,7 @@ function computeRawPlanetSlots(n, vpW, vpH) {
       const x0 = Math.max(175, heroX - (tightY ? 42 : 14));
       const x1 = Math.max(195, heroX + (tightY ? 72 : 20));
       const rx = clampRx(x0, Math.round(Math.min(140, vpW * 0.115)));
-      const ry = Math.max(58, Math.min(92, Math.round((y1 - y0) * 0.28)));
+      const ry = Math.max(78, Math.min(96, Math.round((y1 - y0) * 0.28)));
       return [
         { x: x0, y: y0, orbitRx: rx, orbitRy: ry },
         { x: x1, y: y1, orbitRx: rx, orbitRy: ry },
@@ -905,7 +907,7 @@ function computeRawPlanetSlots(n, vpW, vpH) {
         const span = Math.min(250, Math.round(usableH * 0.36));
         const midY = Math.round(topPad + usableH * 0.49);
         const rx = clampRx(Math.max(165, heroX - 24), 124);
-        const ry = Math.max(58, Math.min(78, Math.round(span * 0.32)));
+        const ry = Math.max(76, Math.min(86, Math.round(span * 0.32)));
         return [
           { x: Math.max(175, heroX + 12), y: Math.round(midY - span), orbitRx: rx, orbitRy: ry },
           { x: Math.max(160, heroX - 28), y: midY, orbitRx: rx, orbitRy: ry },
@@ -913,8 +915,8 @@ function computeRawPlanetSlots(n, vpW, vpH) {
         ];
       }
       // Short laptop screen (e.g. 1280×720): staggered 2-left + 1-mid-right triangle stays 100% inside viewport!
-      const rx = 110;
-      const ry = 66;
+      const rx = 114;
+      const ry = 76;
       return [
         { x: Math.max(165, heroX - 30), y: Math.round(topPad + usableH * 0.24), orbitRx: rx, orbitRy: ry },
         { x: Math.max(175, heroX - 18), y: Math.round(topPad + usableH * 0.76), orbitRx: rx, orbitRy: ry },
@@ -934,10 +936,10 @@ function computeRawPlanetSlots(n, vpW, vpH) {
 
   // 4+ Spaces: clean world-space staggered orbital grid with guaranteed clearance (`minDx >= 285, minDy >= 235`),
   // starting safely below `topPad` so Planet 0 NEVER clips on short screens!
-  const stepX = Math.max(288, Math.min(360, Math.round(vpW * 0.21)));
-  const stepY = Math.max(235, Math.min(290, Math.round(usableH * 0.38)));
-  const rx = Math.round(Math.min(118, Math.max(92, vpW * 0.082)));
-  const ry = Math.round(Math.min(72, Math.max(58, usableH * 0.115)));
+  const stepX = Math.max(296, Math.min(368, Math.round(vpW * 0.21)));
+  const stepY = Math.max(244, Math.min(296, Math.round(usableH * 0.38)));
+  const rx = Math.round(Math.min(122, Math.max(106, vpW * 0.084)));
+  const ry = Math.round(Math.min(82, Math.max(76, usableH * 0.12)));
 
   if (landscapeT < 0.4) {
     const cols = Math.max(2, Math.min(4, Math.floor((vpW - 80) / stepX) || 2));
@@ -984,8 +986,8 @@ function computeRawPlanetSlots(n, vpW, vpH) {
     positions.push({
       x: Math.round(rightStartX + col * stepX + (row % 2 === 1 ? 36 : 0)),
       y: Math.round(rightStartY + row * stepY),
-      orbitRx: Math.round(Math.min(112, rx)),
-      orbitRy: Math.round(Math.min(68, ry)),
+      orbitRx: Math.round(Math.max(106, Math.min(118, rx))),
+      orbitRy: Math.round(Math.max(76, Math.min(80, ry))),
     });
   }
 
@@ -1160,10 +1162,9 @@ export function renderMachineStarSystems(spaceList, basePositions, machinesList,
     }
 
     const displayName = machineName.length > 20 ? `${machineName.slice(0, 19)}~` : machineName;
-    const estWidth = Math.max(
-      48,
-      ((displayName.length + (status.badgeSuffix ? status.badgeSuffix.length + 3 : 0)) * 7 + 28) * z
-    );
+    const showSuffix = Boolean(status.badgeSuffix) && z >= 0.45;
+    const estChars = displayName.length + 2 + (showSuffix ? status.badgeSuffix.length + 1 : 0);
+    const estWidth = Math.max(44, estChars * fSmall * 0.62 + Math.max(3, Math.round(7 * z)) * 2 + 8);
     if (markerSX + estWidth / 2 < -40 || markerSX - estWidth / 2 > vpW + 40 || markerSY < -48 || markerSY > vpH + 48) {
       continue;
     }
@@ -1241,7 +1242,7 @@ export function renderMachineStarSystems(spaceList, basePositions, machinesList,
   return els;
 }
 
-function renderOrbitRing(idPrefix, cx, cy, rx, ry, color, dotCount = 24, z = 1.0, { hasBlocked = false, pal = null } = {}) {
+function renderOrbitRing(idPrefix, cx, cy, rx, ry, color, dotCount = 24, z = 1.0, { hasBlocked = false, isActive = false, pal = null } = {}) {
   const dots = [];
   const fTiny = Math.max(3.5, TINY_FONT * z);
   const lhTinyNum = Math.max(4.5, 13 * z);
@@ -1251,6 +1252,7 @@ function renderOrbitRing(idPrefix, cx, cy, rx, ry, color, dotCount = 24, z = 1.0
   // When a Space hosts a blocked agent, 2 deterministic orbit dots softly glitch with signal static
   const glitchIdxA = hasBlocked ? Math.floor(dotCount * 0.25) : -1;
   const glitchIdxB = hasBlocked ? Math.floor(dotCount * 0.72) : -1;
+  const cardinalStep = Math.max(1, Math.round(dotCount / 4));
   for (let i = 0; i < dotCount; i++) {
     const angle = (Math.PI * 2 * i) / dotCount;
     const px = Math.round(cx + Math.cos(angle) * rx - halfW);
@@ -1276,7 +1278,8 @@ function renderOrbitRing(idPrefix, cx, cy, rx, ry, color, dotCount = 24, z = 1.0
       );
       continue;
     }
-    const ch = i % 2 === 0 ? "·" : ".";
+    const isCardinal = isActive && z >= 0.6 && i % cardinalStep === 0;
+    const ch = isCardinal ? "◆" : i % 2 === 0 ? "·" : ".";
     dots.push(
       div()
         .id(`${idPrefix}-od-${i}`)
@@ -1286,7 +1289,7 @@ function renderOrbitRing(idPrefix, cx, cy, rx, ry, color, dotCount = 24, z = 1.0
         .font_family(MONO)
         .text_size(fTiny)
         .line_height(lhTiny)
-        .text_color(color)
+        .text_color(isCardinal && pal?.accent ? withAlpha(pal.accent, "AA") : color)
         .bg(CLEAR)
         .child(ch)
     );
@@ -1296,15 +1299,22 @@ function renderOrbitRing(idPrefix, cx, cy, rx, ry, color, dotCount = 24, z = 1.0
 
 function renderRelayBeam(idPrefix, fromPt, toPt, color, z = 1.0) {
   const dots = [];
-  const dist = Math.hypot(toPt.x - fromPt.x, toPt.y - fromPt.y);
+  const dx = toPt.x - fromPt.x;
+  const dy = toPt.y - fromPt.y;
+  const dist = Math.hypot(dx, dy);
   const stepPx = Math.max(12, 26 * z);
   const steps = Math.max(4, Math.min(20, Math.floor(dist / stepPx)));
   const fTiny = Math.max(3.5, TINY_FONT * z);
-  const lhTiny = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+  const lhTinyNum = Math.max(4.5, 13 * z);
+  const lhTiny = `${lhTinyNum.toFixed(2)}px`;
+  const halfW = fTiny * 0.3;
+  const halfH = lhTinyNum * 0.5;
+  const a = ((Math.atan2(dy, dx) % Math.PI) + Math.PI) % Math.PI;
+  const dashGlyph = a < 0.36 || a >= 2.78 ? "-" : a < 1.21 ? "\\" : a < 1.93 ? "|" : "/";
   for (let i = 1; i < steps; i++) {
     const t = i / steps;
-    const px = Math.round(fromPt.x + (toPt.x - fromPt.x) * t);
-    const py = Math.round(fromPt.y + (toPt.y - fromPt.y) * t);
+    const px = Math.round(fromPt.x + dx * t - halfW);
+    const py = Math.round(fromPt.y + dy * t - halfH);
     dots.push(
       div()
         .id(`${idPrefix}-rb-${i}`)
@@ -1316,71 +1326,42 @@ function renderRelayBeam(idPrefix, fromPt, toPt, color, z = 1.0) {
         .line_height(lhTiny)
         .text_color(color)
         .bg(CLEAR)
-        .child(i % 2 === 0 ? "-" : ".")
+        .child(i % 2 === 0 ? dashGlyph : "·")
     );
   }
   return dots;
 }
 
-function renderMoonlet(idPrefix, idx, cx, cy, rx, ry, dirtyCount, pal, z = 1.0) {
-  const dirX = idx % 2 === 0 ? 1 : -1;
-  const dirY = idx % 3 === 0 ? -1 : 1;
-  const pxRx = Math.max(24, Math.round(rx * 0.72 * z));
-  const pxRy = Math.max(18, Math.round(ry * 0.72 * z));
-  const periodX = 11200 + idx * 1900;
-  const periodY = 8300 + idx * 1500;
+function renderMoonlet(idPrefix, idx, cx, cy, rx, ry, dirtyCount, pal, z = 1.0, simNow = Date.now()) {
+  const dir = idx % 2 === 0 ? 1 : -1;
+  const pxRx = Math.max(24, rx * 0.86 * z);
+  const pxRy = Math.max(18, ry * 0.86 * z);
+  const period = 12800 + idx * 2300;
   const moonCh = dirtyCount > 0 ? "*" : "o";
   const moonColor = dirtyCount > 0 ? pal.dirty : pal.moonNatural;
-  const fSize = Math.max(4, Math.round(TINY_FONT * z));
-  const lH = `${Math.max(5, Math.round(13 * z))}px`;
+  const fSize = Math.max(3.5, TINY_FONT * z);
+  const lhNum = Math.max(4.5, 13 * z);
+  const lH = `${lhNum.toFixed(2)}px`;
 
-  const moonGlyph = div()
-    .id(`${idPrefix}-moon-glyph`)
+  // True harmonic elliptical orbit so moonlets ride outside the planetoid body instead of crossing its core!
+  const angle = idx * 2.1 + 0.7 + ((simNow / period) * Math.PI * 2 * dir);
+  const mx = Math.round(cx + Math.cos(angle) * pxRx - fSize * 0.3);
+  const my = Math.round(cy + Math.sin(angle) * pxRy - lhNum * 0.5);
+
+  return div()
+    .id(`${idPrefix}-moon`)
+    .absolute()
+    .left(mx)
+    .top(my)
     .font_family(MONO)
     .text_size(fSize)
     .line_height(lH)
     .text_color(moonColor)
     .bg(CLEAR)
     .child(moonCh);
-
-  // While zoomed out, anchor cleanly at scaled orbital radius so GPUI `.loop` never resets phase
-  if (z < 0.99) {
-    const angle = (idx * 2.1) + 0.7;
-    const mx = Math.round(cx + Math.cos(angle) * pxRx - Math.round(3 * z));
-    const my = Math.round(cy + Math.sin(angle) * pxRy - Math.round(5 * z));
-    return div()
-      .id(`${idPrefix}-moon-static`)
-      .absolute()
-      .left(mx)
-      .top(my)
-      .bg(CLEAR)
-      .child(moonGlyph);
-  }
-
-  const yOrb = div()
-    .id(`${idPrefix}-moon-y`)
-    .relative()
-    .bg(CLEAR)
-    .loop("top", { from: -pxRy * dirY, to: pxRy * dirY, period: periodY, easing: "ease-in-out" })
-    .child(moonGlyph);
-
-  return div()
-    .id(`${idPrefix}-moon-x`)
-    .absolute()
-    .left(Math.round(cx - 4))
-    .top(Math.round(cy - 6))
-    .bg(CLEAR)
-    .child(
-      div()
-        .id(`${idPrefix}-moon-x-loop`)
-        .relative()
-        .bg(CLEAR)
-        .loop("left", { from: pxRx * dirX, to: -pxRx * dirX, period: periodX, easing: "ease-in-out" })
-        .child(yOrb)
-    );
 }
 
-export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlocked, isDragging = false, spAgents = [], gitInfo, pal, handlers, singleSpace, z = 1.0 }) {
+export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlocked, isDragging = false, spAgents = [], gitInfo, pal, handlers, singleSpace, z = 1.0, simNow = Date.now() }) {
   const sid = sanitizeId(sp.id || `sp${idx}`);
   const variant = hashString(sp.id || sp.name || String(idx)) % 10;
   const built = buildPlanetoidRows(variant, sid, pal);
@@ -1412,12 +1393,12 @@ export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlo
     ringColor,
     singleSpace ? 28 : 22,
     z,
-    { hasBlocked, pal }
+    { hasBlocked, isActive, pal }
   );
   for (const r of ringNodes) els.push(r);
 
-  // Tiny orbiting natural moon tracing a curved elliptical orbit around every planetoid
-  els.push(renderMoonlet(`orrery-sp-${sid}`, idx, pos.x, pos.y, pos.orbitRx, pos.orbitRy, gitInfo.dirtyCount, pal, z));
+  // Tiny orbiting natural moon tracing a true harmonic elliptical orbit around every planetoid
+  els.push(renderMoonlet(`orrery-sp-${sid}`, idx, pos.x, pos.y, pos.orbitRx, pos.orbitRy, gitInfo.dirtyCount, pal, z, simNow));
 
   // Planetoid sculpture + optional pulsing SOS crown + remote machine beacon
   const tabs = Array.isArray(sp.tabs) ? sp.tabs : [];
@@ -1465,21 +1446,6 @@ export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlo
           .child("! INPUT")
       )
     )
-    .when(Boolean(sp.machine), (el) =>
-      el.child(
-        div()
-          .id(`orrery-planet-ssh-${sid}`)
-          .mb(1)
-          .px(Math.max(2, Math.round(4 * z)))
-          .bg(pal.canvas)
-          .font_family(MONO)
-          .text_size(fTiny)
-          .line_height(lhTiny)
-          .text_color(pal.remote)
-          .whitespace_nowrap()
-          .child(`@${sp.machine}`)
-      )
-    )
     .child(sculpture);
 
   let planetHit = div()
@@ -1507,20 +1473,23 @@ export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlo
           .child(planetHit)
       : planetHit;
 
-  const extraTop = Math.round(((hasBlocked ? 18 : 0) + (sp.machine ? 14 : 0)) * z);
+  const sosH = hasBlocked ? Math.max(8, 15 * z) + 4 : 0;
+  const extraTop = Math.round(sosH);
   els.push(
     div()
       .id(`orrery-planet-anchor-${sid}`)
       .absolute()
       .left(Math.round(pos.x - planetW / 2))
       .top(Math.round(pos.y - planetH / 2 - extraTop))
+      .w(Math.round(planetW))
       .bg(CLEAR)
       .child(planetInner)
   );
 
-  // Crystal-Clear Orbital Collar directly beneath the Planetoid (scales proportionally!)
-  const collarW = Math.max(96, Math.round(248 * z));
-  const lhTitle = `${Math.max(6, Math.round(15 * z))}px`;
+  // Crystal-Clear Orbital Collar directly beneath the Planetoid (bounded to avoid overlap on multi-space grids!)
+  const maxGridCollarW = Math.max(88, Math.round(pos.orbitRx * 2.1 * z));
+  const collarW = Math.min(maxGridCollarW, Math.max(88, Math.round(248 * z)));
+  const lhTitle = `${Math.max(5.5, 15 * z).toFixed(2)}px`;
 
   let titleBtn = h_flex()
     .id(`orrery-collar-title-${sid}`)
@@ -1676,6 +1645,23 @@ export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlo
   const collarHairline = isDragging ? pal.accent : hasBlocked ? pal.blocked : isActive ? pal.titleActive : pal.collarBorder;
   const showReticles = (isActive || hasBlocked || isDragging) && z >= 0.55;
   const reticleCol = isDragging ? pal.accent : hasBlocked ? pal.blocked : withAlpha(pal.titleActive, "99");
+  // Cap tab pills at 6 + `+N` badge so busy spaces never bloat vertically into neighboring orbits
+  const maxVisibleTabs = 6;
+  const visibleTabEls =
+    tabEls.length > maxVisibleTabs + 1
+      ? [
+          ...tabEls.slice(0, maxVisibleTabs),
+          div()
+            .id(`orrery-tabs-more-${sid}`)
+            .px(Math.max(2, Math.round(4 * z)))
+            .font_family(MONO)
+            .text_size(fTiny)
+            .line_height(lhTiny)
+            .text_color(pal.dim)
+            .child(`+${tabEls.length - 1 - maxVisibleTabs}`),
+          tabEls[tabEls.length - 1],
+        ]
+      : tabEls;
 
   const collar = v_flex()
     .id(`orrery-collar-${sid}`)
@@ -1688,7 +1674,7 @@ export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlo
     .gap(Math.max(1, Math.round(2 * z)))
     .pt(Math.max(2, Math.round(4 * z)))
     .pb(Math.max(1, Math.round(3 * z)))
-    .px(Math.max(2, Math.round(6 * z)))
+    .px(Math.max(3, Math.round(8 * z)))
     .bg(pal.collarBg)
     .border_t_1()
     .border_color(collarHairline)
@@ -1699,34 +1685,39 @@ export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlo
       cx.stop_propagation();
       handlers?.onSpaceRightClick?.(sp, e, cx);
     })
-    .when(showReticles, (rEl) =>
-      rEl
-        .child(
-          div()
-            .id(`orrery-collar-rtl-${sid}`)
-            .absolute()
-            .left(2)
-            .top(0)
-            .font_family(MONO)
-            .text_size(fTiny)
-            .line_height(lhTiny)
-            .text_color(reticleCol)
-            .child("┌")
+    .child(
+      h_flex()
+        .w_full()
+        .min_w(0)
+        .items_center()
+        .justify_between()
+        .gap(Math.max(2, Math.round(3 * z)))
+        .when(showReticles, (rEl) =>
+          rEl.child(
+            div()
+              .id(`orrery-collar-rtl-${sid}`)
+              .flex_none()
+              .font_family(MONO)
+              .text_size(fTiny)
+              .line_height(lhTiny)
+              .text_color(reticleCol)
+              .child("┌")
+          )
         )
-        .child(
-          div()
-            .id(`orrery-collar-rtr-${sid}`)
-            .absolute()
-            .right(2)
-            .top(0)
-            .font_family(MONO)
-            .text_size(fTiny)
-            .line_height(lhTiny)
-            .text_color(reticleCol)
-            .child("┐")
+        .child(titleBtn)
+        .when(showReticles, (rEl) =>
+          rEl.child(
+            div()
+              .id(`orrery-collar-rtr-${sid}`)
+              .flex_none()
+              .font_family(MONO)
+              .text_size(fTiny)
+              .line_height(lhTiny)
+              .text_color(reticleCol)
+              .child("┐")
+          )
         )
     )
-    .child(titleBtn)
     .when(z >= 0.42, (el) =>
       el.child(
         h_flex()
@@ -1736,7 +1727,7 @@ export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlo
           .justify_center()
           .gap(Math.max(2, Math.round(4 * z)))
           .bg(CLEAR)
-          .children(tabEls)
+          .children(visibleTabEls)
       )
     );
 
@@ -1747,7 +1738,7 @@ export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlo
 
 // --- Layer 3: Continuously Orbiting Agent Spacecraft & Sub-Agent Probes ---
 
-export function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers, z = 1.0) {
+export function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers, z = 1.0, simNow = Date.now()) {
   const aid = sanitizeId(ag.address || `ag${orbitIdx}`);
   const status = ag.status || "idle";
   const name = cleanCallsign(ag);
@@ -1762,17 +1753,30 @@ export function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers,
   const hoverBg = isBlocked ? pal.blockedBg : isWorking ? pal.workingBg : isDone ? pal.doneBg : pal.idleBg;
   const spanBg = isBlocked ? pal.blockedBg : CLEAR;
 
-  const fSprite = Math.max(4, Math.round(12 * z));
-  const lhSprite = `${Math.max(5, Math.round(15 * z))}px`;
-  const fSmall = Math.max(4, Math.round(SMALL_FONT * z));
-  const lhSmall = `${Math.max(5, Math.round(14 * z))}px`;
-  const fTiny = Math.max(4, Math.round(TINY_FONT * z));
-  const lhTiny = `${Math.max(5, Math.round(13 * z))}px`;
+  // Smooth float font scaling (zero stepped integer popping while zooming!)
+  const fSprite = Math.max(3.5, 11.5 * z);
+  const lhSpriteNum = Math.max(4.5, 13.5 * z);
+  const lhSprite = `${lhSpriteNum.toFixed(2)}px`;
+  const fSmall = Math.max(3.4, SMALL_FONT * z);
+  const lhSmallNum = Math.max(4.4, 13.5 * z);
+  const lhSmall = `${lhSmallNum.toFixed(2)}px`;
+  const fTiny = Math.max(3.2, TINY_FONT * z);
+  const lhTiny = `${Math.max(4.2, 12.5 * z).toFixed(2)}px`;
 
-  // Clean left-right symmetrical spacecraft sprites so orbital motion looks sleek in all directions
+  // Distinct sculptural spacecraft silhouettes per agent state
   let craftRows;
   if (isBlocked) {
     craftRows = [
+      [
+        {
+          id: `orrery-ag-sos-top-${aid}`,
+          frames: ["  .!.  ", "  (!)  ", "  .!.  ", "   +   "],
+          framesMs: 460,
+          color: pal.blockedHi,
+          bg: spanBg,
+          bold: true,
+        },
+      ],
       [
         {
           id: `orrery-ag-sos-${aid}`,
@@ -1786,6 +1790,17 @@ export function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers,
     ];
   } else if (isWorking) {
     craftRows = [
+      [
+        { text: "  ", color: pal.working },
+        {
+          id: `orrery-ag-crest-${aid}`,
+          frames: [".▲.", ".△.", ".▲.", " · "],
+          framesMs: 640,
+          color: pal.workingHi,
+          bg: spanBg,
+        },
+        { text: "  ", color: pal.working },
+      ],
       [
         {
           id: `orrery-ag-wake-l-${aid}`,
@@ -1814,17 +1829,17 @@ export function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers,
   } else if (isDone) {
     craftRows = [
       [
-        { text: "‹", color: pal.done, bg: spanBg },
+        { text: "·‹", color: pal.done, bg: spanBg },
         { text: "◈", color: pal.doneHi, bg: spanBg, bold: true },
-        { text: "›", color: pal.done, bg: spanBg },
+        { text: "›·", color: pal.done, bg: spanBg },
       ],
     ];
   } else {
     craftRows = [
       [
-        { text: "<", color: pal.idle, bg: spanBg },
+        { text: "-‹", color: pal.idle, bg: spanBg },
         { text: "·", color: pal.idleHi, bg: spanBg },
-        { text: ">", color: pal.idle, bg: spanBg },
+        { text: "›-", color: pal.idle, bg: spanBg },
       ],
     ];
   }
@@ -1917,13 +1932,11 @@ export function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers,
     .child(visual);
 
   const tier = orbitIdx % 2;
-  const scale = isBlocked ? 0.72 : 1.0 + tier * 0.24;
-  const rx = Math.max(76, Math.round(centerPos.orbitRx * scale));
-  const ry = Math.max(54, Math.round(centerPos.orbitRy * scale));
+  const scale = isBlocked ? 0.92 : 1.06 + tier * 0.22;
+  const rx = Math.max(96, centerPos.orbitRx * scale);
+  const ry = Math.max(78, centerPos.orbitRy * scale);
 
-  // Estimate actual card width & height dynamically from callsign + elapsed + padding so
-  // short names ("pi") and long names ("claude-code") both orbit centered on the ring!
-  const spriteW = measureSculpture(craftRows, fSprite, Math.max(5, Math.round(15 * z))).width;
+  const measuredSprite = measureSculpture(craftRows, fSprite, lhSpriteNum);
   const lblGap = Math.max(2, Math.round(4 * z));
   const lblW =
     [...name].length * fSmall * 0.6 +
@@ -1931,69 +1944,50 @@ export function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers,
     (isOpen ? lblGap + fSmall * 0.6 : 0);
   const padX = Math.max(2, Math.round(5 * z)) * 2 + 2;
   const padY = Math.max(1, Math.round(2 * z)) * 2 + 2;
-  const halfCardW = Math.round((Math.max(spriteW, lblW) + padX) / 2);
-  const halfCardH = Math.round((Math.max(5, Math.round(15 * z)) + Math.max(5, Math.round(14 * z)) + padY) / 2);
+  const halfCardW = Math.round((Math.max(measuredSprite.width, lblW) + padX) / 2);
+  const halfCardH = Math.round((measuredSprite.height + lhSmallNum + padY) / 2);
 
-  // While zoomed out, position cleanly at scaled orbital radius (scales 1:1 with Space, ZERO loop jitter!)
-  if (z < 0.99) {
-    const angle = orbitIdx * 1.85 - 0.65;
-    const ax = Math.round(centerPos.x + Math.cos(angle) * rx * z - halfCardW);
-    const ay = Math.round(centerPos.y + Math.sin(angle) * ry * z - halfCardH);
-    return div()
-      .id(`orrery-ag-zoomed-${aid}`)
-      .absolute()
-      .left(ax)
-      .top(ay)
-      .bg(CLEAR)
-      .child(clickable);
-  }
-
-  const dirX = orbitIdx % 2 === 0 ? 1 : -1;
-  const dirY = orbitIdx % 3 === 0 ? 1 : -1;
-  const periodX = isBlocked ? 22000 : 15800 + orbitIdx * 2900;
-  const periodY = isBlocked ? 17200 : 11400 + orbitIdx * 2100;
-
-  const yOrb = div()
-    .id(`orrery-ag-orby-${aid}`)
-    .relative()
-    .bg(CLEAR)
-    .loop("top", { from: -ry * dirY, to: ry * dirY, period: periodY, easing: "ease-in-out" })
-    .child(clickable);
-
-  const xOrb = div()
-    .id(`orrery-ag-orbx-${aid}`)
-    .relative()
-    .bg(CLEAR)
-    .loop("left", { from: -rx * dirX, to: rx * dirX, period: periodX, easing: "ease-in-out" })
-    .child(yOrb);
+  // True harmonic elliptical orbit around the dotted track (never crosses the planetoid core or clickable collar!)
+  const dir = orbitIdx % 2 === 0 ? 1 : -1;
+  const period = isBlocked ? 22000 : 18500 + orbitIdx * 3100;
+  const angle = orbitIdx * 1.85 - 0.85 + ((simNow / period) * Math.PI * 2 * dir);
+  const sinA = Math.sin(angle);
+  // Gently clear the bottom orbital collar when swinging across the southern hemisphere
+  const effRy = sinA > 0.25 ? ry * 1.18 : ry;
+  const ax = Math.round(centerPos.x + Math.cos(angle) * rx * z - halfCardW);
+  const ay = Math.round(centerPos.y + sinA * effRy * z - halfCardH);
 
   return div()
     .id(`orrery-ag-anchor-${aid}`)
     .absolute()
-    .left(Math.round(centerPos.x - halfCardW))
-    .top(Math.round(centerPos.y - halfCardH))
+    .left(ax)
+    .top(ay)
     .bg(CLEAR)
-    .child(xOrb);
+    .child(clickable);
 }
 
-export function renderSubAgentProbe(sub, subIdx, centerPos, pal, handlers, z = 1.0) {
+export function renderSubAgentProbe(sub, subIdx, centerPos, pal, handlers, z = 1.0, simNow = Date.now()) {
   const sid = sanitizeId(sub.address || `sub${subIdx}`);
   const rawName = sub.program?.name || sub.app || sub.title || "probe";
   const shortLabel = String(rawName).trim().slice(0, 12) || "probe";
-  const rx = Math.max(52, Math.round(centerPos.orbitRx * 0.62));
-  const ry = Math.max(38, Math.round(centerPos.orbitRy * 0.62));
-  const dirX = subIdx % 2 === 0 ? -1 : 1;
-  const dirY = subIdx % 2 === 0 ? 1 : -1;
-  const fTiny = Math.max(4, Math.round(TINY_FONT * z));
-  const lhTiny = `${Math.max(5, Math.round(13 * z))}px`;
+  const rx = Math.max(76, centerPos.orbitRx * 0.88);
+  const ry = Math.max(62, centerPos.orbitRy * 0.88);
+  const fTiny = Math.max(3.2, TINY_FONT * z);
+  const lhTinyNum = Math.max(4.2, 12.5 * z);
+  const lhTiny = `${lhTinyNum.toFixed(2)}px`;
 
+  // Translucent micro-drone probe (`·◇·` + callsign) with dynamic centering & hover plate
   const probeEl = h_flex()
     .id(`orrery-sub-hit-${sid}`)
     .items_center()
-    .gap(Math.max(1, Math.round(3 * z)))
-    .px(Math.max(1, Math.round(3 * z)))
-    .bg(pal.canvas)
+    .gap(Math.max(2, Math.round(3 * z)))
+    .px(Math.max(2, Math.round(4 * z)))
+    .py(Math.max(1, Math.round(1.5 * z)))
+    .bg(withAlpha(pal.background, "B8"))
+    .border_1()
+    .border_color(withAlpha(pal.subProbe, "44"))
     .cursor_pointer()
+    .hover((s) => s.bg(pal.collarHover).border_color(pal.subProbe))
     .tooltip(`sub-agent probe: ${shortLabel} · click to open`)
     .on_mouse_down("left", (_e, cx) => {
       cx.stop_propagation();
@@ -2012,7 +2006,7 @@ export function renderSubAgentProbe(sub, subIdx, centerPos, pal, handlers, z = 1
         .text_size(fTiny)
         .line_height(lhTiny)
         .text_color(pal.subProbe)
-        .frames(["+", "o", "+"], 680)
+        .frames(["·◇·", "·◈·", "·+·"], 760)
     )
     .child(
       div()
@@ -2024,38 +2018,21 @@ export function renderSubAgentProbe(sub, subIdx, centerPos, pal, handlers, z = 1
         .child(shortLabel)
     );
 
-  if (z < 0.99) {
-    const angle = subIdx * 2.3 + 0.9;
-    return div()
-      .id(`orrery-sub-zoomed-${sid}`)
-      .absolute()
-      .left(Math.round(centerPos.x + Math.cos(angle) * rx * z - Math.round(24 * z)))
-      .top(Math.round(centerPos.y + Math.sin(angle) * ry * z - Math.round(8 * z)))
-      .bg(CLEAR)
-      .child(probeEl);
-  }
-
-  const yOrb = div()
-    .id(`orrery-sub-orby-${sid}`)
-    .relative()
-    .bg(CLEAR)
-    .loop("top", { from: -ry * dirY, to: ry * dirY, period: 7100 + subIdx * 1300, easing: "ease-in-out" })
-    .child(probeEl);
-
-  const xOrb = div()
-    .id(`orrery-sub-orbx-${sid}`)
-    .relative()
-    .bg(CLEAR)
-    .loop("left", { from: -rx * dirX, to: rx * dirX, period: 9700 + subIdx * 1700, easing: "ease-in-out" })
-    .child(yOrb);
+  const halfW = Math.round(((3 + shortLabel.length) * fTiny * 0.6 + Math.max(6, 12 * z)) / 2);
+  const halfH = Math.round((lhTinyNum + 4) / 2);
+  const dir = subIdx % 2 === 0 ? -1 : 1;
+  const period = 11200 + subIdx * 1900;
+  const angle = subIdx * 2.3 + 0.9 + ((simNow / period) * Math.PI * 2 * dir);
+  const sinA = Math.sin(angle);
+  const effRy = sinA > 0.25 ? ry * 1.15 : ry;
 
   return div()
     .id(`orrery-sub-anchor-${sid}`)
     .absolute()
-    .left(Math.round(centerPos.x - 24))
-    .top(Math.round(centerPos.y - 8))
+    .left(Math.round(centerPos.x + Math.cos(angle) * rx * z - halfW))
+    .top(Math.round(centerPos.y + sinA * effRy * z - halfH))
     .bg(CLEAR)
-    .child(xOrb);
+    .child(probeEl);
 }
 
 // --- Layer 4: Minimal Obsidian Field Notes in Space ---
@@ -2112,7 +2089,7 @@ export function renderNoteObject(note, idx, fgX, fgY, pal, handlers, draggingNot
     : isOpen
       ? withAlpha(pal.done, "99")
       : withAlpha(pal.voidRim, "77");
-  const bgCol = isDragging ? "#0f1628f2" : "#080c15e4";
+  const bgCol = isDragging ? withAlpha(pal.surface, "F2") : withAlpha(pal.background, "E6");
   const titleCol = isDragging
     ? pal.titleActive
     : isOpen
@@ -2120,6 +2097,7 @@ export function renderNoteObject(note, idx, fgX, fgY, pal, handlers, draggingNot
       : hasText
         ? pal.title
         : pal.dim;
+  const totalLines = hasText ? String(note.text || "").replace(/\r/g, "").split("\n").length : 0;
 
   const tip = `${tooltipBody}\nclick: open · drag: move · right-click: menu`;
 
@@ -2134,7 +2112,7 @@ export function renderNoteObject(note, idx, fgX, fgY, pal, handlers, draggingNot
   if (!isDragging) {
     card = card.hover((s) =>
       s
-        .bg("#0d1324f2")
+        .bg(withAlpha(pal.hover, "EE"))
         .border_color(isOpen ? pal.done : pal.accent)
     );
   }
@@ -2150,25 +2128,44 @@ export function renderNoteObject(note, idx, fgX, fgY, pal, handlers, draggingNot
         .w_full()
         .gap(Math.max(2, Math.round(5 * z)))
         .items_center()
+        .justify_between()
         .child(
-          div()
-            .flex_none()
-            .font_family(MONO)
-            .text_size(fBody)
-            .line_height(lhTitle)
-            .text_color(accentBar)
-            .child(isOpen ? "◆" : "◇")
-        )
-        .child(
-          div()
+          h_flex()
+            .flex_1()
             .min_w(0)
-            .font_family(MONO)
-            .text_size(fTitle)
-            .line_height(lhTitle)
-            .when(hasText, (el) => el.font_bold())
-            .text_color(titleCol)
-            .truncate()
-            .child(title)
+            .gap(Math.max(2, Math.round(5 * z)))
+            .items_center()
+            .child(
+              div()
+                .flex_none()
+                .font_family(MONO)
+                .text_size(fBody)
+                .line_height(lhTitle)
+                .text_color(accentBar)
+                .child(isOpen ? "◆" : "◇")
+            )
+            .child(
+              div()
+                .min_w(0)
+                .font_family(MONO)
+                .text_size(fTitle)
+                .line_height(lhTitle)
+                .when(hasText, (el) => el.font_bold())
+                .text_color(titleCol)
+                .truncate()
+                .child(title)
+            )
+        )
+        .when(totalLines > 0 && z >= 0.58, (el) =>
+          el.child(
+            div()
+              .flex_none()
+              .font_family(MONO)
+              .text_size(Math.max(3.2, 8.5 * z))
+              .line_height(lhTitle)
+              .text_color(pal.dim)
+              .child(`${totalLines}L`)
+          )
         )
     )
     .when(bodyLines.length > 0 && z >= 0.45, (el) =>
@@ -2290,10 +2287,10 @@ export function renderWorldWindowCard(win, pal, fgX, fgY, z, handlers, isDraggin
             ? withAlpha(pal.done, "99")
             : withAlpha(pal.collarBorder, "EE");
 
-  // Match real Herdr terminal background (`#080c16`) & flush titlebar (`#0c1220` / `#0e1526`)
-  const bodyBg = isDragging ? "#0c1324f8" : "#080c16f8";
-  const titleBg = isFocused || isDragging ? "#0c1220fa" : "#0e1526f6";
-  const glyph = isTerm ? (isBlocked ? "!" : isWorking ? "*" : isDone ? "o" : "·") : win.glyph || "□";
+  // Derive suspended card surfaces cleanly from theme palette (zero color flash on custom themes!)
+  const bodyBg = isDragging ? withAlpha(pal.surface, "F8") : withAlpha(pal.background, "F8");
+  const titleBg = isFocused || isDragging ? withAlpha(pal.chrome, "FA") : withAlpha(pal.surface, "F6");
+  const glyph = isTerm ? (isBlocked ? "!" : isWorking ? "*" : isDone ? "o" : "·") : "";
 
   const tip = [
     win.title || "Window",
@@ -2314,7 +2311,7 @@ export function renderWorldWindowCard(win, pal, fgX, fgY, z, handlers, isDraggin
     .w(innerW)
     .h(flushTitleH)
     .pt(edge)
-    .px(Math.max(4, (edge + 8) * z))
+    .px(Math.max(4, edge + 8 * z))
     .gap(Math.max(2, 6 * z))
     .items_center()
     .justify_between()
@@ -2329,15 +2326,17 @@ export function renderWorldWindowCard(win, pal, fgX, fgY, z, handlers, isDraggin
         .gap(Math.max(2, 5 * z))
         .items_center()
         .overflow_hidden()
-        .child(
-          div()
-            .flex_none()
-            .font_family(MONO)
-            .text_size(titleFont)
-            .line_height(titleLH)
-            .font_bold()
-            .text_color(statusCol)
-            .child(glyph)
+        .when(Boolean(glyph), (gEl) =>
+          gEl.child(
+            div()
+              .flex_none()
+              .font_family(MONO)
+              .text_size(titleFont)
+              .line_height(titleLH)
+              .font_bold()
+              .text_color(statusCol)
+              .child(glyph)
+          )
         )
         .when(Boolean(win.pinned), (el) =>
           el.child(
@@ -2357,22 +2356,40 @@ export function renderWorldWindowCard(win, pal, fgX, fgY, z, handlers, isDraggin
             .text_size(titleFont)
             .line_height(titleLH)
             .font_bold()
-            .text_color(isFocused || isDragging ? pal.titleActive : pal.title)
+            .text_color(
+              isTerm
+                ? isFocused || isDragging
+                  ? pal.titleActive
+                  : pal.title
+                : isNote
+                  ? pal.done
+                  : pal.accent
+            )
             .truncate()
             .child(win.title || "Window")
         )
         .when(z >= 0.42 && Boolean(win.subtitle), (el) =>
-          el.child(
-            div()
-              .flex_none()
-              .max_w(Math.max(48, 130 * z))
-              .font_family(MONO)
-              .text_size(subFont)
-              .line_height(titleLH)
-              .text_color(pal.branch)
-              .truncate()
-              .child(win.subtitle)
-          )
+          el
+            .child(
+              div()
+                .flex_none()
+                .font_family(MONO)
+                .text_size(subFont)
+                .line_height(titleLH)
+                .text_color(pal.dim)
+                .child("·")
+            )
+            .child(
+              div()
+                .flex_none()
+                .max_w(Math.max(48, 130 * z))
+                .font_family(MONO)
+                .text_size(subFont)
+                .line_height(titleLH)
+                .text_color(isTerm ? pal.branch : pal.muted)
+                .truncate()
+                .child(win.subtitle)
+            )
         )
     )
     .when(z >= 0.42, (el) =>

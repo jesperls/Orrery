@@ -53,6 +53,19 @@ const STAR_CATALOG = [
   { fx: 0.72, fy: 0.57, ch: "*", tier: "warm", period: 2950, lo: 0.34, hi: 0.92 },
   { fx: 0.19, fy: 0.89, ch: "*", tier: "cool", period: 4450, lo: 0.28, hi: 0.88 },
   { fx: 0.51, fy: 0.28, ch: "*", tier: "warm", glitch: { kind: "cross", ms: 640, len: 17, at: [13] } },
+  // Subtle diagonal galactic micro-dust band across the quiet upper-left to lower-right expanse (12)
+  { fx: 0.02, fy: 0.21, ch: ".", tier: "dust" },
+  { fx: 0.12, fy: 0.29, ch: "·", tier: "dust" },
+  { fx: 0.22, fy: 0.34, ch: ".", tier: "dust" },
+  { fx: 0.33, fy: 0.42, ch: "'", tier: "dust" },
+  { fx: 0.44, fy: 0.46, ch: ".", tier: "dust" },
+  { fx: 0.54, fy: 0.54, ch: "·", tier: "dust" },
+  { fx: 0.65, fy: 0.63, ch: ".", tier: "dust" },
+  { fx: 0.74, fy: 0.71, ch: "'", tier: "dust" },
+  { fx: 0.83, fy: 0.76, ch: "·", tier: "dust" },
+  { fx: 0.91, fy: 0.84, ch: ".", tier: "dust" },
+  { fx: 0.62, fy: 0.36, ch: ".", tier: "dust" },
+  { fx: 0.79, fy: 0.45, ch: "·", tier: "dust" },
   // Expanded outer deep-sky margins (`-600..vpW+600`, `-450..vpH+450`) (22)
   // Far-west sky (panning left)
   { fx: 0, ox: -540, fy: 0.18, ch: ".", tier: "dust" },
@@ -82,25 +95,39 @@ const STAR_CATALOG = [
   { fx: 1, ox: 290, fy: 1, oy: 310, ch: "*", tier: "cool", period: 4300, lo: 0.28, hi: 0.86 },
 ];
 
-// 6 wordless, pure-punctuation distant star-clusters / miniature spiral wisps.
+// 6 multi-tone sculptural deep-space nebulae / spiral star-clusters.
 const DISTANT_WISPS = [
   {
     id: "wisp-nw",
-    fx: 0.06,
-    fy: 0.10,
+    fx: 0.05,
+    fy: 0.09,
     ox: 0,
     oy: 0,
     period: 7400,
-    rows: ["  . · ' ", " ·  *  .", "  ' · . "],
+    tint: "teal",
+    rows: [
+      "    .  ·  '   ",
+      "  ·  ~  ·  .  ",
+      " .  ·  *  · ' ",
+      "  '  .  ~  ·  ",
+      "    ·  '  .   ",
+    ],
   },
   {
     id: "wisp-ne",
-    fx: 0.56,
-    fy: 0.08,
+    fx: 0.55,
+    fy: 0.07,
     ox: 0,
     oy: 0,
     period: 8900,
-    rows: ["  .   '  ", "· . * . ·", "  '   .  "],
+    tint: "violet",
+    rows: [
+      "   .   '   .  ",
+      " ·  . ~ · .  '",
+      "  .  · * ·  . ",
+      " '  . · ~  ·  ",
+      "   '   .   ·  ",
+    ],
   },
   {
     id: "wisp-se",
@@ -109,7 +136,13 @@ const DISTANT_WISPS = [
     ox: 0,
     oy: 0,
     period: 8100,
-    rows: [" '  .  ·", ".  ·  ' ", "  ·  .  "],
+    tint: "cool",
+    rows: [
+      "  '  .  ·  . ",
+      " .  ~  ·  '  ",
+      "  ·  +  ~  . ",
+      "   '  .  ·   ",
+    ],
   },
   {
     id: "wisp-west",
@@ -118,7 +151,13 @@ const DISTANT_WISPS = [
     ox: -230,
     oy: 0,
     period: 9400,
-    rows: ["  ·  . '", " .  *  ·", "' .  ·  "],
+    tint: "violet",
+    rows: [
+      "   ·  .  '  ",
+      " .  ~ *  · '",
+      "'  .  · ~ . ",
+      "   '  ·  .  ",
+    ],
   },
   {
     id: "wisp-far-ne",
@@ -127,7 +166,12 @@ const DISTANT_WISPS = [
     ox: 460,
     oy: -160,
     period: 10200,
-    rows: ["  ·  ~  .  ", " .  *  ·  '", "  '  ~  .  "],
+    tint: "teal",
+    rows: [
+      "   ·  ~  .   ",
+      " .  · * ·  ' ",
+      "  '  ~  .  · ",
+    ],
   },
   {
     id: "wisp-far-sw",
@@ -136,9 +180,32 @@ const DISTANT_WISPS = [
     ox: -420,
     oy: 210,
     period: 9100,
-    rows: ["  '  ·  . ", " · ~ + ~ ·", " .  ·  '  "],
+    tint: "cool",
+    rows: [
+      "  '  ·  .  ",
+      " · ~ + ~ · ",
+      "  .  ·  '  ",
+    ],
   },
 ];
+
+function buildSculptedWispRows(lines, tint, pal) {
+  const coreCol = tint === "teal" ? pal.voidTealHi : tint === "violet" ? pal.voidRim : pal.starCool;
+  const midCol = tint === "teal" ? pal.voidTeal : tint === "violet" ? pal.voidDeep : pal.wisp;
+  return lines.map((line) => {
+    const spans = [];
+    for (const ch of line) {
+      const col = ch === "*" || ch === "+" ? coreCol : ch === "~" ? midCol : pal.wisp;
+      const last = spans[spans.length - 1];
+      if (last && last.color === col) {
+        last.text += ch;
+      } else {
+        spans.push({ text: ch, color: col });
+      }
+    }
+    return spans;
+  });
+}
 
 // --- Layer 0 (Unified World Space): Organic Deep-Space Starfield & Unstable "Wrong" Stars ---
 
@@ -203,11 +270,13 @@ export function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0
   const els = [];
   const hasBlocked = Boolean(entropy?.hasBlocked);
   const fTiny = Math.max(3, TINY_FONT * z);
-  const lhTiny = `${Math.max(4, 11 * z).toFixed(2)}px`;
+  const tinyLHNum = Math.max(4, 11 * z);
+  const lhTiny = `${tinyLHNum.toFixed(2)}px`;
   const fSmall = Math.max(3, SMALL_FONT * z);
-  const lhSmall = `${Math.max(4, 13 * z).toFixed(2)}px`;
+  const smallLHNum = Math.max(4, 13 * z);
+  const lhSmall = `${smallLHNum.toFixed(2)}px`;
 
-  // Wordless pure-ASCII distant star-clusters & miniature spiral wisps (anchored to fixed world coordinates)
+  // Wordless pure-ASCII distant star-clusters & multi-tone sculpted nebulae (anchored to fixed world coordinates)
   for (let wIdx = 0; wIdx < DISTANT_WISPS.length; wIdx++) {
     const wisp = DISTANT_WISPS[wIdx];
     const wx = SKY_REF_W * wisp.fx + (wisp.ox || 0);
@@ -215,7 +284,7 @@ export function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0
     const sx = wx * z + fgX;
     const sy = wy * z + fgY;
     if (sx < -120 || sx > vpW + 120 || sy < -80 || sy > vpH + 80) continue;
-    const art = renderSculpture(`orrery-${wisp.id}-art`, wisp.rows, {
+    const art = renderSculpture(`orrery-${wisp.id}-art`, buildSculptedWispRows(wisp.rows, wisp.tint, pal), {
       fontSize: fTiny,
       lineHeight: lhTiny,
       color: pal.wisp,
@@ -240,10 +309,16 @@ export function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0
     return pal.starDust;
   };
 
+  // Deduplicate STAR_CATALOG stars that coincide with visible zoom constellation vertices below z = 0.82
+  const chartVertexKeys = z < 0.82 ? getActiveConstellationVertexKeys(z) : null;
+
   for (let i = 0; i < STAR_CATALOG.length; i++) {
     const st = STAR_CATALOG[i];
     const wx = SKY_REF_W * st.fx + (st.ox || 0);
     const wy = SKY_REF_H * st.fy + (st.oy || 0);
+    if (chartVertexKeys && chartVertexKeys.has(`${Math.round(wx)},${Math.round(wy)}`)) {
+      continue;
+    }
     const x = wx * z + fgX;
     const y = wy * z + fgY;
     if (x < -20 || x > vpW + 20 || y < -20 || y > vpH + 20) continue;
@@ -251,8 +326,12 @@ export function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0
     const isDust = st.tier === "dust";
     const starF = isHero ? fSmall : isDust ? fTiny : fSmall;
     const starLH = isHero ? lhSmall : isDust ? lhTiny : lhSmall;
+    const starLHNum = isHero ? smallLHNum : isDust ? tinyLHNum : smallLHNum;
+    const halfW = starF * 0.3;
+    const halfH = starLHNum * 0.5;
+    const lens = computeTidalLens(wx, wy, singularity);
 
-    if (st.glitch) {
+    if (st.glitch && !lens) {
       const glitchColor =
         st.glitch.kind === "ember"
           ? hasBlocked
@@ -269,8 +348,8 @@ export function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0
         div()
           .id(`orrery-star-${i}`)
           .absolute()
-          .left(x)
-          .top(y)
+          .left(x - halfW)
+          .top(y - halfH)
           .font_family(MONO)
           .text_size(starF)
           .line_height(starLH)
@@ -282,7 +361,6 @@ export function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0
       continue;
     }
 
-    const lens = computeTidalLens(wx, wy, singularity);
     const starGlyph = lens ? lens.ch : st.ch;
     const starColor = lens
       ? lens.close
@@ -295,8 +373,8 @@ export function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0
     let node = div()
       .id(`orrery-star-${i}`)
       .absolute()
-      .left(x)
-      .top(y)
+      .left(x - halfW)
+      .top(y - halfH)
       .font_family(MONO)
       .text_size(starF)
       .line_height(starLH)
@@ -367,19 +445,29 @@ export function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0
               : inOuterDark && (h1 & 7) === 0
                 ? pal.voidRim
                 : tierColor(tier);
-            els.push(
-              div()
-                .id(`orrery-ostar-${lodTag}-${tx}-${ty}-${k}`)
-                .absolute()
-                .left(sx)
-                .top(sy)
-                .font_family(MONO)
-                .text_size(isDust ? fTiny : fSmall)
-                .line_height(isDust ? lhTiny : lhSmall)
-                .text_color(color)
-                .bg(CLEAR)
-                .child(glyph)
-            );
+            const sF = isDust ? fTiny : fSmall;
+            const sLH = isDust ? lhTiny : lhSmall;
+            const sLHNum = isDust ? tinyLHNum : smallLHNum;
+            let oStar = div()
+              .id(`orrery-ostar-${lodTag}-${tx}-${ty}-${k}`)
+              .absolute()
+              .left(sx - sF * 0.3)
+              .top(sy - sLHNum * 0.5)
+              .font_family(MONO)
+              .text_size(sF)
+              .line_height(sLH)
+              .text_color(color)
+              .bg(CLEAR);
+            // Gentle twinkle on ~15% of hero outer stars so deep exploration never feels frozen
+            if ((tier === "warm" || tier === "cool") && (h2 % 6) === 0 && !lens) {
+              oStar = oStar.loop("opacity", {
+                from: 0.34,
+                to: 0.90,
+                period: 3600 + (h1 % 2200),
+                easing: "ease-in-out",
+              });
+            }
+            els.push(oStar.child(glyph));
           }
         }
       }
@@ -413,11 +501,13 @@ export function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0
         const wx = tx * WISP_TILE + 180 + (h1 % (WISP_TILE - 360));
         const wy = ty * WISP_TILE + 180 + (h2 % (WISP_TILE - 360));
         if (wx >= -220 && wx <= SKY_REF_W + 220 && wy >= -200 && wy <= SKY_REF_H + 200) continue;
+        if (isInSilencePocket(wx, wy)) continue;
         const sx = wx * z + fgX;
         const sy = wy * z + fgY;
         if (sx < -120 || sx > vpW + 120 || sy < -80 || sy > vpH + 80) continue;
         const rows = wispPatterns[h1 % wispPatterns.length];
-        const art = renderSculpture(`orrery-owisp-${tx}-${ty}-art`, rows, {
+        const tint = h2 % 3 === 0 ? "teal" : h2 % 3 === 1 ? "violet" : "cool";
+        const art = renderSculpture(`orrery-owisp-${tx}-${ty}-art`, buildSculptedWispRows(rows, tint, pal), {
           fontSize: fTiny,
           lineHeight: lhTiny,
           color: pal.wisp,
@@ -429,7 +519,7 @@ export function renderDeepSpaceBackdrop(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0
             .left(sx)
             .top(sy)
             .bg(CLEAR)
-            .opacity(0.64)
+            .loop("opacity", { from: 0.40, to: 0.76, period: 7800 + (h1 % 3600), easing: "ease-in-out" })
             .child(art)
         );
       }
@@ -756,6 +846,17 @@ const CONSTELLATION_SIGNS = [
     heroVerts: [0, 3, 4],
   },
 ];
+
+function getActiveConstellationVertexKeys(z) {
+  const keys = new Set();
+  for (const sign of CONSTELLATION_SIGNS) {
+    if (z >= (sign.maxZoom || 0.82)) continue;
+    for (const pt of sign.pts) {
+      keys.add(`${Math.round(pt[0])},${Math.round(pt[1])}`);
+    }
+  }
+  return keys;
+}
 
 function strokeGlyphForAngle(dx, dy) {
   const a = ((Math.atan2(dy, dx) % Math.PI) + Math.PI) % Math.PI;

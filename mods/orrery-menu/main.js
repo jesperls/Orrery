@@ -30,15 +30,19 @@ export default class OrreryMenu extends View {
     const headerName =
       customName || modelPane?.program?.name || termInfo?.program?.name || target.terminal || "terminal";
 
-    const requestRename = () => {
+    const dispatchAction = (payload) => {
       if (overlay) closeOverlay(overlay);
-      if (!target.terminal) return;
       const now = Date.now();
       const prev = shared(PENDING_ACTION_KEY);
       const queue = Array.isArray(prev) ? prev.filter((item) => item && now - (item.ts || 0) < 5000) : [];
-      queue.push({ type: "rename-agent", addr: target.terminal, ts: now });
+      queue.push({ ...payload, ts: now });
       setShared(PENDING_ACTION_KEY, queue.slice(-16));
       run("orrery.run-action");
+    };
+
+    const requestRename = () => {
+      if (!target.terminal) return;
+      dispatchAction({ type: "rename-agent", addr: target.terminal });
     };
 
     const act = (cmd, args) => {
@@ -48,13 +52,18 @@ export default class OrreryMenu extends View {
 
     const actFocused = (cmd, args = {}) => {
       if (overlay) closeOverlay(overlay);
-      if (modelPane && !modelPane.focused) {
-        run("pane.focus", { pane: modelPane.pane });
+      if (modelPane) {
+        if (!modelPane.focused) {
+          run("pane.focus", { pane: modelPane.pane });
+        }
       } else if (target.terminal) {
         run("pane.focus", { terminal: target.terminal });
       }
       run(cmd, args);
     };
+
+    const rcToProgram = termInfo?.labels?.["herdr.right-click"] === "program";
+    const subAgentHasPane = isSubAgent && panes().some((x) => x.terminal === target.terminal);
 
     const row = (id, glyph, label, color, onClick) =>
       h_flex()
@@ -150,9 +159,10 @@ export default class OrreryMenu extends View {
                   .font_family(MONO)
                   .text_size(11)
                   .line_height("15px")
-                  .text_color(t.foreground || "#e4dfd3")
+                  .when(rcToProgram, (el) => el.font_bold())
+                  .text_color(rcToProgram ? t.accent || "#e8aa4c" : t.muted || "#8f9bb3")
                   .cursor_pointer()
-                  .hover((s) => s.bg(t.hover || "#172236").text_color(t.accent || "#e8a849"))
+                  .hover((s) => s.bg(t.hover || "#1c2b47").text_color(t.accent || "#e8aa4c"))
                   .tooltip("send right-clicks to the terminal program (shift+right-click for menu)")
                   .on_click(() =>
                     act("terminal.right_click", {
@@ -170,9 +180,10 @@ export default class OrreryMenu extends View {
                   .font_family(MONO)
                   .text_size(11)
                   .line_height("15px")
-                  .text_color(t.muted || "#8b93a6")
+                  .when(!rcToProgram, (el) => el.font_bold())
+                  .text_color(!rcToProgram ? t.foreground || "#ebe6dc" : t.muted || "#8f9bb3")
                   .cursor_pointer()
-                  .hover((s) => s.bg(t.hover || "#172236").text_color(t.foreground || "#e4dfd3"))
+                  .hover((s) => s.bg(t.hover || "#1c2b47").text_color(t.foreground || "#ebe6dc"))
                   .tooltip("open context menu on right-click")
                   .on_click(() =>
                     act("terminal.right_click", {
@@ -193,16 +204,34 @@ export default class OrreryMenu extends View {
                 "om-pin",
                 "^",
                 agent.pinned ? "unpin craft" : "pin craft",
-                t.accent || "#e8a849",
+                t.accent || "#e8aa4c",
                 () => act("terminal.pin", { terminal: target.terminal, pinned: !agent.pinned })
               )
             )
           )
           .when(isSubAgent, (sEl) =>
             sEl.child(
-              row("om-park", "<", "park probe", t.done || "#5fd4b8", () =>
-                act("terminal.park", { terminal: target.terminal })
-              )
+              subAgentHasPane
+                ? row("om-park", "<", "park probe", t.done || "#5ad6ba", () =>
+                    act("terminal.park", { terminal: target.terminal })
+                  )
+                : row("om-keep", "+", "keep probe", t.done || "#5ad6ba", () =>
+                    act("terminal.keep", { terminal: target.terminal })
+                  )
+            )
+          )
+      )
+      .when(!modelPane && Boolean(target.terminal), (el) =>
+        el
+          .child(sep())
+          .child(
+            row("om-min", "─", "minimize window", t.muted || "#8f9bb3", () =>
+              dispatchAction({ type: "minimize-terminal", addr: target.terminal })
+            )
+          )
+          .child(
+            row("om-focus", "□", "focus mode", t.accent || "#e8aa4c", () =>
+              dispatchAction({ type: "enter-focus-mode", addr: target.terminal })
             )
           )
       )

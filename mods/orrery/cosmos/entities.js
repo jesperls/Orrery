@@ -1507,8 +1507,33 @@ function renderDynamicTendril(ev, pal, fgX, fgY, z, entropy, handlers = null, si
     );
   }
 
-  const cluster = div().id(`${pfx}-cluster`).relative().bg(CLEAR).children(segNodes);
-  return wrapDynamicMotion(ev, cluster, { fgX, fgY, z, onHover: handlers?.onAnomalyHover || null });
+  let maxRight = 40;
+  let maxBottom = 30;
+  const segW = 5 * tFont * 0.6;
+  const segH = 2 * Math.max(4.5, 13 * z);
+  for (const seg of segSpecs) {
+    const rx = (z >= 0.99 ? seg.ox : seg.ox * z) + segW + 8;
+    const ry = (z >= 0.99 ? seg.oy : seg.oy * z) + segH + 8;
+    if (rx > maxRight) maxRight = rx;
+    if (ry > maxBottom) maxBottom = ry;
+  }
+  const clusterW = Math.round(maxRight);
+  const clusterH = Math.round(maxBottom);
+  const cluster = div()
+    .id(`${pfx}-cluster`)
+    .relative()
+    .w(clusterW)
+    .h(clusterH)
+    .bg(CLEAR)
+    .children(segNodes);
+  return wrapDynamicMotion(ev, cluster, {
+    fgX,
+    fgY,
+    z,
+    width: clusterW,
+    height: clusterH,
+    onHover: handlers?.onAnomalyHover || null,
+  });
 }
 
 // Dynamic Event: Passing Deep-Space Wraith (4 eerie silhouettes gliding one-way across the void)
@@ -2000,9 +2025,13 @@ export function renderPhysicalBodies(bodies, pal, fgX = 0, fgY = 0, z = 1.0, vpW
                   : frac > 0.35
                     ? pal.starCool
                     : pal.starMid
-            : b.corrupted
-              ? pal.voidEmber
-              : pal.voidRim;
+            : b.isMeteor
+              ? frac > 0.6
+                ? pal.beacon
+                : pal.voidEmberHi
+              : b.corrupted
+                ? pal.voidEmber
+                : pal.voidRim;
         els.push(
           div()
             .id(`orrery-body-tr-${b.id}-${ti}`)
@@ -3086,15 +3115,15 @@ export function renderCosmicScars(scars, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1
   return els;
 }
 
-function boltGlyph(vx, vy) {
+function boltGlyph(vx, vy, heavy = false) {
   const a = ((Math.atan2(vy, vx) % Math.PI) + Math.PI) % Math.PI;
-  if (a < 0.38 || a >= 2.76) return "─";
-  if (a < 1.18) return "\\";
-  if (a < 1.96) return "|";
-  return "/";
+  if (a < 0.38 || a >= 2.76) return heavy ? "═" : "─";
+  if (a < 1.18) return heavy ? "╲" : "\\";
+  if (a < 1.96) return heavy ? "┃" : "|";
+  return heavy ? "╱" : "/";
 }
 
-// --- Layer 1F: Distant Living-Cosmos Encounters (Micro-Skirmishes & Patrols — Backdrop-Only) ---
+// --- Layer 1F: Distant Living-Cosmos Encounters (Skirmishes, Convoys, Duels, Salvage & Couriers) ---
 export function renderSpaceEncounters(encounters, pal, fgX = 0, fgY = 0, z = 1.0, vpW = 1440, vpH = 900, simNow = Date.now()) {
   if (!Array.isArray(encounters) || encounters.length === 0) return [];
   const els = [];
@@ -3110,12 +3139,39 @@ export function renderSpaceEncounters(encounters, pal, fgX = 0, fgY = 0, z = 1.0
 
   for (const enc of encounters) {
     if (!enc || simNow >= enc.endsAt) continue;
-    const fadeIn = Math.min(1, Math.max(0, (simNow - enc.spawnedAt) / 1400));
-    const fadeOut = Math.min(1, Math.max(0, (enc.endsAt - simNow) / 1600));
-    const encOp = Number((0.74 * fadeIn * fadeOut).toFixed(2));
+    const isCourier = enc.kind === "courier";
+    const fadeIn = Math.min(1, Math.max(0, (simNow - enc.spawnedAt) / (isCourier ? 600 : 1400)));
+    const fadeOut = Math.min(1, Math.max(0, (enc.endsAt - simNow) / (isCourier ? 700 : 1600)));
+    const encOp = Number(((isCourier ? 0.68 : 0.74) * fadeIn * fadeOut).toFixed(2));
     if (encOp < 0.04) continue;
 
-    // Render skirmish craft (distinct patrol interceptors vs void raiders, accurately centered!)
+    // Render subtle salvage tractor beams (`· · ·`) when a Salvage Tug is harvesting debris
+    for (let bmIdx = 0; bmIdx < (enc.beams || []).length; bmIdx++) {
+      const bm = enc.beams[bmIdx];
+      const steps = 4;
+      for (let st = 1; st <= steps; st++) {
+        const frac = st / (steps + 1);
+        const bx = (bm.x0 + (bm.x1 - bm.x0) * frac) * z + fgX;
+        const by = (bm.y0 + (bm.y1 - bm.y0) * frac) * z + fgY;
+        if (bx < -20 || bx > vpW + 20 || by < -20 || by > vpH + 20) continue;
+        els.push(
+          div()
+            .id(`orrery-enc-${enc.id}-bm${bmIdx}-${st}`)
+            .absolute()
+            .left(bx - boltHalfW)
+            .top(by - boltHalfH)
+            .opacity(Number((encOp * 0.62).toFixed(2)))
+            .font_family(MONO)
+            .text_size(fBolt)
+            .line_height(lhBolt)
+            .text_color(pal.doneHi)
+            .bg(CLEAR)
+            .child(st % 2 === 0 ? "·" : ":")
+        );
+      }
+    }
+
+    // Render craft silhouettes by faction & vessel role (centered cleanly!)
     for (const ship of enc.ships || []) {
       if (!ship || ship.dead) continue;
       const sx = ship.x * z + fgX;
@@ -3123,17 +3179,43 @@ export function renderSpaceEncounters(encounters, pal, fgX = 0, fgY = 0, z = 1.0
       if (sx < -pad || sx > vpW + pad || sy < -pad || sy > vpH + pad) continue;
 
       const isVoid = ship.faction === "void";
+      const isSalvage = ship.faction === "salvage";
+      const isCourierShip = ship.faction === "courier";
       const facingRight = (ship.vx || 0) >= 0;
       const isLeader = ship.id % 2 === 0;
-      const shipGlyph = isVoid
-        ? isLeader
-          ? facingRight ? "={✦>" : "<✦}="
-          : facingRight ? "={>" : "<}="
-        : isLeader
-          ? facingRight ? "═◈>" : "<◈═"
-          : facingRight ? "─◈>" : "<◈─";
+      let shipGlyph;
+      let shipCol;
+      let trailCol;
+      if (isCourierShip) {
+        shipGlyph = facingRight ? "·✦>" : "<✦·";
+        shipCol = pal.doneHi;
+        trailCol = pal.starWarm;
+      } else if (isSalvage) {
+        shipGlyph = facingRight ? "[═+═>" : "<═+═]";
+        shipCol = pal.beacon;
+        trailCol = pal.doneHi;
+      } else if (ship.role === "freighter") {
+        shipGlyph = facingRight ? "[═▓═]>" : "<[═▓═]";
+        shipCol = pal.starWarm;
+        trailCol = pal.starCool;
+      } else if (ship.role === "flagship") {
+        shipGlyph = isVoid
+          ? facingRight ? "={╬✦>" : "<✦╬}="
+          : facingRight ? "<=╬═>" : "<═╬=>";
+        shipCol = isVoid ? pal.voidEmberHi : pal.doneHi;
+        trailCol = isVoid ? pal.voidRim : pal.starCool;
+      } else {
+        shipGlyph = isVoid
+          ? isLeader
+            ? facingRight ? "={✦>" : "<✦}="
+            : facingRight ? "={>" : "<}="
+          : isLeader
+            ? facingRight ? "═◈>" : "<◈═"
+            : facingRight ? "─◈>" : "<◈─";
+        shipCol = isVoid ? pal.voidEmberHi : pal.doneHi;
+        trailCol = isVoid ? pal.voidRim : pal.starCool;
+      }
       const shipW = [...shipGlyph].length * fShip * 0.6;
-      const shipCol = isVoid ? pal.voidEmberHi : pal.doneHi;
       const hitFlash = simNow < (ship.hitUntil || 0);
 
       // Centered thruster trail dots
@@ -3149,11 +3231,11 @@ export function renderSpaceEncounters(encounters, pal, fgX = 0, fgY = 0, z = 1.0
             .absolute()
             .left(tsx - boltHalfW)
             .top(tsy - boltHalfH)
-            .opacity(Number((encOp * 0.42 * frac).toFixed(2)))
+            .opacity(Number((encOp * 0.45 * frac).toFixed(2)))
             .font_family(MONO)
             .text_size(fBolt)
             .line_height(lhBolt)
-            .text_color(isVoid ? pal.voidRim : pal.starCool)
+            .text_color(trailCol)
             .bg(CLEAR)
             .child("·")
         );
@@ -3171,7 +3253,7 @@ export function renderSpaceEncounters(encounters, pal, fgX = 0, fgY = 0, z = 1.0
           .line_height(lhShip)
           .font_bold()
           .text_color(hitFlash ? "#fff0d6" : shipCol)
-          .bg(pal.canvas)
+          .bg(isCourierShip ? CLEAR : pal.canvas)
           .whitespace_nowrap()
           .child(shipGlyph)
       );
@@ -3190,14 +3272,14 @@ export function renderSpaceEncounters(encounters, pal, fgX = 0, fgY = 0, z = 1.0
           .absolute()
           .left(bx - boltHalfW)
           .top(by - boltHalfH)
-          .opacity(Number(Math.min(0.9, encOp * 1.15).toFixed(2)))
+          .opacity(Number(Math.min(0.92, encOp * (bolt.heavy ? 1.25 : 1.15)).toFixed(2)))
           .font_family(MONO)
           .text_size(fBolt)
           .line_height(lhBolt)
           .font_bold()
           .text_color(col)
           .bg(CLEAR)
-          .child(boltGlyph(bolt.vx, bolt.vy))
+          .child(boltGlyph(bolt.vx, bolt.vy, Boolean(bolt.heavy)))
       );
     }
   }

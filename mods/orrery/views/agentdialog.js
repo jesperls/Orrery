@@ -231,6 +231,7 @@ function closeSelf() {
 }
 
 function submitLaunchDialog(view, _cx) {
+  if (view.agentLoading) return;
   const chosen = resolveSelectedAgent(view);
   const rawName = (view.nameInput ? view.nameInput.value() : view.nameValue || "").trim();
   const rawTask = (view.taskInput ? view.taskInput.value() : view.taskValue || "").trim();
@@ -368,6 +369,7 @@ export function renderLaunchAgentDialog(view, _cx) {
     .bg(t.popover || "#0e1524")
     .border_1()
     .border_color(borderCol)
+    .overflow_y_scrollbar()
     .on_mouse_down("left", stopProp)
     .on_mouse_down("right", stopProp)
     .on_mouse_down("middle", stopProp)
@@ -492,6 +494,51 @@ export function renderLaunchAgentDialog(view, _cx) {
               .line_height("15px")
               .text_color(t.dim || "#4d5870")
               .child("scanning PATH for installed agents...")
+          )
+        )
+        .when(!view.agentLoading && Boolean(view.agentError), (errEl) =>
+          errEl.child(
+            h_flex()
+              .w_full()
+              .gap(8)
+              .items_center()
+              .justify_between()
+              .px(8)
+              .py(4)
+              .bg(withAlpha(t.blocked || "#f06850", "16"))
+              .border_1()
+              .border_color(withAlpha(t.blocked || "#f06850", "66"))
+              .child(
+                div()
+                  .flex_1()
+                  .min_w(0)
+                  .font_family(MONO)
+                  .text_size(10.5)
+                  .line_height("14px")
+                  .text_color(t.blocked || "#f06850")
+                  .truncate()
+                  .child(`scan error: ${view.agentError}`)
+              )
+              .child(
+                div()
+                  .id("orrery-la-retry")
+                  .flex_none()
+                  .px(6)
+                  .py(1)
+                  .font_family(MONO)
+                  .text_size(10)
+                  .line_height("14px")
+                  .text_color(accent)
+                  .cursor_pointer()
+                  .hover((st) => st.bg(t.hover || "#1c2b47"))
+                  .on_mouse_down("left", stopProp)
+                  .on_click((_e, c) => {
+                    c.stop_propagation();
+                    loadKnownAgents(view, c, targetMachine);
+                    c.notify();
+                  })
+                  .child("retry")
+              )
           )
         )
         .when(!view.agentLoading, (okEl) =>
@@ -786,16 +833,20 @@ export function renderRenameAgentDialog(view, _cx) {
             .justify_between()
             .child(
               div()
+                .flex_1()
+                .min_w(0)
                 .font_family(MONO)
                 .text_size(9)
                 .line_height("12px")
                 .font_bold()
                 .text_color(t.dim || "#4d5870")
+                .truncate()
                 .child(`CALLSIGN (NOW: ${curDisplay.toUpperCase()})`)
             )
             .child(
               div()
                 .id("orrery-ra-suggest")
+                .flex_none()
                 .px(5)
                 .py(1)
                 .font_family(MONO)

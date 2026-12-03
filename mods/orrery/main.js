@@ -15,7 +15,7 @@
 
 import { View } from "gpui-kit";
 import { EditorState } from "gpui-base";
-import { agents, focused, hc, machines, nextCommand, pickFolder, props, setAgentOrder, spaces } from "herdr";
+import { agents, focused, hc, machines, nextCommand, pickFolder, props, setAgentOrder, spaces, window as win } from "herdr";
 import {
   clearContextPopupIfMatch,
   clearLauncherPopupIfMatch,
@@ -24,6 +24,7 @@ import {
   drainPendingCosmosActions,
   dropNoteInView,
   ensureMenuButtonOnTop,
+  enterFocusMode,
   formatClockHHMM,
   getNoteById,
   getViewportDims,
@@ -31,12 +32,14 @@ import {
   isFocusMode,
   loadKnownAgents,
   machineStatusInfo,
+  minimizeTerminalWindow,
   MONO,
   openLaunchAgentDialog,
   openOrCreateNoteInView,
   openRenameAgentDialog,
   openSpaceTerminalAsync,
   openTabTerminalAsync,
+  openTerminalWindow,
   pollGitStatus,
   pollMachinesList,
   pruneDeadState,
@@ -153,6 +156,7 @@ export default class Orrery extends View {
     this._camSyncTimer = null;
     this._camAnimTimer = null;
     this._focusZTimer = null;
+    this._uiZoomTimer = null;
     this._lastSyncedFocusTerm = "";
     this._pendingMove = null;
 
@@ -247,6 +251,12 @@ export default class Orrery extends View {
         await pollMachinesList();
         asyncCx.notify();
       });
+      // Refresh agent elapsed durations gently every 30s
+      this._trackTimer(
+        cx.timer.every(30000, (tickCx) => {
+          if (!this._closed) tickCx.notify();
+        })
+      );
     }
 
     if (role === "launch-agent" || role === "rename-agent") {
@@ -462,8 +472,27 @@ export default class Orrery extends View {
       this._cachedHasBlocked = false;
       this._trackTimer(
         cx.timer.every(33, (tickCx) => {
+          const inFocus = isFocusMode();
+          // Detect Focus Mode -> Cosmos Mode return (from `← cosmos` button OR `Alt+O` shortcut)
+          // and immediately restore floating overlays + bottom-left `≡ | +` dock!
+          if (this._wasFocus && !inFocus) {
+            this._wasFocus = false;
+            const stageW = Math.max(480, this._measured ? this.vpW : getViewportDims().w || 1600);
+            const stageH = Math.max(320, this._measured ? this.vpH : getViewportDims().h || 1000);
+            syncLiveOverlaysToCamera(
+              { camX: this.camX || 0, camY: this.camY || 0, zoom: this.zoom || 1.0 },
+              stageW,
+              stageH
+            );
+            ensureMenuButtonOnTop(stageW, stageH);
+            tickCx.notify();
+            return;
+          }
+          if (inFocus) {
+            this._wasFocus = true;
+            return;
+          }
           if (
-            isFocusMode() ||
             this.panDrag ||
             this.noteDrag ||
             this.spaceDrag ||
@@ -480,9 +509,18 @@ export default class Orrery extends View {
           const z = this.zoom || 1.0;
 
           // Compute adaptive minimum frame interval before ticking physics / triggering a window redraw
+          const winActive = win()?.active !== false;
           const highFps = Boolean(this.director.needsHighFps?.(now));
           const heavilyOccluded = z >= 0.995 && (this._cachedLiveCoverage || 0) >= 0.55;
-          const minIntervalMs = heavilyOccluded ? (highFps ? 85 : 115) : highFps ? 30 : 64;
+          const minIntervalMs = !winActive
+            ? 450
+            : heavilyOccluded
+              ? highFps
+                ? 85
+                : 115
+              : highFps
+                ? 30
+                : 64;
           if (this._lastDirectorRunAt > 0 && now - this._lastDirectorRunAt < minIntervalMs) {
             return;
           }
@@ -687,6 +725,22 @@ export default class Orrery extends View {
       } else if (action.type === "focus-world-window" && this.role === "universe" && !focusMode) {
         // Controlled smooth pan+zoom glide from Launcher / Fleet / ! blocked badge to an off-screen or zoomed window
         animateCameraToWindow(this, action.kind || "terminal", action.id || "", asyncCx);
+      } else if (action.type === "focus-terminal-cosmos" && this.role === "universe" && !focusMode) {
+        const addr = action.addr || "";
+        if (addr) {
+          const existing = readOpenWins()[addr];
+          if (existing) {
+            animateCameraToWindow(this, "terminal", addr, asyncCx);
+          } else {
+            openTerminalWindow(addr, { vpW, vpH });
+          }
+        }
+      } else if (action.type === "minimize-terminal" && !focusMode) {
+        if (action.addr) {
+          minimizeTerminalWindow(action.addr);
+        }
+      } else if (action.type === "enter-focus-mode") {
+        enterFocusMode(action.addr || null);
       }
     }
   }
@@ -714,30 +768,30 @@ export default class Orrery extends View {
       }
     };
 
-    const runGitPoll = () => {
-      if (!isActiveAuthority()) return;
+    const runGitPoll = (cbCx) => {
+      if (!isActiveAuthority() || !cbCx?.spawn) return;
       const { cwd } = resolveActiveGitTarget();
       if (!cwd) return;
       this._gitPolledCwd = cwd;
-      cx.spawn(async () => {
+      cbCx.spawn(async () => {
         await pollGitStatus();
       });
     };
 
-    const runMachinesPoll = () => {
-      if (!isActiveAuthority()) return;
-      cx.spawn(async () => {
+    const runMachinesPoll = (cbCx) => {
+      if (!isActiveAuthority() || !cbCx?.spawn) return;
+      cbCx.spawn(async () => {
         await pollMachinesList();
       });
     };
 
     // Immediate startup sync & git poll (~200ms) — never clobber persisted camera!
     this._trackTimer(
-      cx.timer.after(200, () => {
+      cx.timer.after(200, (tickCx) => {
         syncOrderIfChanged();
         pruneOpenWindows();
         pruneDeadState();
-        runGitPoll();
+        runGitPoll(tickCx);
         if (role === "universe" && !isFocusMode() && !hasMenuButton()) {
           const vp = getViewportDims();
           ensureMenuButtonOnTop(this._measured ? this.vpW : vp.w, this._measured ? this.vpH : vp.h);
@@ -747,26 +801,26 @@ export default class Orrery extends View {
 
     // Initial SSH machines discovery right on startup (~300ms)
     this._trackTimer(
-      cx.timer.after(300, () => {
-        runMachinesPoll();
+      cx.timer.after(300, (tickCx) => {
+        runMachinesPoll(tickCx);
       })
     );
 
     // Quick follow-up at 1.5s once initial cwd settles
     this._trackTimer(
-      cx.timer.after(1500, () => {
+      cx.timer.after(1500, (tickCx) => {
         if (!isActiveAuthority()) return;
         const gi = readGitInfo();
         const { cwd } = resolveActiveGitTarget();
         if (cwd && (!gi.commitSha || gi.cwd !== cwd)) {
-          runGitPoll();
+          runGitPoll(tickCx);
         }
       })
     );
 
     // 4s maintenance loop: urgency order, dead floating window/state/snapshot cleanup, cwd switch poll
     this._trackTimer(
-      cx.timer.every(4000, () => {
+      cx.timer.every(4000, (tickCx) => {
         if (!isActiveAuthority()) return;
         syncOrderIfChanged();
         const openWins = pruneOpenWindows();
@@ -778,16 +832,16 @@ export default class Orrery extends View {
         }
         const { cwd } = resolveActiveGitTarget();
         if (cwd && cwd !== this._gitPolledCwd) {
-          runGitPoll();
+          runGitPoll(tickCx);
         }
       })
     );
 
     // Throttled 15s git + SSH machines poll for active space
     this._trackTimer(
-      cx.timer.every(15000, () => {
-        runGitPoll();
-        runMachinesPoll();
+      cx.timer.every(15000, (tickCx) => {
+        runGitPoll(tickCx);
+        runMachinesPoll(tickCx);
       })
     );
 
@@ -966,7 +1020,7 @@ export default class Orrery extends View {
     }
     this._timers = [];
 
-    for (const key of ["_autoOpenTimer", "_confirmTimer", "_confirmRmTimer", "_camSyncTimer", "_camAnimTimer", "_focusZTimer"]) {
+    for (const key of ["_autoOpenTimer", "_confirmTimer", "_confirmRmTimer", "_camSyncTimer", "_camAnimTimer", "_focusZTimer", "_uiZoomTimer"]) {
       if (this[key]) {
         try {
           this[key].cancel();

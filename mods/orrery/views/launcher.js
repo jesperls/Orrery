@@ -220,7 +220,7 @@ export function renderLauncher(view, _cx) {
     .bg(t.popover || "#0e1524")
     .border_1()
     .border_color(borderCol)
-    .overflow_y_scroll()
+    .overflow_y_scrollbar()
     .on_mouse_down("left", stopProp)
     .on_mouse_down("right", stopProp)
     .on_mouse_down("middle", stopProp)
@@ -853,7 +853,7 @@ export function renderLauncher(view, _cx) {
           menuRow(
             "orrery-ln-files",
             "Files",
-            isToolVisible("files", openTools) ? "•" : "Alt+E",
+            isToolVisible("files", openTools) ? "•" : (win()?.platform || "linux") === "macos" ? "⌘⇧E" : "Alt+E",
             { active: isToolVisible("files", openTools) },
             () => {
               dismiss();
@@ -865,7 +865,7 @@ export function renderLauncher(view, _cx) {
           menuRow(
             "orrery-ln-changes",
             "Git Changes",
-            isToolVisible("changes", openTools) ? "•" : "Alt+G",
+            isToolVisible("changes", openTools) ? "•" : (win()?.platform || "linux") === "macos" ? "⌘⇧G" : "Alt+G",
             { active: isToolVisible("changes", openTools) },
             () => {
               dismiss();
@@ -877,7 +877,7 @@ export function renderLauncher(view, _cx) {
           menuRow(
             "orrery-ln-fleet",
             "Fleet Monitor",
-            isToolVisible("fleet", openTools) ? "•" : "Alt+F",
+            isToolVisible("fleet", openTools) ? "•" : (win()?.platform || "linux") === "macos" ? "⌘⇧F" : "Alt+F",
             { active: isToolVisible("fleet", openTools) },
             () => {
               dismiss();
@@ -906,7 +906,7 @@ export function renderLauncher(view, _cx) {
             {},
             () => {
               dismiss();
-              tileAllOpenWindows(vp.w, vp.h);
+              run("orrery.tile-all");
             }
           )
         )
