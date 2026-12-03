@@ -1332,33 +1332,63 @@ function renderRelayBeam(idPrefix, fromPt, toPt, color, z = 1.0) {
   return dots;
 }
 
-function renderMoonlet(idPrefix, idx, cx, cy, rx, ry, dirtyCount, pal, z = 1.0, simNow = Date.now()) {
-  const dir = idx % 2 === 0 ? 1 : -1;
-  const pxRx = Math.max(24, rx * 0.86 * z);
-  const pxRy = Math.max(18, ry * 0.86 * z);
-  const period = 12800 + idx * 2300;
+function renderMoonlet(idPrefix, idx, cx, cy, rx, ry, dirtyCount, pal, z = 1.0) {
+  const dirX = idx % 2 === 0 ? 1 : -1;
+  const dirY = idx % 3 === 0 ? -1 : 1;
+  const pxRx = Math.max(24, Math.round(rx * 0.78 * z));
+  const pxRy = Math.max(18, Math.round(ry * 0.78 * z));
+  const periodX = 11200 + idx * 1900;
+  const periodY = 8300 + idx * 1500;
   const moonCh = dirtyCount > 0 ? "*" : "o";
   const moonColor = dirtyCount > 0 ? pal.dirty : pal.moonNatural;
   const fSize = Math.max(3.5, TINY_FONT * z);
   const lhNum = Math.max(4.5, 13 * z);
   const lH = `${lhNum.toFixed(2)}px`;
+  const halfW = Math.round(fSize * 0.3);
+  const halfH = Math.round(lhNum * 0.5);
 
-  // True harmonic elliptical orbit so moonlets ride outside the planetoid body instead of crossing its core!
-  const angle = idx * 2.1 + 0.7 + ((simNow / period) * Math.PI * 2 * dir);
-  const mx = Math.round(cx + Math.cos(angle) * pxRx - fSize * 0.3);
-  const my = Math.round(cy + Math.sin(angle) * pxRy - lhNum * 0.5);
-
-  return div()
-    .id(`${idPrefix}-moon`)
-    .absolute()
-    .left(mx)
-    .top(my)
+  const moonGlyph = div()
+    .id(`${idPrefix}-moon-glyph`)
     .font_family(MONO)
     .text_size(fSize)
     .line_height(lH)
     .text_color(moonColor)
     .bg(CLEAR)
     .child(moonCh);
+
+  // While zoomed out, anchor cleanly at scaled orbital radius so GPUI `.loop` never resets phase
+  if (z < 0.99) {
+    const angle = idx * 2.1 + 0.7;
+    return div()
+      .id(`${idPrefix}-moon-static`)
+      .absolute()
+      .left(Math.round(cx + Math.cos(angle) * pxRx - halfW))
+      .top(Math.round(cy + Math.sin(angle) * pxRy - halfH))
+      .bg(CLEAR)
+      .child(moonGlyph);
+  }
+
+  const yOrb = div()
+    .id(`${idPrefix}-moon-y`)
+    .relative()
+    .bg(CLEAR)
+    .loop("top", { from: -pxRy * dirY, to: pxRy * dirY, period: periodY, easing: "ease-in-out" })
+    .child(moonGlyph);
+
+  return div()
+    .id(`${idPrefix}-moon-x`)
+    .absolute()
+    .left(Math.round(cx - halfW))
+    .top(Math.round(cy - halfH))
+    .bg(CLEAR)
+    .child(
+      div()
+        .id(`${idPrefix}-moon-x-loop`)
+        .relative()
+        .bg(CLEAR)
+        .loop("left", { from: pxRx * dirX, to: -pxRx * dirX, period: periodX, easing: "ease-in-out" })
+        .child(yOrb)
+    );
 }
 
 export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlocked, isDragging = false, spAgents = [], gitInfo, pal, handlers, singleSpace, z = 1.0, simNow = Date.now() }) {
@@ -1446,6 +1476,21 @@ export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlo
           .child("! INPUT")
       )
     )
+    .when(Boolean(sp.machine), (el) =>
+      el.child(
+        div()
+          .id(`orrery-planet-ssh-${sid}`)
+          .mb(1)
+          .px(Math.max(2, Math.round(4 * z)))
+          .bg(pal.canvas)
+          .font_family(MONO)
+          .text_size(fTiny)
+          .line_height(lhTiny)
+          .text_color(pal.remote)
+          .whitespace_nowrap()
+          .child(`@${sp.machine}`)
+      )
+    )
     .child(sculpture);
 
   let planetHit = div()
@@ -1474,14 +1519,14 @@ export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlo
       : planetHit;
 
   const sosH = hasBlocked ? Math.max(8, 15 * z) + 4 : 0;
-  const extraTop = Math.round(sosH);
+  const machH = sp.machine ? Math.max(6, 13 * z) + 2 : 0;
+  const extraTop = Math.round(sosH + machH);
   els.push(
     div()
       .id(`orrery-planet-anchor-${sid}`)
       .absolute()
       .left(Math.round(pos.x - planetW / 2))
       .top(Math.round(pos.y - planetH / 2 - extraTop))
-      .w(Math.round(planetW))
       .bg(CLEAR)
       .child(planetInner)
   );
@@ -1690,7 +1735,8 @@ export function renderPlanetoid(sp, idx, pos, { basePos = null, isActive, hasBlo
         .w_full()
         .min_w(0)
         .items_center()
-        .justify_between()
+        .when(showReticles, (el) => el.justify_between())
+        .when(!showReticles, (el) => el.justify_center())
         .gap(Math.max(2, Math.round(3 * z)))
         .when(showReticles, (rEl) =>
           rEl.child(
@@ -1947,23 +1993,49 @@ export function renderAgentCraft(ag, orbitIdx, centerPos, isOpen, pal, handlers,
   const halfCardW = Math.round((Math.max(measuredSprite.width, lblW) + padX) / 2);
   const halfCardH = Math.round((measuredSprite.height + lhSmallNum + padY) / 2);
 
-  // True harmonic elliptical orbit around the dotted track (never crosses the planetoid core or clickable collar!)
-  const dir = orbitIdx % 2 === 0 ? 1 : -1;
-  const period = isBlocked ? 22000 : 18500 + orbitIdx * 3100;
-  const angle = orbitIdx * 1.85 - 0.85 + ((simNow / period) * Math.PI * 2 * dir);
-  const sinA = Math.sin(angle);
-  // Gently clear the bottom orbital collar when swinging across the southern hemisphere
-  const effRy = sinA > 0.25 ? ry * 1.18 : ry;
-  const ax = Math.round(centerPos.x + Math.cos(angle) * rx * z - halfCardW);
-  const ay = Math.round(centerPos.y + sinA * effRy * z - halfCardH);
+  // While zoomed out, position cleanly at scaled orbital radius (scales 1:1 with Space, ZERO loop jitter!)
+  if (z < 0.99) {
+    const angle = orbitIdx * 1.85 - 0.65;
+    const ax = Math.round(centerPos.x + Math.cos(angle) * rx * z - halfCardW);
+    const ay = Math.round(centerPos.y + Math.sin(angle) * ry * z - halfCardH);
+    return div()
+      .id(`orrery-ag-zoomed-${aid}`)
+      .absolute()
+      .left(ax)
+      .top(ay)
+      .bg(CLEAR)
+      .child(clickable);
+  }
+
+  // At 100% live zoom, run natively on GPUI's compositor `.loop` (silky motion, never freezes on click/drag!)
+  const dirX = orbitIdx % 2 === 0 ? 1 : -1;
+  const dirY = orbitIdx % 3 === 0 ? 1 : -1;
+  const periodX = isBlocked ? 22000 : 15800 + orbitIdx * 2900;
+  const periodY = isBlocked ? 17200 : 11400 + orbitIdx * 2100;
+  const pxRx = Math.round(rx);
+  const pxRy = Math.round(ry);
+
+  const yOrb = div()
+    .id(`orrery-ag-orby-${aid}`)
+    .relative()
+    .bg(CLEAR)
+    .loop("top", { from: -pxRy * dirY, to: pxRy * dirY, period: periodY, easing: "ease-in-out" })
+    .child(clickable);
+
+  const xOrb = div()
+    .id(`orrery-ag-orbx-${aid}`)
+    .relative()
+    .bg(CLEAR)
+    .loop("left", { from: -pxRx * dirX, to: pxRx * dirX, period: periodX, easing: "ease-in-out" })
+    .child(yOrb);
 
   return div()
     .id(`orrery-ag-anchor-${aid}`)
     .absolute()
-    .left(ax)
-    .top(ay)
+    .left(Math.round(centerPos.x - halfCardW))
+    .top(Math.round(centerPos.y - halfCardH))
     .bg(CLEAR)
-    .child(clickable);
+    .child(xOrb);
 }
 
 export function renderSubAgentProbe(sub, subIdx, centerPos, pal, handlers, z = 1.0, simNow = Date.now()) {
@@ -2020,19 +2092,44 @@ export function renderSubAgentProbe(sub, subIdx, centerPos, pal, handlers, z = 1
 
   const halfW = Math.round(((3 + shortLabel.length) * fTiny * 0.6 + Math.max(6, 12 * z)) / 2);
   const halfH = Math.round((lhTinyNum + 4) / 2);
-  const dir = subIdx % 2 === 0 ? -1 : 1;
-  const period = 11200 + subIdx * 1900;
-  const angle = subIdx * 2.3 + 0.9 + ((simNow / period) * Math.PI * 2 * dir);
-  const sinA = Math.sin(angle);
-  const effRy = sinA > 0.25 ? ry * 1.15 : ry;
+
+  if (z < 0.99) {
+    const angle = subIdx * 2.3 + 0.9;
+    return div()
+      .id(`orrery-sub-zoomed-${sid}`)
+      .absolute()
+      .left(Math.round(centerPos.x + Math.cos(angle) * rx * z - halfW))
+      .top(Math.round(centerPos.y + Math.sin(angle) * ry * z - halfH))
+      .bg(CLEAR)
+      .child(probeEl);
+  }
+
+  const dirX = subIdx % 2 === 0 ? -1 : 1;
+  const dirY = subIdx % 2 === 0 ? 1 : -1;
+  const pxRx = Math.round(rx);
+  const pxRy = Math.round(ry);
+
+  const yOrb = div()
+    .id(`orrery-sub-orby-${sid}`)
+    .relative()
+    .bg(CLEAR)
+    .loop("top", { from: -pxRy * dirY, to: pxRy * dirY, period: 7100 + subIdx * 1300, easing: "ease-in-out" })
+    .child(probeEl);
+
+  const xOrb = div()
+    .id(`orrery-sub-orbx-${sid}`)
+    .relative()
+    .bg(CLEAR)
+    .loop("left", { from: -pxRx * dirX, to: pxRx * dirX, period: 9700 + subIdx * 1700, easing: "ease-in-out" })
+    .child(yOrb);
 
   return div()
     .id(`orrery-sub-anchor-${sid}`)
     .absolute()
-    .left(Math.round(centerPos.x + Math.cos(angle) * rx * z - halfW))
-    .top(Math.round(centerPos.y + sinA * effRy * z - halfH))
+    .left(Math.round(centerPos.x - halfW))
+    .top(Math.round(centerPos.y - halfH))
     .bg(CLEAR)
-    .child(probeEl);
+    .child(xOrb);
 }
 
 // --- Layer 4: Minimal Obsidian Field Notes in Space ---

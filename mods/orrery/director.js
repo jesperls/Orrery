@@ -1875,7 +1875,7 @@ export function createCosmicDirector() {
         if (ship.dead) continue;
         const enemies = ship.faction === "patrol" ? aliveVoid : alivePatrol;
         const target =
-          ship.faction === "void" && freighter && Math.random() < 0.72
+          ship.faction === "void" && freighter && ship.id % 3 !== 0
             ? freighter
             : enemies[0] || null;
 
@@ -2620,7 +2620,12 @@ export function createCosmicDirector() {
       if (now >= landmarkReact[k]) {
         delete landmarkReact[k];
         changed = true;
+      } else {
+        changed = true;
       }
+    }
+    if (singularity && (now < (singularity.flareUntil || 0) || now < (singularity.eyeUntil || 0))) {
+      changed = true;
     }
 
     // 6. Advance existing anomalies, rift births, void scars & predatory Void Eye gaze!
@@ -2775,6 +2780,10 @@ export function createCosmicDirector() {
     const now = simNow;
     if (encounters.length > 0) return true;
     if (leviathan && now < (leviathan.shudderUntil || 0)) return true;
+    if (singularity && (now < (singularity.flareUntil || 0) || now < (singularity.eyeUntil || 0))) return true;
+    for (const until of Object.values(landmarkReact)) {
+      if (now < until) return true;
+    }
     for (const ev of events) {
       if (ev.scared) return true;
     }

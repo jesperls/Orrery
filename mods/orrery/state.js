@@ -3046,6 +3046,7 @@ export function dropNoteAtWorld(worldX, worldY, { vpW, vpH, screenX, screenY } =
     nearY,
     forceNear: true,
     autoFocus: true,
+    noZoomGlide: true,
   });
   if (z < LIVE_ZOOM_MIN || !readOpenNotes()[created.id]?.overlayId) {
     dispatchCosmosAction({ type: "focus-world-window", kind: "note", id: created.id });
@@ -3067,7 +3068,7 @@ export function dropNoteInView(vpW, vpH, camX = 0, camY = 0, zoom = 1.0) {
   return dropNoteAtWorld(worldX, worldY, { vpW: w, vpH: h, screenX, screenY });
 }
 
-export function openOrCreateNoteInView(vpW, vpH, camX = 0, camY = 0) {
+export function openOrCreateNoteInView(vpW, vpH, camX = null, camY = null) {
   const openNotes = readOpenNotes();
   const visible = Object.entries(openNotes).filter(
     ([, entry]) => entry && !entry.minimized && entry.overlayId
@@ -3091,6 +3092,7 @@ export function openOrCreateNoteInView(vpW, vpH, camX = 0, camY = 0) {
       vpH,
       nearX: Math.round(latest.x * z + cx),
       nearY: Math.round(latest.y * z + cy),
+      noZoomGlide: true,
     });
     if (z < LIVE_ZOOM_MIN || !readOpenNotes()[latest.id]?.overlayId) {
       dispatchCosmosAction({ type: "focus-world-window", kind: "note", id: latest.id });
@@ -3104,7 +3106,7 @@ export function openOrCreateNoteInView(vpW, vpH, camX = 0, camY = 0) {
 
 export function toggleToolSurface(kind, vpW, vpH) {
   if (kind === "notes") {
-    openOrCreateNoteInView(vpW, vpH, 0, 0);
+    openOrCreateNoteInView(vpW, vpH);
     return;
   }
   const tool = normalizeToolKind(kind);
@@ -3672,10 +3674,7 @@ export function enterFocusMode(terminalAddr = null) {
 
 export function enterCosmosMode() {
   run("layout.select", { stack: "root", child: "cosmos" });
-  const vp = getViewportDims();
-  if (!isFocusMode()) {
-    ensureMenuButtonOnTop(vp.w, vp.h);
-  }
+  dispatchCosmosAction({ type: "restore-cosmos" });
 }
 
 export function toggleMode() {
@@ -3937,7 +3936,7 @@ export function spawnNewSpace(cx, opts = {}) {
 
 function openOrFocusWorldTerminal(addr, vpW, vpH, hint = null) {
   if (!addr || isFocusMode()) return;
-  openTerminalWindow(addr, { vpW, vpH, ...(hint || {}) });
+  openTerminalWindow(addr, { vpW, vpH, ...(hint || {}), noZoomGlide: true });
   const rec = readOpenWins()[addr];
   const cam = readCamera();
   if (rec && ((cam.zoom || 1.0) < LIVE_ZOOM_MIN || rec.suspended || !rec.overlayId)) {

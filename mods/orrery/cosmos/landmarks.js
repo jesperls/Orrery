@@ -454,24 +454,67 @@ export function renderBinaryStarPair(vpW, vpH, pal, fgX = 0, fgY = 0, z = 1.0, s
   const rx = 22 * z;
   const ry = 9 * z;
 
-  // True elliptical harmonic counter-orbit around the barycenter (stars never collide at (0,0)!)
+  const barycenter = div()
+    .id("orrery-binary-barycenter")
+    .absolute()
+    .left(cx - halfW)
+    .top(cy - halfH)
+    .opacity(0.32)
+    .font_family(MONO)
+    .text_size(fSmall)
+    .line_height(lhSmall)
+    .text_color(pal.starMid)
+    .bg(CLEAR)
+    .child("·");
+
+  // At 100% live zoom, run natively on GPUI's animation loop (zero JS stutter, never freezes on click/drag!)
+  if (z >= 0.99) {
+    const buildStar = (id, frames, ms, col, bold, dir) => {
+      let glyph = div()
+        .id(`${id}-g`)
+        .font_family(MONO)
+        .text_size(fSmall)
+        .line_height(lhSmall)
+        .text_color(col)
+        .bg(CLEAR)
+        .frames(frames, ms);
+      if (bold) glyph = glyph.font_bold();
+      return div()
+        .id(id)
+        .absolute()
+        .left(cx - halfW)
+        .top(cy - halfH)
+        .bg(CLEAR)
+        .child(
+          div()
+            .id(`${id}-lx`)
+            .relative()
+            .bg(CLEAR)
+            .loop("left", { from: -22 * dir, to: 22 * dir, period: 9600, easing: "ease-in-out" })
+            .child(
+              div()
+                .id(`${id}-ly`)
+                .relative()
+                .bg(CLEAR)
+                .loop("top", { from: -9 * dir, to: 9 * dir, period: 6700, easing: "ease-in-out" })
+                .child(glyph)
+            )
+        );
+    };
+    return [
+      barycenter,
+      buildStar("orrery-binary-gold", ["*", "✦", "*", "+"], 1450, pal.binaryGold, true, 1),
+      buildStar("orrery-binary-blue", ["o", "◇", "o", "·"], 1820, pal.binaryBlue, false, -1),
+    ];
+  }
+
+  // While zoomed out, smoothly counter-orbit on a clean scaled ellipse
   const ang = (simNow / 9600) * Math.PI * 2;
   const gx = Math.cos(ang) * rx;
   const gy = Math.sin(ang) * ry;
 
   return [
-    div()
-      .id("orrery-binary-barycenter")
-      .absolute()
-      .left(cx - halfW)
-      .top(cy - halfH)
-      .opacity(0.32)
-      .font_family(MONO)
-      .text_size(fSmall)
-      .line_height(lhSmall)
-      .text_color(pal.starMid)
-      .bg(CLEAR)
-      .child("·"),
+    barycenter,
     div()
       .id("orrery-binary-gold")
       .absolute()

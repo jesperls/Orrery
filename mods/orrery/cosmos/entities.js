@@ -1453,8 +1453,31 @@ function renderDynamicTendril(ev, pal, fgX, fgY, z, entropy, handlers = null, si
 
   const segNodes = [];
   const tFont = Math.max(3.5, SMALL_FONT * z);
-  const tLH = `${Math.max(4.5, 13 * z).toFixed(2)}px`;
+  const tLHNum = Math.max(4.5, 13 * z);
+  const tLH = `${tLHNum.toFixed(2)}px`;
   const now = simNow;
+
+  // Compute exact bounding box across positive & negative segment offsets so the tendril stays
+  // anchored cleanly at every screen edge while its hover hitbox wraps all segments accurately.
+  const segW = 5 * tFont * 0.6 + 6;
+  const segH = 2 * tLHNum + 4;
+  let minX = 0;
+  let minY = 0;
+  let maxX = segW;
+  let maxY = segH;
+  for (const seg of segSpecs) {
+    const sx = z >= 0.99 ? seg.ox : seg.ox * z;
+    const sy = z >= 0.99 ? seg.oy : seg.oy * z;
+    if (sx < minX) minX = sx;
+    if (sy < minY) minY = sy;
+    if (sx + segW > maxX) maxX = sx + segW;
+    if (sy + segH > maxY) maxY = sy + segH;
+  }
+  const clusterW = Math.max(36, Math.round(maxX - minX));
+  const clusterH = Math.max(24, Math.round(maxY - minY));
+  const offX = -minX;
+  const offY = -minY;
+
   for (let sIdx = 0; sIdx < segSpecs.length; sIdx++) {
     const seg = segSpecs[sIdx];
     const artRows = seg.rows.map((frameList, rIdx) => [
@@ -1470,14 +1493,16 @@ function renderDynamicTendril(ev, pal, fgX, fgY, z, entropy, handlers = null, si
       lineHeight: tLH,
       color: seg.color,
     });
+    const baseLeft = (z >= 0.99 ? seg.ox : seg.ox * z) + offX;
+    const baseTop = (z >= 0.99 ? seg.oy : seg.oy * z) + offY;
     if (z >= 0.99) {
       const swayProp = horizontal ? "top" : "left";
       segNodes.push(
         div()
           .id(`${pfx}-s${sIdx}`)
           .absolute()
-          .left(seg.ox)
-          .top(seg.oy)
+          .left(baseLeft)
+          .top(baseTop)
           .bg(CLEAR)
           .child(
             div()
@@ -1500,25 +1525,13 @@ function renderDynamicTendril(ev, pal, fgX, fgY, z, entropy, handlers = null, si
       div()
         .id(`${pfx}-s${sIdx}`)
         .absolute()
-        .left(seg.ox * z + (horizontal ? 0 : swayAmt))
-        .top(seg.oy * z + (horizontal ? swayAmt : 0))
+        .left(baseLeft + (horizontal ? 0 : swayAmt))
+        .top(baseTop + (horizontal ? swayAmt : 0))
         .bg(CLEAR)
         .child(art)
     );
   }
 
-  let maxRight = 40;
-  let maxBottom = 30;
-  const segW = 5 * tFont * 0.6;
-  const segH = 2 * Math.max(4.5, 13 * z);
-  for (const seg of segSpecs) {
-    const rx = (z >= 0.99 ? seg.ox : seg.ox * z) + segW + 8;
-    const ry = (z >= 0.99 ? seg.oy : seg.oy * z) + segH + 8;
-    if (rx > maxRight) maxRight = rx;
-    if (ry > maxBottom) maxBottom = ry;
-  }
-  const clusterW = Math.round(maxRight);
-  const clusterH = Math.round(maxBottom);
   const cluster = div()
     .id(`${pfx}-cluster`)
     .relative()
@@ -1526,12 +1539,13 @@ function renderDynamicTendril(ev, pal, fgX, fgY, z, entropy, handlers = null, si
     .h(clusterH)
     .bg(CLEAR)
     .children(segNodes);
+  // Offset anchor by `(minX, minY)` (passing `width: -2*minX, height: -2*minY` cancels `(-width/2, -height/2)`)
   return wrapDynamicMotion(ev, cluster, {
     fgX,
     fgY,
     z,
-    width: clusterW,
-    height: clusterH,
+    width: -2 * minX,
+    height: -2 * minY,
     onHover: handlers?.onAnomalyHover || null,
   });
 }

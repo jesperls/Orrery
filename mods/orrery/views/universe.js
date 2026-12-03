@@ -106,6 +106,7 @@ function cancelSettleTimer(view) {
 }
 
 export function cancelCameraAnim(view) {
+  view._camAnimTargetKey = "";
   if (view._camAnimTimer) {
     try {
       view._camAnimTimer.cancel();
@@ -304,6 +305,11 @@ function computeControlledWindowTarget(view, rec, vpW, vpH) {
 
 export function animateCameraToWindow(view, kind, id, c) {
   if (!view || !id) return false;
+  const targetKey = `${kind}:${id}`;
+  // Never interrupt an already-running smooth glide to the exact same window (prevents 2-frame stutter!)
+  if (view._camAnimTimer && view._camAnimTargetKey === targetKey) {
+    return true;
+  }
   const rec =
     kind === "terminal"
       ? readOpenWins()[id]
@@ -371,6 +377,7 @@ export function animateCameraToWindow(view, kind, id, c) {
   const endScy = twy * target.zoom + target.camY;
   const durationMs = Math.round(Math.max(180, Math.min(320, 170 + panDist * 0.12 + zoomDelta * 200)));
   const startedAt = Date.now();
+  view._camAnimTargetKey = targetKey;
 
   view._camAnimTimer = c.timer.every(16, (tickCx) => {
     if (view._closed || isFocusMode()) {
@@ -1145,7 +1152,10 @@ export function renderUniverse(view, cx) {
       } else {
         const screenX = Math.round(nd.origX * z + (view.camX || 0));
         const screenY = Math.round(nd.origY * z + (view.camY || 0));
-        openNoteWindow(nd.id, { vpW, vpH, nearX: screenX, nearY: screenY });
+        openNoteWindow(nd.id, { vpW, vpH, nearX: screenX, nearY: screenY, noZoomGlide: true });
+        if (z < LIVE_ZOOM_MIN || !readOpenNotes()[nd.id]?.overlayId) {
+          animateCameraToWindow(view, "note", nd.id, c);
+        }
       }
       c?.notify?.();
       return;
@@ -1291,7 +1301,7 @@ export function renderUniverse(view, cx) {
     onAgentClick: (ag, evCx) => {
       dismissPopups();
       if (!ag?.address) return;
-      openTerminalWindow(ag.address, { vpW, vpH });
+      openTerminalWindow(ag.address, { vpW, vpH, noZoomGlide: true });
       const rec = readOpenWins()[ag.address];
       const curZ = view.zoom || 1.0;
       const sx = rec ? Math.round(rec.wx * curZ + (view.camX || 0)) : 0;
@@ -1324,7 +1334,7 @@ export function renderUniverse(view, cx) {
     onSubAgentClick: (sub, evCx) => {
       dismissPopups();
       if (!sub?.address) return;
-      openTerminalWindow(sub.address, { vpW, vpH, tile: "center" });
+      openTerminalWindow(sub.address, { vpW, vpH, tile: "center", noZoomGlide: true });
       const rec = readOpenWins()[sub.address];
       if (rec && ((view.zoom || 1.0) < LIVE_ZOOM_MIN || rec.suspended || !rec.overlayId)) {
         animateCameraToWindow(view, "terminal", sub.address, evCx);

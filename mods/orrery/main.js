@@ -463,6 +463,7 @@ export default class Orrery extends View {
       //   - ~15fps (66ms)   : Calm cosmos (slow drifters/anomalies — cuts full-window redraws in half)
       //   - ~30fps (33ms)   : Fast visual action (comets, skirmish craft/bolts, active shatters/scars)
       // Refreshes Space/Agent/Open-Window layout cache every ~250ms to stay ultra-lightweight.
+      this._wasFocus = isFocusMode();
       this._lastLayoutCacheAt = 0;
       this._lastDirectorRunAt = 0;
       this._cachedPlanetCenters = [];
@@ -508,15 +509,16 @@ export default class Orrery extends View {
           const now = Date.now();
           const z = this.zoom || 1.0;
 
-          // Compute adaptive minimum frame interval before ticking physics / triggering a window redraw
+          // Compute adaptive minimum frame interval before ticking physics / triggering a window redraw.
+          // Keep background cap <= 150ms so `dt <= 0.16s` stays real-time, and keep active user interactions crisp!
           const winActive = win()?.active !== false;
           const highFps = Boolean(this.director.needsHighFps?.(now));
           const heavilyOccluded = z >= 0.995 && (this._cachedLiveCoverage || 0) >= 0.55;
           const minIntervalMs = !winActive
-            ? 450
+            ? 150
             : heavilyOccluded
               ? highFps
-                ? 85
+                ? 48
                 : 115
               : highFps
                 ? 30
@@ -741,6 +743,15 @@ export default class Orrery extends View {
         }
       } else if (action.type === "enter-focus-mode") {
         enterFocusMode(action.addr || null);
+      } else if (action.type === "restore-cosmos" && this.role === "universe" && !focusMode) {
+        this._wasFocus = false;
+        syncLiveOverlaysToCamera(
+          { camX: this.camX || 0, camY: this.camY || 0, zoom: this.zoom || 1.0 },
+          vpW,
+          vpH
+        );
+        ensureMenuButtonOnTop(vpW, vpH);
+        asyncCx.notify();
       }
     }
   }

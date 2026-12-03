@@ -4,7 +4,7 @@
 
 import { div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { home, panes, props, run, theme } from "herdr";
+import { agents, home, panes, props, run, theme } from "herdr";
 import {
   cleanAgentName,
   MONO,
@@ -63,6 +63,7 @@ export function renderPane(_cx) {
 
   const accent = t.accent || "#e8aa4c";
   const status = info.status;
+  const ag = info.terminal ? (agents() || []).find((a) => a.address === info.terminal) || null : null;
   const sc = status ? statusColor(status, t) : info.focused ? accent : t.dim || "#54627d";
   const sg = status ? statusGlyph(status) : info.focused ? "›" : "·";
 

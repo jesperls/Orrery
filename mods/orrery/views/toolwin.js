@@ -137,6 +137,10 @@ export function renderToolwin(view, _cx) {
         .on_mouse_move((e) => {
           const pm = view._pendingMove;
           if (!pm || !e?.position || !targetId) return;
+          if (Date.now() - (pm.startedAt || 0) > 900) {
+            view._pendingMove = null;
+            return;
+          }
           const mx = windowToLayout(e.position.x);
           const my = windowToLayout(e.position.y);
           if (Math.hypot(mx - pm.startMouseX, my - pm.startMouseY) < DRAG_THRESHOLD) {
