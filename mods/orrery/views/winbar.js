@@ -12,6 +12,7 @@ import { agents, focused, openOverlay, panes, props, run, spaces, terminals, the
 import {
   agentProgramName,
   attachPinch,
+  bringWindowToFront,
   closeAndEndTerminal,
   EDGE_PX,
   enterFocusMode,
@@ -307,6 +308,7 @@ export function renderWinbar(view, _cx) {
         .on_mouse_down("left", (e, c) => {
           c.stop_propagation();
           if (!addr) return;
+          bringWindowToFront("terminal", addr);
           if (!isFocused) {
             run("pane.focus", { terminal: addr });
           }
@@ -333,6 +335,7 @@ export function renderWinbar(view, _cx) {
           c.stop_propagation();
           view._pendingMove = null;
           if (!addr) return;
+          bringWindowToFront("terminal", addr);
           const vp = getViewportDims();
           openContextPopup({
             kind: "taskbar",
@@ -429,6 +432,7 @@ export function renderWinbar(view, _cx) {
                     now - view.lastNameClickMs < 340);
                 if (isNameDbl) {
                   c.stop_propagation();
+                  bringWindowToFront("terminal", addr);
                   view._pendingMove = null;
                   view.lastNameClickMs = 0;
                   view.lastTitleClickMs = 0;

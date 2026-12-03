@@ -152,6 +152,8 @@ export default class Orrery extends View {
     this._noteSaveTimer = null;
     this._camSyncTimer = null;
     this._camAnimTimer = null;
+    this._focusZTimer = null;
+    this._lastSyncedFocusTerm = "";
     this._pendingMove = null;
 
     // Local transient UI state (never persisted in shared())
@@ -964,7 +966,7 @@ export default class Orrery extends View {
     }
     this._timers = [];
 
-    for (const key of ["_autoOpenTimer", "_confirmTimer", "_confirmRmTimer", "_camSyncTimer", "_camAnimTimer"]) {
+    for (const key of ["_autoOpenTimer", "_confirmTimer", "_confirmRmTimer", "_camSyncTimer", "_camAnimTimer", "_focusZTimer"]) {
       if (this[key]) {
         try {
           this[key].cancel();

@@ -15,6 +15,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { agents, focused, openOverlay, props, theme } from "herdr";
 import {
   attachPinch,
+  bringWindowToFront,
   CLEAR,
   EDGE_PX,
   forwardWorldPinch,
@@ -69,6 +70,9 @@ export function renderEdge(view, _cx) {
 
   const startResize = (dir, zone, e, c) => {
     c.stop_propagation();
+    if (targetId) {
+      bringWindowToFront(winKind, targetId);
+    }
 
     const mx = windowToLayout(e?.position?.x ?? 0);
     const my = windowToLayout(e?.position?.y ?? 0);

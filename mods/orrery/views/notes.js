@@ -7,6 +7,7 @@ import { div } from "gpui-kit";
 import { Editor, h_flex, v_flex } from "gpui-base";
 import { props, theme } from "herdr";
 import {
+  bringWindowToFront,
   deleteNoteObject,
   getNoteById,
   MONO,
@@ -44,14 +45,19 @@ export function renderNotes(view, _cx) {
   const lines = text ? text.split("\n").length : 0;
   const chars = text.length;
 
+  const raiseNote = (_e, c) => {
+    c.stop_propagation();
+    if (noteId) bringWindowToFront("note", noteId);
+  };
+
   let editorWrap = div()
     .id(`orrery-notes-editor-wrap-${noteId || "legacy"}`)
     .flex_1()
     .min_h(0)
     .w_full()
     .bg(t.background || "#070a12")
-    .on_mouse_down("left", stopProp)
-    .on_mouse_down("right", stopProp)
+    .on_mouse_down("left", raiseNote)
+    .on_mouse_down("right", raiseNote)
     .on_mouse_down("middle", stopProp)
     .when(Boolean(view.editorState), (edEl) =>
       edEl.child(Editor.new(view.editorState).size_full())
@@ -65,8 +71,8 @@ export function renderNotes(view, _cx) {
     .id(`orrery-notes-app-${noteId || "legacy"}`)
     .size_full()
     .bg(t.background || "#070a12")
-    .on_mouse_down("left", stopProp)
-    .on_mouse_down("right", stopProp)
+    .on_mouse_down("left", raiseNote)
+    .on_mouse_down("right", raiseNote)
     .on_mouse_down("middle", stopProp)
     // Native Markdown Editor body right beneath the titlebar
     .child(editorWrap)

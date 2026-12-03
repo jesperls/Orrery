@@ -28,6 +28,7 @@ import {
   agentLocation,
   agentName,
   agentProgramName,
+  bringWindowToFront,
   buildGitBySpace,
   cleanAgentName,
   CLEAR,
@@ -597,12 +598,17 @@ export function renderFleet(view, _cx) {
     }
   }
 
+  const raiseFleet = (_e, c) => {
+    c.stop_propagation();
+    bringWindowToFront("tool", "fleet");
+  };
+
   return v_flex()
     .id("orrery-fleet-app")
     .size_full()
     .bg(t.surface || "#0b101c")
-    .on_mouse_down("left", stopProp)
-    .on_mouse_down("right", stopProp)
+    .on_mouse_down("left", raiseFleet)
+    .on_mouse_down("right", raiseFleet)
     .on_mouse_down("middle", stopProp)
     // Top Toolbar
     .child(

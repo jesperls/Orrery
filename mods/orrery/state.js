@@ -48,6 +48,8 @@ export const CAM_KEY = "orrery.cam";
 export const SPACE_POS_KEY = "orrery.spacePos";
 export const AGENT_NAMES_KEY = "orrery.agentNames";
 export const LAST_AGENT_KEY = "orrery.lastAgent";
+export const WIN_Z_SEQ_KEY = "orrery.winZSeq";
+export const LAST_Z_TERM_KEY = "orrery.lastZTerm";
 
 export const MIN_ZOOM = 0.30;
 export const MAX_ZOOM = 1.0;
@@ -926,6 +928,7 @@ function normalizeOpenWinEntry(val) {
       y: 16,
       wx: 40,
       wy: 16,
+      zOrder: 0,
       suspended: false,
     };
   }
@@ -942,6 +945,7 @@ function normalizeOpenWinEntry(val) {
     const y = typeof val.y === "number" && Number.isFinite(val.y) ? Math.round(val.y) : 16;
     const wx = typeof val.wx === "number" && Number.isFinite(val.wx) ? Math.round(val.wx) : x;
     const wy = typeof val.wy === "number" && Number.isFinite(val.wy) ? Math.round(val.wy) : y;
+    const zOrder = typeof val.zOrder === "number" && Number.isFinite(val.zOrder) ? Math.floor(val.zOrder) : 0;
     return {
       overlayId,
       tileMode: typeof val.tileMode === "string" ? val.tileMode : "right",
@@ -957,6 +961,7 @@ function normalizeOpenWinEntry(val) {
       y,
       wx,
       wy,
+      zOrder,
       uiZoom: typeof val.uiZoom === "number" && val.uiZoom > 0.2 ? val.uiZoom : 1.0,
       suspended: Boolean(val.suspended) || !overlayId,
     };
@@ -979,6 +984,7 @@ function normalizeToolEntry(val) {
       y: 32,
       wx: 24,
       wy: 32,
+      zOrder: 0,
       minimized: false,
       suspended: false,
     };
@@ -998,6 +1004,7 @@ function normalizeToolEntry(val) {
     const y = typeof val.y === "number" && Number.isFinite(val.y) ? Math.round(val.y) : 32;
     const wx = typeof val.wx === "number" && Number.isFinite(val.wx) ? Math.round(val.wx) : x;
     const wy = typeof val.wy === "number" && Number.isFinite(val.wy) ? Math.round(val.wy) : y;
+    const zOrder = typeof val.zOrder === "number" && Number.isFinite(val.zOrder) ? Math.floor(val.zOrder) : 0;
     return {
       overlayId,
       key: typeof val.key === "string" ? val.key : "",
@@ -1012,6 +1019,7 @@ function normalizeToolEntry(val) {
       y,
       wx,
       wy,
+      zOrder,
       uiZoom: typeof val.uiZoom === "number" && val.uiZoom > 0.2 ? val.uiZoom : 1.0,
       minimized,
       suspended: suspended && !minimized,
@@ -1040,6 +1048,7 @@ function normalizeNoteWinEntry(val) {
       y: 120,
       wx: 240,
       wy: 120,
+      zOrder: 0,
       minimized: false,
       suspended: false,
     };
@@ -1059,6 +1068,7 @@ function normalizeNoteWinEntry(val) {
     const y = typeof val.y === "number" && Number.isFinite(val.y) ? Math.round(val.y) : 120;
     const wx = typeof val.wx === "number" && Number.isFinite(val.wx) ? Math.round(val.wx) : x;
     const wy = typeof val.wy === "number" && Number.isFinite(val.wy) ? Math.round(val.wy) : y;
+    const zOrder = typeof val.zOrder === "number" && Number.isFinite(val.zOrder) ? Math.floor(val.zOrder) : 0;
     return {
       overlayId,
       key: typeof val.key === "string" ? val.key : "",
@@ -1073,6 +1083,7 @@ function normalizeNoteWinEntry(val) {
       y,
       wx,
       wy,
+      zOrder,
       uiZoom: typeof val.uiZoom === "number" && val.uiZoom > 0.2 ? val.uiZoom : 1.0,
       minimized,
       suspended: suspended && !minimized,
@@ -1236,6 +1247,202 @@ export function readOpenTools() {
     if (kind in TOOL_META && entry) out[kind] = entry;
   }
   return out;
+}
+
+// --- Persistent Cross-Type Window Layering (Z-Order) ---
+
+const WIN_KIND_RANK = { terminal: 0, tool: 1, note: 2 };
+
+export function compareWindowZOrder(a, b) {
+  const dz = (a?.zOrder || 0) - (b?.zOrder || 0);
+  if (dz !== 0) return dz;
+  const dk = (WIN_KIND_RANK[a?.kind] ?? 3) - (WIN_KIND_RANK[b?.kind] ?? 3);
+  if (dk !== 0) return dk;
+  return String(a?.id || "").localeCompare(String(b?.id || ""));
+}
+
+export function rectsOverlap(a, b) {
+  if (!a || !b) return false;
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function getMaxExistingWindowZOrder(wins = null, tools = null, notes = null) {
+  let maxZ = 0;
+  for (const rec of Object.values(wins || readOpenWins())) {
+    if (rec && typeof rec.zOrder === "number" && rec.zOrder > maxZ) maxZ = rec.zOrder;
+  }
+  for (const rec of Object.values(tools || readOpenTools())) {
+    if (rec && !rec.minimized && typeof rec.zOrder === "number" && rec.zOrder > maxZ) maxZ = rec.zOrder;
+  }
+  for (const rec of Object.values(notes || readOpenNotes())) {
+    if (rec && !rec.minimized && typeof rec.zOrder === "number" && rec.zOrder > maxZ) maxZ = rec.zOrder;
+  }
+  return maxZ;
+}
+
+export function nextWindowZOrder() {
+  const stored = Number(shared(WIN_Z_SEQ_KEY)) || 0;
+  const maxExisting = getMaxExistingWindowZOrder();
+  const next = Math.max(stored, maxExisting) + 1;
+  setShared(WIN_Z_SEQ_KEY, next);
+  return next;
+}
+
+function recordLastFocusedZTerm(addr) {
+  const next = typeof addr === "string" ? addr : "";
+  const prev = typeof shared(LAST_Z_TERM_KEY) === "string" ? shared(LAST_Z_TERM_KEY) : "";
+  if (prev !== next) {
+    setShared(LAST_Z_TERM_KEY, next);
+  }
+}
+
+export function isStrictlyTopWindow(winKind, targetId) {
+  if (!targetId) return false;
+  const normId = winKind === "tool" ? normalizeToolKind(targetId) : targetId;
+  const wins = readOpenWins();
+  const tools = readOpenTools();
+  const notes = readOpenNotes();
+  const selfRec =
+    winKind === "terminal"
+      ? wins[normId]
+      : winKind === "tool"
+        ? tools[normId]
+        : winKind === "note"
+          ? notes[normId]
+          : null;
+  if (!selfRec) return false;
+  if ((winKind === "tool" || winKind === "note") && selfRec.minimized) return false;
+  const selfZ = typeof selfRec.zOrder === "number" ? selfRec.zOrder : 0;
+  if (selfZ <= 0) return false;
+
+  for (const [id, rec] of Object.entries(wins)) {
+    if (!rec) continue;
+    if (winKind === "terminal" && id === normId) continue;
+    if ((rec.zOrder || 0) >= selfZ) return false;
+  }
+  for (const [id, rec] of Object.entries(tools)) {
+    if (!rec || rec.minimized) continue;
+    if (winKind === "tool" && id === normId) continue;
+    if ((rec.zOrder || 0) >= selfZ) return false;
+  }
+  for (const [id, rec] of Object.entries(notes)) {
+    if (!rec || rec.minimized) continue;
+    if (winKind === "note" && id === normId) continue;
+    if ((rec.zOrder || 0) >= selfZ) return false;
+  }
+  return true;
+}
+
+export function bringWindowToFront(winKind, targetId) {
+  if (!targetId) return 0;
+  const normId = winKind === "tool" ? normalizeToolKind(targetId) : targetId;
+  if (isStrictlyTopWindow(winKind, normId)) {
+    if (winKind === "terminal") recordLastFocusedZTerm(normId);
+    const map =
+      winKind === "terminal"
+        ? readOpenWins()
+        : winKind === "tool"
+          ? readOpenTools()
+          : readOpenNotes();
+    return map[normId]?.zOrder || 0;
+  }
+  if (winKind === "terminal") {
+    const wins = readOpenWins();
+    const rec = wins[normId];
+    if (!rec) return 0;
+    const zOrder = nextWindowZOrder();
+    wins[normId] = { ...rec, zOrder };
+    setShared(OPEN_WINS_KEY, wins);
+    recordLastFocusedZTerm(normId);
+    return zOrder;
+  }
+  if (winKind === "tool") {
+    const tools = readOpenTools();
+    const rec = tools[normId];
+    if (!rec || rec.minimized) return 0;
+    const zOrder = nextWindowZOrder();
+    tools[normId] = { ...rec, zOrder };
+    setShared(OPEN_TOOLS_KEY, tools);
+    return zOrder;
+  }
+  if (winKind === "note") {
+    const notes = readOpenNotes();
+    const rec = notes[normId];
+    if (!rec || rec.minimized) return 0;
+    const zOrder = nextWindowZOrder();
+    notes[normId] = { ...rec, zOrder };
+    setShared(OPEN_NOTES_KEY, notes);
+    return zOrder;
+  }
+  return 0;
+}
+
+// Capture native Herdr terminal focus switches (e.g. clicking inside a `{ terminal }` body)
+// into persistent `zOrder` without ever overriding a Tool/Note explicitly raised afterwards,
+// and without promoting a background terminal while overlays are suspended.
+export function syncFocusedTerminalZOrder() {
+  if (isFocusMode()) return false;
+  const cur = focused()?.terminal || "";
+  if (!cur) return false;
+  const wins = readOpenWins();
+  const rec = wins[cur];
+  if (!rec || !rec.overlayId || rec.suspended) return false;
+  const lastSynced = typeof shared(LAST_Z_TERM_KEY) === "string" ? shared(LAST_Z_TERM_KEY) : "";
+  if (cur !== lastSynced || (rec.zOrder || 0) <= 0) {
+    bringWindowToFront("terminal", cur);
+    return true;
+  }
+  return false;
+}
+
+// Pure z-order + overlap-occlusion planner for live native overlays vs. canvas cards:
+// 1. Sorts all windows ascending by persistent `zOrder` across Terminals, Tools, and Notes.
+// 2. Top-down occlusion pass: any lower-z window overlapping a higher-z suspended window
+//    is also suspended on the canvas so a lower-z native overlay NEVER pops in front of a
+//    higher-z canvas card (transitive across chains; non-overlapping windows stay live!).
+// 3. Bottom-up mount pass: if an already-mounted higher-z window overlaps a lower-z window
+//    that must be freshly mounted, remount the higher-z window after it so Herdr's native
+//    overlay stack stays 100% faithful to `zOrder` (non-overlapping windows stay untouched!).
+export function planLiveOverlaySync(items) {
+  const sorted = [...(items || [])].map((it) => ({
+    ...it,
+    rect: { x: it.sx, y: it.sy, w: it.sw, h: it.sh },
+    shouldMount: false,
+    action: "noop",
+  }));
+  sorted.sort(compareWindowZOrder);
+
+  // Pass 1 (top-down): enforce strict visual occlusion invariant against canvas cards
+  const suspendedRects = [];
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const it = sorted[i];
+    const occludedBySuspended = suspendedRects.some((r) => rectsOverlap(it.rect, r));
+    if (it.fits && !occludedBySuspended) {
+      it.shouldMount = true;
+    } else {
+      it.shouldMount = false;
+      suspendedRects.push(it.rect);
+    }
+  }
+
+  // Pass 2 (bottom-up): preserve exact native overlay stack order with minimal remounts
+  const remountedRects = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const it = sorted[i];
+    if (!it.shouldMount) {
+      it.action = it.hasOverlay ? "suspend" : "noop";
+      continue;
+    }
+    const mustRemountForOverlap = remountedRects.some((r) => rectsOverlap(it.rect, r));
+    if (!it.alreadySame || mustRemountForOverlap) {
+      it.action = "mount";
+      remountedRects.push(it.rect);
+    } else {
+      it.action = "keep";
+    }
+  }
+
+  return sorted;
 }
 
 export function isToolVisible(kind, toolsMap = null) {
@@ -1639,6 +1846,9 @@ function openTerminalWindowDirect(addr, opts = {}) {
     const projH = Math.min(Math.max(140, vpH - topM - 6), Math.max(140, Math.round(prev.height * z)));
     // Never teleport an already-placed window out of another sector onto the current screen!
     if (!fitsCleanlyInView(projX, projY, projW, projH, vpW, vpH) && !opts.allowTeleport) {
+      if (!opts.preserveZ) {
+        bringWindowToFront("terminal", addr);
+      }
       if (!opts.skipFocus) {
         run("pane.focus", { terminal: addr });
       }
@@ -1719,6 +1929,13 @@ function openTerminalWindowDirect(addr, opts = {}) {
     }
   }
 
+  const zOrder =
+    typeof opts.zOrder === "number" && Number.isFinite(opts.zOrder)
+      ? Math.floor(opts.zOrder)
+      : opts.preserveZ && prev && prev.zOrder > 0
+        ? prev.zOrder
+        : nextWindowZOrder();
+
   const isFocusedTerm = Boolean(
     typeof opts.isFocused === "boolean"
       ? opts.isFocused
@@ -1744,9 +1961,13 @@ function openTerminalWindowDirect(addr, opts = {}) {
       y: Math.round(wy * z + cam.camY),
       wx,
       wy,
+      zOrder,
       suspended: true,
     };
     setShared(OPEN_WINS_KEY, openWins);
+    if (!opts.preserveZ || !opts.skipFocus) {
+      recordLastFocusedZTerm(addr);
+    }
     if (!opts.skipFocus) {
       run("pane.focus", { terminal: addr });
     }
@@ -1791,15 +2012,19 @@ function openTerminalWindowDirect(addr, opts = {}) {
       y: at.y,
       wx,
       wy,
+      zOrder,
       uiZoom: getUiZoom(),
       suspended: false,
     };
     setShared(OPEN_WINS_KEY, openWins);
   } else if (prev?.overlayId) {
-    openWins[addr] = { ...prev, overlayId: "", suspended: true };
+    openWins[addr] = { ...prev, overlayId: "", zOrder, suspended: true };
     setShared(OPEN_WINS_KEY, openWins);
   }
 
+  if (!opts.preserveZ || !opts.skipFocus) {
+    recordLastFocusedZTerm(addr);
+  }
   if (!opts.skipFocus) {
     run("pane.focus", { terminal: addr });
   }
@@ -2011,6 +2236,7 @@ export function tileAllOpenWindows(vpW, vpH, opts = {}) {
         worldH: cell.h,
         scale: 1.0,
         resetBase: true,
+        preserveZ: true,
         forceMove: true,
         skipFocus: true,
         skipMenuRaise: true,
@@ -2029,6 +2255,7 @@ export function tileAllOpenWindows(vpW, vpH, opts = {}) {
         worldH: cell.h,
         scale: 1.0,
         resetBase: true,
+        preserveZ: true,
         skipMenuRaise: true,
       });
     } else if (item.kind === "note") {
@@ -2046,12 +2273,14 @@ export function tileAllOpenWindows(vpW, vpH, opts = {}) {
         worldH: cell.h,
         scale: 1.0,
         resetBase: true,
+        preserveZ: true,
         skipMenuRaise: true,
       });
     }
   }
 
   if (focusAddr) {
+    bringWindowToFront("terminal", focusAddr);
     run("pane.focus", { terminal: focusAddr });
   }
   ensureMenuButtonOnTop(w, h);
@@ -2147,6 +2376,8 @@ export function toggleShowDesktop(vpW, vpH) {
   const w = vpW || vp.w;
   const h = vpH || vp.h;
 
+  syncFocusedTerminalZOrder();
+
   const openWins = pruneOpenWindows();
   const openTermEntries = Object.entries(openWins).map(([addr, rec]) => ({
     addr,
@@ -2158,15 +2389,16 @@ export function toggleShowDesktop(vpW, vpH) {
     baseH: rec.baseH,
     scale: rec.scale,
     tileMode: rec.tileMode,
+    zOrder: rec.zOrder || 0,
   }));
   const openTools = readOpenTools();
   const visibleTools = Object.entries(openTools)
     .filter(([, entry]) => entry && !entry.minimized && (entry.overlayId || entry.suspended))
-    .map(([kind]) => kind);
+    .map(([kind, entry]) => ({ kind, zOrder: entry.zOrder || 0 }));
   const openNotes = readOpenNotes();
   const visibleNotes = Object.entries(openNotes)
     .filter(([, entry]) => entry && !entry.minimized && (entry.overlayId || entry.suspended))
-    .map(([noteId]) => noteId);
+    .map(([noteId, entry]) => ({ id: noteId, zOrder: entry.zOrder || 0 }));
 
   if (openTermEntries.length > 0 || visibleTools.length > 0 || visibleNotes.length > 0) {
     setShared(DESKTOP_STASH_KEY, {
@@ -2189,36 +2421,67 @@ export function toggleShowDesktop(vpW, vpH) {
   setShared(DESKTOP_STASH_KEY, { terminals: [], tools: [], notes: [] });
 
   const liveAddrs = new Set((terminals() || []).map((tm) => tm?.address).filter(Boolean));
-  const normalizedStash = stashTerms
-    .map((item) => (typeof item === "string" ? { addr: item } : item))
-    .filter((item) => item?.addr && (liveAddrs.size === 0 || liveAddrs.has(item.addr)));
+  const restoreQueue = [];
+  for (const rawItem of stashTerms) {
+    const item = typeof rawItem === "string" ? { addr: rawItem, zOrder: 0 } : rawItem;
+    if (item?.addr && (liveAddrs.size === 0 || liveAddrs.has(item.addr))) {
+      restoreQueue.push({ kind: "terminal", id: item.addr, zOrder: item.zOrder || 0, item });
+    }
+  }
+  for (const rawTool of stashTools) {
+    const kind = typeof rawTool === "string" ? rawTool : rawTool?.kind;
+    const zOrder = typeof rawTool === "object" && rawTool ? rawTool.zOrder || 0 : 0;
+    if (kind && kind in TOOL_META) {
+      restoreQueue.push({ kind: "tool", id: kind, zOrder });
+    }
+  }
+  for (const rawNote of stashNotes) {
+    const noteId = typeof rawNote === "string" ? rawNote : rawNote?.id;
+    const zOrder = typeof rawNote === "object" && rawNote ? rawNote.zOrder || 0 : 0;
+    if (noteId && getNoteById(noteId)) {
+      restoreQueue.push({ kind: "note", id: noteId, zOrder });
+    }
+  }
 
-  if (normalizedStash.length > 0) {
-    for (const item of normalizedStash) {
-      openTerminalWindowDirect(item.addr, {
+  restoreQueue.sort(compareWindowZOrder);
+  let topRestoredTerm = null;
+  for (const entry of restoreQueue) {
+    if (entry.kind === "terminal") {
+      const item = entry.item;
+      openTerminalWindowDirect(entry.id, {
         vpW: w,
         vpH: h,
         ...(typeof item.wx === "number" ? { wx: item.wx, wy: item.wy } : {}),
         ...(typeof item.width === "number" ? { worldW: item.width, worldH: item.height } : {}),
         ...(typeof item.baseW === "number" ? { baseW: item.baseW, baseH: item.baseH } : {}),
         ...(typeof item.scale === "number" ? { scale: item.scale } : {}),
+        preserveZ: entry.zOrder > 0,
+        ...(entry.zOrder > 0 ? { zOrder: entry.zOrder } : {}),
         skipFocus: true,
         skipMenuRaise: true,
       });
+      topRestoredTerm = entry.id;
+    } else if (entry.kind === "tool") {
+      openToolWindow(entry.id, w, h, {
+        preserveZ: entry.zOrder > 0,
+        ...(entry.zOrder > 0 ? { zOrder: entry.zOrder } : {}),
+        skipMenuRaise: true,
+      });
+    } else if (entry.kind === "note") {
+      openNoteWindow(entry.id, {
+        vpW: w,
+        vpH: h,
+        preserveZ: entry.zOrder > 0,
+        ...(entry.zOrder > 0 ? { zOrder: entry.zOrder } : {}),
+        skipMenuRaise: true,
+      });
     }
-    run("pane.focus", { terminal: normalizedStash[0].addr });
   }
 
-  for (const kind of stashTools) {
-    if (kind in TOOL_META) {
-      openToolWindow(kind, w, h, { skipMenuRaise: true });
-    }
-  }
-
-  for (const noteId of stashNotes) {
-    if (getNoteById(noteId)) {
-      openNoteWindow(noteId, { vpW: w, vpH: h, skipMenuRaise: true });
-    }
+  const lastEntry = restoreQueue[restoreQueue.length - 1] || null;
+  if (topRestoredTerm && lastEntry?.kind === "terminal" && lastEntry.id === topRestoredTerm) {
+    recordLastFocusedZTerm(topRestoredTerm);
+    run("pane.focus", { terminal: topRestoredTerm });
   }
 
   ensureMenuButtonOnTop(w, h);
@@ -2353,6 +2616,12 @@ export function openToolWindow(kind, vpW, vpH, opts = {}) {
   }
 
   const overlayKey = `orrery-tool-${tool}`;
+  const zOrder =
+    typeof opts.zOrder === "number" && Number.isFinite(opts.zOrder)
+      ? Math.floor(opts.zOrder)
+      : opts.preserveZ && prev && prev.zOrder > 0
+        ? prev.zOrder
+        : nextWindowZOrder();
 
   if (z < LIVE_ZOOM_MIN && !opts.forceNativeOverlay && !isFocusMode()) {
     tools[tool] = {
@@ -2369,6 +2638,7 @@ export function openToolWindow(kind, vpW, vpH, opts = {}) {
       y: Math.round(wy * z + cam.camY),
       wx,
       wy,
+      zOrder,
       minimized: false,
       suspended: true,
     };
@@ -2412,13 +2682,14 @@ export function openToolWindow(kind, vpW, vpH, opts = {}) {
       y,
       wx,
       wy,
+      zOrder,
       uiZoom: getUiZoom(),
       minimized: false,
       suspended: false,
     };
     setShared(OPEN_TOOLS_KEY, tools);
   } else if (prev?.overlayId) {
-    tools[tool] = { ...prev, overlayId: "", suspended: !prev.minimized };
+    tools[tool] = { ...prev, overlayId: "", zOrder, suspended: !prev.minimized };
     setShared(OPEN_TOOLS_KEY, tools);
   }
   if (!opts.skipMenuRaise) {
@@ -2589,6 +2860,12 @@ export function openNoteWindow(noteId, opts = {}) {
   }
 
   const overlayKey = `orrery-note-${noteId}`;
+  const zOrder =
+    typeof opts.zOrder === "number" && Number.isFinite(opts.zOrder)
+      ? Math.floor(opts.zOrder)
+      : opts.preserveZ && prev && prev.zOrder > 0
+        ? prev.zOrder
+        : nextWindowZOrder();
 
   if (z < LIVE_ZOOM_MIN && !opts.forceNativeOverlay && !isFocusMode()) {
     openNotes[noteId] = {
@@ -2605,6 +2882,7 @@ export function openNoteWindow(noteId, opts = {}) {
       y: Math.round(wy * z + cam.camY),
       wx,
       wy,
+      zOrder,
       minimized: false,
       suspended: true,
     };
@@ -2648,13 +2926,14 @@ export function openNoteWindow(noteId, opts = {}) {
       y,
       wx,
       wy,
+      zOrder,
       uiZoom: getUiZoom(),
       minimized: false,
       suspended: false,
     };
     setShared(OPEN_NOTES_KEY, openNotes);
   } else if (prev?.overlayId) {
-    openNotes[noteId] = { ...prev, overlayId: "", suspended: !prev.minimized };
+    openNotes[noteId] = { ...prev, overlayId: "", zOrder, suspended: !prev.minimized };
     setShared(OPEN_NOTES_KEY, openNotes);
   }
   if (!opts.skipMenuRaise) {
@@ -2986,56 +3265,64 @@ export function hasAnyLiveOverlay() {
 
 export function suspendAllLiveOverlays() {
   if (!hasAnyLiveOverlay()) return false;
-  let anyChanged = false;
+
+  // Capture whichever live terminal the user was last focused in BEFORE closing overlays
+  // (closing overlays can cause Herdr to shift focus or clear focused().terminal).
+  syncFocusedTerminalZOrder();
 
   const openWins = readOpenWins();
-  let winsChanged = false;
+  const openTools = readOpenTools();
+  const openNotes = readOpenNotes();
+
+  // Close overlays from lowest zOrder to highest so Herdr never shifts focus onto a
+  // background terminal while the active top window is being suspended.
+  const toClose = [];
   for (const [addr, rec] of Object.entries(openWins)) {
     if (rec?.overlayId) {
-      try {
-        closeOverlay(rec.overlayId);
-      } catch (_err) {
-        // Ignore already-closed overlay
-      }
-      openWins[addr] = { ...rec, overlayId: "", suspended: true };
-      winsChanged = true;
+      toClose.push({ kind: "terminal", id: addr, overlayId: rec.overlayId, zOrder: rec.zOrder || 0 });
     }
   }
+  for (const [kind, rec] of Object.entries(openTools)) {
+    if (rec?.overlayId && !rec.minimized) {
+      toClose.push({ kind: "tool", id: kind, overlayId: rec.overlayId, zOrder: rec.zOrder || 0 });
+    }
+  }
+  for (const [noteId, rec] of Object.entries(openNotes)) {
+    if (rec?.overlayId && !rec.minimized) {
+      toClose.push({ kind: "note", id: noteId, overlayId: rec.overlayId, zOrder: rec.zOrder || 0 });
+    }
+  }
+  toClose.sort(compareWindowZOrder);
+
+  let winsChanged = false;
+  let toolsChanged = false;
+  let notesChanged = false;
+  for (const item of toClose) {
+    try {
+      closeOverlay(item.overlayId);
+    } catch (_err) {
+      // Ignore already-closed overlay
+    }
+    if (item.kind === "terminal" && openWins[item.id]) {
+      openWins[item.id] = { ...openWins[item.id], overlayId: "", suspended: true };
+      winsChanged = true;
+    } else if (item.kind === "tool" && openTools[item.id]) {
+      openTools[item.id] = { ...openTools[item.id], overlayId: "", suspended: true };
+      toolsChanged = true;
+    } else if (item.kind === "note" && openNotes[item.id]) {
+      openNotes[item.id] = { ...openNotes[item.id], overlayId: "", suspended: true };
+      notesChanged = true;
+    }
+  }
+
+  let anyChanged = false;
   if (winsChanged) {
     setShared(OPEN_WINS_KEY, openWins);
     anyChanged = true;
   }
-
-  const openTools = readOpenTools();
-  let toolsChanged = false;
-  for (const [kind, rec] of Object.entries(openTools)) {
-    if (rec?.overlayId && !rec.minimized) {
-      try {
-        closeOverlay(rec.overlayId);
-      } catch (_err) {
-        // Ignore already-closed overlay
-      }
-      openTools[kind] = { ...rec, overlayId: "", suspended: true };
-      toolsChanged = true;
-    }
-  }
   if (toolsChanged) {
     setShared(OPEN_TOOLS_KEY, openTools);
     anyChanged = true;
-  }
-
-  const openNotes = readOpenNotes();
-  let notesChanged = false;
-  for (const [noteId, rec] of Object.entries(openNotes)) {
-    if (rec?.overlayId && !rec.minimized) {
-      try {
-        closeOverlay(rec.overlayId);
-      } catch (_err) {
-        // Ignore already-closed overlay
-      }
-      openNotes[noteId] = { ...rec, overlayId: "", suspended: true };
-      notesChanged = true;
-    }
   }
   if (notesChanged) {
     setShared(OPEN_NOTES_KEY, openNotes);
@@ -3094,8 +3381,6 @@ export function syncLiveOverlaysToCamera(cam, vpW, vpH, opts = {}) {
   const h = Math.max(320, Math.round(vpH || vp.h || 1000));
   const c = writeCamera(cam?.camX ?? 0, cam?.camY ?? 0, cam?.zoom ?? 1.0);
   const z = c.zoom || 1.0;
-  const prevFocused = opts.focusTerminal || focused()?.terminal || null;
-  let mountedAny = false;
 
   // Materialize native 1:1 Herdr overlays ONLY at 100% zoom (z >= LIVE_ZOOM_MIN).
   // Below 100%, windows stay spatially coherent float-scaled World Windows on the canvas
@@ -3105,68 +3390,89 @@ export function syncLiveOverlaysToCamera(cam, vpW, vpH, opts = {}) {
     return;
   }
 
+  syncFocusedTerminalZOrder();
+  if (opts.focusTerminal) {
+    bringWindowToFront("terminal", opts.focusTerminal);
+  } else if (opts.focusTool) {
+    bringWindowToFront("tool", opts.focusTool);
+  } else if (opts.focusNote) {
+    bringWindowToFront("note", opts.focusNote);
+  }
+
   reconcileWindowsToViewport(w, h);
 
   const curUiZoom = getUiZoom();
   const topM = getTopSafeMargin();
   const maxWinW = Math.max(220, w - 12);
   const maxWinH = Math.max(140, h - topM - 8);
+  const forceRaise = typeof opts.forceRaise === "string" ? opts.forceRaise : "";
 
-  // 1. Terminals
   const openWins = pruneOpenWindows();
-  const suspendedTermAddrs = [];
-  const winEntries = Object.entries(openWins).sort(([a], [b]) =>
-    a === prevFocused ? 1 : b === prevFocused ? -1 : 0
-  );
-  for (const [addr, rec] of winEntries) {
+  const openTools = readOpenTools();
+  const openNotes = readOpenNotes();
+
+  const candidates = [];
+  const pushCandidate = (kind, id, rec, minW, minH) => {
     const sx = Math.round(rec.wx * z + c.camX);
     const sy = Math.round(rec.wy * z + c.camY);
-    const sw = Math.min(maxWinW, Math.max(220, Math.round(rec.width * z)));
-    const sh = Math.min(maxWinH, Math.max(140, Math.round(rec.height * z)));
+    const sw = Math.min(maxWinW, Math.max(minW, Math.round(rec.width * z)));
+    const sh = Math.min(maxWinH, Math.max(minH, Math.round(rec.height * z)));
+    const fits = fitsCleanlyInView(sx, sy, sw, sh, w, h);
+    const targetX = Math.max(4, Math.min(Math.max(4, w - sw - 4), sx));
+    const targetY = Math.max(topM, Math.min(Math.max(topM, h - sh - 4), sy));
+    const forced = forceRaise === `${kind}:${id}`;
+    const alreadySame =
+      !forced &&
+      Boolean(rec.overlayId) &&
+      !rec.suspended &&
+      Math.abs((rec.uiZoom ?? 1.0) - curUiZoom) < 0.005 &&
+      Math.abs((rec.x ?? -9999) - targetX) <= 1 &&
+      Math.abs((rec.y ?? -9999) - targetY) <= 1 &&
+      Math.abs((rec.screenW ?? rec.width) - sw) <= 1 &&
+      Math.abs((rec.screenH ?? rec.height) - sh) <= 1;
+    candidates.push({
+      kind,
+      id,
+      rec,
+      zOrder: rec.zOrder || 0,
+      sx,
+      sy,
+      sw,
+      sh,
+      targetX,
+      targetY,
+      fits,
+      alreadySame,
+      hasOverlay: Boolean(rec.overlayId),
+    });
+  };
 
-    if (fitsCleanlyInView(sx, sy, sw, sh, w, h)) {
-      const targetX = Math.max(4, Math.min(Math.max(4, w - sw - 4), sx));
-      const targetY = Math.max(topM, Math.min(Math.max(topM, h - sh - 4), sy));
-      const alreadySame =
-        Boolean(rec.overlayId) &&
-        !rec.suspended &&
-        Math.abs((rec.uiZoom ?? 1.0) - curUiZoom) < 0.005 &&
-        Math.abs((rec.x ?? -9999) - targetX) <= 1 &&
-        Math.abs((rec.y ?? -9999) - targetY) <= 1 &&
-        Math.abs((rec.screenW ?? rec.width) - sw) <= 1 &&
-        Math.abs((rec.screenH ?? rec.height) - sh) <= 1;
-      if (alreadySame) continue;
+  for (const [addr, rec] of Object.entries(openWins)) {
+    if (rec) pushCandidate("terminal", addr, rec, 220, 140);
+  }
+  for (const [kind, rec] of Object.entries(openTools)) {
+    if (rec && !rec.minimized) pushCandidate("tool", kind, rec, 220, 140);
+  }
+  for (const [noteId, rec] of Object.entries(openNotes)) {
+    if (rec && !rec.minimized) pushCandidate("note", noteId, rec, 200, 130);
+  }
 
-      openTerminalWindowDirect(addr, {
-        vpW: w,
-        vpH: h,
-        cam: c,
-        x: targetX,
-        y: targetY,
-        width: sw,
-        height: sh,
-        wx: rec.wx,
-        wy: rec.wy,
-        worldW: rec.width,
-        worldH: rec.height,
-        baseW: rec.baseW,
-        baseH: rec.baseH,
-        scale: rec.scale,
-        preserveWorld: true,
-        forceMove: true,
-        skipFocus: true,
-        skipMenuRaise: true,
-        isFocused: addr === prevFocused,
-      });
-      mountedAny = true;
-    } else if (rec.overlayId) {
-      try {
-        closeOverlay(rec.overlayId);
-      } catch (_err) {
-        // Ignore already-closed overlay
-      }
-      suspendedTermAddrs.push(addr);
+  const planned = planLiveOverlaySync(candidates);
+
+  // 1. Suspend all windows that either don't fit cleanly or are occluded by a higher-z canvas card.
+  const suspendedTermAddrs = [];
+  const suspendedTools = [];
+  const suspendedNotes = [];
+  for (const item of planned) {
+    if (item.action !== "suspend") continue;
+    try {
+      closeOverlay(item.rec.overlayId);
+    } catch (_err) {
+      // Ignore already-closed overlay
     }
+    if (item.kind === "terminal") suspendedTermAddrs.push(item.id);
+    else if (item.kind === "tool") suspendedTools.push(item.id);
+    else if (item.kind === "note") suspendedNotes.push(item.id);
   }
   if (suspendedTermAddrs.length > 0) {
     const latest = readOpenWins();
@@ -3175,114 +3481,12 @@ export function syncLiveOverlaysToCamera(cam, vpW, vpH, opts = {}) {
     }
     setShared(OPEN_WINS_KEY, latest);
   }
-
-  // 2. Tools
-  const openTools = readOpenTools();
-  const suspendedTools = [];
-  for (const [kind, rec] of Object.entries(openTools)) {
-    if (rec.minimized) continue;
-    const sx = Math.round(rec.wx * z + c.camX);
-    const sy = Math.round(rec.wy * z + c.camY);
-    const sw = Math.min(maxWinW, Math.max(220, Math.round(rec.width * z)));
-    const sh = Math.min(maxWinH, Math.max(140, Math.round(rec.height * z)));
-
-    if (fitsCleanlyInView(sx, sy, sw, sh, w, h)) {
-      const targetX = Math.max(4, Math.min(Math.max(4, w - sw - 4), sx));
-      const targetY = Math.max(topM, Math.min(Math.max(topM, h - sh - 4), sy));
-      const alreadySame =
-        Boolean(rec.overlayId) &&
-        !rec.suspended &&
-        Math.abs((rec.uiZoom ?? 1.0) - curUiZoom) < 0.005 &&
-        Math.abs((rec.x ?? -9999) - targetX) <= 1 &&
-        Math.abs((rec.y ?? -9999) - targetY) <= 1 &&
-        Math.abs((rec.screenW ?? rec.width) - sw) <= 1 &&
-        Math.abs((rec.screenH ?? rec.height) - sh) <= 1;
-      if (alreadySame) continue;
-
-      openToolWindow(kind, w, h, {
-        cam: c,
-        x: targetX,
-        y: targetY,
-        width: sw,
-        height: sh,
-        wx: rec.wx,
-        wy: rec.wy,
-        worldW: rec.width,
-        worldH: rec.height,
-        baseW: rec.baseW,
-        baseH: rec.baseH,
-        scale: rec.scale,
-        preserveWorld: true,
-        skipMenuRaise: true,
-      });
-      mountedAny = true;
-    } else if (rec.overlayId) {
-      try {
-        closeOverlay(rec.overlayId);
-      } catch (_err) {
-        // Ignore already-closed overlay
-      }
-      suspendedTools.push(kind);
-    }
-  }
   if (suspendedTools.length > 0) {
     const latest = readOpenTools();
     for (const kind of suspendedTools) {
       if (latest[kind]) latest[kind] = { ...latest[kind], overlayId: "", suspended: true };
     }
     setShared(OPEN_TOOLS_KEY, latest);
-  }
-
-  // 3. Notes
-  const openNotes = readOpenNotes();
-  const suspendedNotes = [];
-  for (const [noteId, rec] of Object.entries(openNotes)) {
-    if (rec.minimized) continue;
-    const sx = Math.round(rec.wx * z + c.camX);
-    const sy = Math.round(rec.wy * z + c.camY);
-    const sw = Math.min(maxWinW, Math.max(200, Math.round(rec.width * z)));
-    const sh = Math.min(maxWinH, Math.max(130, Math.round(rec.height * z)));
-
-    if (fitsCleanlyInView(sx, sy, sw, sh, w, h)) {
-      const targetX = Math.max(4, Math.min(Math.max(4, w - sw - 4), sx));
-      const targetY = Math.max(topM, Math.min(Math.max(topM, h - sh - 4), sy));
-      const alreadySame =
-        Boolean(rec.overlayId) &&
-        !rec.suspended &&
-        Math.abs((rec.uiZoom ?? 1.0) - curUiZoom) < 0.005 &&
-        Math.abs((rec.x ?? -9999) - targetX) <= 1 &&
-        Math.abs((rec.y ?? -9999) - targetY) <= 1 &&
-        Math.abs((rec.screenW ?? rec.width) - sw) <= 1 &&
-        Math.abs((rec.screenH ?? rec.height) - sh) <= 1;
-      if (alreadySame) continue;
-
-      openNoteWindow(noteId, {
-        vpW: w,
-        vpH: h,
-        cam: c,
-        x: targetX,
-        y: targetY,
-        width: sw,
-        height: sh,
-        wx: rec.wx,
-        wy: rec.wy,
-        worldW: rec.width,
-        worldH: rec.height,
-        baseW: rec.baseW,
-        baseH: rec.baseH,
-        scale: rec.scale,
-        preserveWorld: true,
-        skipMenuRaise: true,
-      });
-      mountedAny = true;
-    } else if (rec.overlayId) {
-      try {
-        closeOverlay(rec.overlayId);
-      } catch (_err) {
-        // Ignore already-closed overlay
-      }
-      suspendedNotes.push(noteId);
-    }
   }
   if (suspendedNotes.length > 0) {
     const latest = readOpenNotes();
@@ -3292,9 +3496,114 @@ export function syncLiveOverlaysToCamera(cam, vpW, vpH, opts = {}) {
     setShared(OPEN_NOTES_KEY, latest);
   }
 
+  // 2. Mount/remount live overlays in exact ascending persistent zOrder across ALL window types.
+  let topMountedTerm = null;
+  let topMountedTermIdx = -1;
+  for (let i = 0; i < planned.length; i++) {
+    const it = planned[i];
+    if (it.shouldMount && it.kind === "terminal") {
+      topMountedTerm = it;
+      topMountedTermIdx = i;
+    }
+  }
+  const desiredFocusIdx = opts.focusTerminal
+    ? planned.findIndex((it) => it.shouldMount && it.kind === "terminal" && it.id === opts.focusTerminal)
+    : topMountedTermIdx;
+  const focusTarget = desiredFocusIdx >= 0 ? planned[desiredFocusIdx] : null;
+
+  let mountedAny = false;
+  for (const item of planned) {
+    if (item.action !== "mount") continue;
+    const rec = item.rec;
+    if (item.kind === "terminal") {
+      openTerminalWindowDirect(item.id, {
+        vpW: w,
+        vpH: h,
+        cam: c,
+        x: item.targetX,
+        y: item.targetY,
+        width: item.sw,
+        height: item.sh,
+        wx: rec.wx,
+        wy: rec.wy,
+        worldW: rec.width,
+        worldH: rec.height,
+        baseW: rec.baseW,
+        baseH: rec.baseH,
+        scale: rec.scale,
+        preserveWorld: true,
+        preserveZ: true,
+        zOrder: item.zOrder,
+        forceMove: true,
+        skipFocus: true,
+        skipMenuRaise: true,
+        isFocused: Boolean(focusTarget && focusTarget.id === item.id),
+      });
+      mountedAny = true;
+    } else if (item.kind === "tool") {
+      openToolWindow(item.id, w, h, {
+        cam: c,
+        x: item.targetX,
+        y: item.targetY,
+        width: item.sw,
+        height: item.sh,
+        wx: rec.wx,
+        wy: rec.wy,
+        worldW: rec.width,
+        worldH: rec.height,
+        baseW: rec.baseW,
+        baseH: rec.baseH,
+        scale: rec.scale,
+        preserveWorld: true,
+        preserveZ: true,
+        zOrder: item.zOrder,
+        skipMenuRaise: true,
+      });
+      mountedAny = true;
+    } else if (item.kind === "note") {
+      openNoteWindow(item.id, {
+        vpW: w,
+        vpH: h,
+        cam: c,
+        x: item.targetX,
+        y: item.targetY,
+        width: item.sw,
+        height: item.sh,
+        wx: rec.wx,
+        wy: rec.wy,
+        worldW: rec.width,
+        worldH: rec.height,
+        baseW: rec.baseW,
+        baseH: rec.baseH,
+        scale: rec.scale,
+        preserveWorld: true,
+        preserveZ: true,
+        zOrder: item.zOrder,
+        autoFocus: Boolean(opts.focusNote && opts.focusNote === item.id),
+        skipMenuRaise: true,
+      });
+      mountedAny = true;
+    }
+  }
+
   if (mountedAny) {
-    if (prevFocused && readOpenWins()[prevFocused]?.overlayId) {
-      run("pane.focus", { terminal: prevFocused });
+    if (focusTarget && readOpenWins()[focusTarget.id]?.overlayId) {
+      // Only call `pane.focus` when no higher-z live Tool/Note overlaps this terminal
+      // so focusing never pulls a lower-z terminal in front of a higher-z Note/Tool!
+      let occludedByHigherLive = false;
+      if (!opts.focusTerminal) {
+        for (let i = desiredFocusIdx + 1; i < planned.length; i++) {
+          const higher = planned[i];
+          if (higher.shouldMount && rectsOverlap(focusTarget.rect, higher.rect)) {
+            occludedByHigherLive = true;
+            break;
+          }
+        }
+      }
+      if (!occludedByHigherLive) {
+        recordLastFocusedZTerm(focusTarget.id);
+        run("pane.focus", { terminal: focusTarget.id });
+      }
     }
     ensureMenuButtonOnTop(w, h);
   }

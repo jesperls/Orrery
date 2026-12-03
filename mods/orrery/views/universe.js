@@ -18,12 +18,14 @@ import {
   agentActivity,
   agentName,
   agentTooltip,
+  bringWindowToFront,
   buildGitBySpace,
   clampCameraToBounds,
   clampZoom,
   CLEAR,
   closeContextPopup,
   closeLauncherPopup,
+  compareWindowZOrder,
   ensureMenuButtonOnTop,
   findDefaultTerminal,
   focusNextBlocked,
@@ -67,6 +69,7 @@ import {
   spaceTooltip,
   spawnTerminalInSpace,
   suspendAllLiveOverlays,
+  syncFocusedTerminalZOrder,
   syncLiveOverlaysToCamera,
   tabTooltip,
   terminalDisplayName,
@@ -311,6 +314,8 @@ export function animateCameraToWindow(view, kind, id, c) {
           : null;
   if (!rec) return false;
 
+  bringWindowToFront(kind, id);
+
   const vpW = Math.max(480, view.vpW || 1600);
   const vpH = Math.max(320, view.vpH || 1000);
   const startZoom = typeof view.zoom === "number" && Number.isFinite(view.zoom) ? view.zoom : 1.0;
@@ -329,6 +334,9 @@ export function animateCameraToWindow(view, kind, id, c) {
     view._lastCamSeq = saved.seq || view._lastCamSeq || 0;
     syncLiveOverlaysToCamera(target, vpW, vpH, {
       focusTerminal: kind === "terminal" ? id : null,
+      focusTool: kind === "tool" ? id : null,
+      focusNote: kind === "note" ? id : null,
+      forceRaise: `${kind}:${id}`,
     });
     if (kind === "terminal") {
       if (!readOpenWins()[id]?.overlayId) {
@@ -337,9 +345,13 @@ export function animateCameraToWindow(view, kind, id, c) {
         run("pane.focus", { terminal: id });
       }
     } else if (kind === "tool") {
-      openToolWindow(id, vpW, vpH, { cam: target });
+      if (!readOpenTools()[id]?.overlayId) {
+        openToolWindow(id, vpW, vpH, { cam: target });
+      }
     } else if (kind === "note") {
-      openNoteWindow(id, { vpW, vpH, cam: target, autoFocus: true });
+      if (!readOpenNotes()[id]?.overlayId) {
+        openNoteWindow(id, { vpW, vpH, cam: target, autoFocus: true });
+      }
     }
     landCx?.notify?.();
   };
@@ -656,6 +668,8 @@ function buildWorldWindowsList({
       liveW: rec.screenW || Math.max(220, Math.round(rec.width * (zoom || 1.0))),
       liveH: rec.screenH || Math.max(140, Math.round(rec.height * (zoom || 1.0))),
       scale: rec.scale || 1.0,
+      zOrder: rec.zOrder || 0,
+      dragging: draggingThis,
     });
   }
 
@@ -703,6 +717,8 @@ function buildWorldWindowsList({
       liveW: rec.screenW || Math.max(220, Math.round(rec.width * (zoom || 1.0))),
       liveH: rec.screenH || Math.max(140, Math.round(rec.height * (zoom || 1.0))),
       scale: rec.scale || 1.0,
+      zOrder: rec.zOrder || 0,
+      dragging: draggingThis,
     });
   }
 
@@ -739,8 +755,18 @@ function buildWorldWindowsList({
       liveW: rec.screenW || Math.max(200, Math.round(rec.width * (zoom || 1.0))),
       liveH: rec.screenH || Math.max(130, Math.round(rec.height * (zoom || 1.0))),
       scale: rec.scale || 1.0,
+      zOrder: rec.zOrder || 0,
+      dragging: draggingThis,
     });
   }
+
+  // Paint back-to-front by persistent zOrder across all window types (dragged card always on top)
+  list.sort((a, b) => {
+    const da = a.dragging ? 1 : 0;
+    const db = b.dragging ? 1 : 0;
+    if (da !== db) return da - db;
+    return compareWindowZOrder(a, b);
+  });
 
   return list;
 }
@@ -815,6 +841,35 @@ export function renderUniverse(view, cx) {
 
   const openWins = readOpenWins();
   const openWindowAddrs = new Set(Object.keys(openWins));
+
+  // Persist zOrder whenever the user focuses a different live terminal (e.g. clicking inside `{ terminal }`).
+  // Scheduled on a 0ms timer so render() never mutates shared() re-entrantly.
+  if (
+    !isFocusMode() &&
+    focusedTerminal &&
+    focusedTerminal !== view._lastSyncedFocusTerm &&
+    openWins[focusedTerminal]?.overlayId &&
+    !openWins[focusedTerminal]?.suspended
+  ) {
+    view._lastSyncedFocusTerm = focusedTerminal;
+    if (cx?.timer?.after) {
+      if (view._focusZTimer) {
+        try {
+          view._focusZTimer.cancel();
+        } catch (_err) {
+          // ignore
+        }
+      }
+      view._focusZTimer = cx.timer.after(0, () => {
+        view._focusZTimer = null;
+        if (!view._closed && !isFocusMode()) {
+          syncFocusedTerminalZOrder();
+        }
+      });
+    } else {
+      syncFocusedTerminalZOrder();
+    }
+  }
   const openTools = readOpenTools();
   const rawNotes = readNotesList();
   const notesMap = new Map(rawNotes.map((n) => [n.id, n]));
@@ -1266,6 +1321,7 @@ export function renderUniverse(view, cx) {
       dismissPopups();
       cancelSettleTimer(view);
       cancelCameraAnim(view);
+      bringWindowToFront(winObj.kind, winObj.id);
       view.canvasFocus?.focus?.();
       view.panDrag = null;
       view.noteDrag = null;
@@ -1285,6 +1341,7 @@ export function renderUniverse(view, cx) {
     onWorldWindowRightClick: (winObj, e, evCx) => {
       if (!winObj?.id) return;
       evCx?.stop_propagation?.();
+      bringWindowToFront(winObj.kind, winObj.id);
       view.panDrag = null;
       view.noteDrag = null;
       view.spaceDrag = null;

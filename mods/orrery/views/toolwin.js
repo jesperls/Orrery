@@ -7,6 +7,7 @@ import { h_flex } from "gpui-base";
 import { agents, openOverlay, props, spaces, theme } from "herdr";
 import {
   attachPinch,
+  bringWindowToFront,
   closeNoteWindow,
   closeToolWindow,
   EDGE_PX,
@@ -101,6 +102,7 @@ export function renderToolwin(view, _cx) {
         .on_mouse_down("left", (e, c) => {
           c.stop_propagation();
           if (!targetId) return;
+          bringWindowToFront(winKind, targetId);
           const mx = windowToLayout(e?.position?.x ?? 0);
           const my = windowToLayout(e?.position?.y ?? 0);
           const stored = getWindowDimensions(winKind, targetId, 440, 400);
@@ -174,6 +176,7 @@ export function renderToolwin(view, _cx) {
           c.stop_propagation();
           view._pendingMove = null;
           if (!targetId) return;
+          bringWindowToFront(winKind, targetId);
           const vp = getViewportDims();
           openContextPopup({
             kind: "taskbar",
